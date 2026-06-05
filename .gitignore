@@ -1,0 +1,10 @@
+**/node_modules/
+**/dist/
+**/.env
+**/npm-debug.log*
+**/.claude/
+
+Backend/server.out.log
+Backend/server.err.log
+Frontend/vite.out.log
+Frontend/vite.err.log
