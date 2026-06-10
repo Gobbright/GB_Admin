@@ -15,30 +15,19 @@ export default function WorkManagementPage({
   }
   const activeId = activeUser.employeeId || activeUser.userId || "";
   const isSalesManager = activeId === "SALES001";
-  const salesViews = ["dashboard", "leads", "target", "assign", "pending", "reports"];
 
-  if (!isSalesManager && salesViews.includes(view)) {
-    return (
-      <TaskTrackerPage
-        mode="assign"
-        view="all"
-        assignmentType="work"
-        title="Assign Employee Work"
-      />
-    );
+  // Always show SalesTeamAdminLayout for sales managers
+  if (isSalesManager) {
+    return <SalesTeamAdminLayout activePage={view || "assign"} />;
   }
 
-  if (!isSalesManager || !salesViews.includes(view)) {
-    return (
-      <TaskTrackerPage
-        mode={mode}
-        view={view}
-        assignmentType={assignmentType}
-        title={title}
-      />
-    );
-  }
-
-  const page = view === "all" ? "dashboard" : view;
-  return <SalesTeamAdminLayout activePage={page} />;
+  // For non-sales managers, show TaskTrackerPage for regular work management
+  return (
+    <TaskTrackerPage
+      mode={mode}
+      view={view}
+      assignmentType={assignmentType}
+      title={title}
+    />
+  );
 }
