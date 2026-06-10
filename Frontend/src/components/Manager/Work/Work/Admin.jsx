@@ -1,16 +1,10 @@
 import { NavLink, useLocation } from "react-router-dom";
-import AddClient from "./Add-client";
 import Assign from "./Assign";
 import Management from "./Management";
-import Records from "./Records";
 import Reports from "./Reports";
-import SalesDashboard from "./Sales-Dashboard";
 import Target from "./Target";
 
 const TABS = [
-  { to: "dashboard", label: "Dashboard", icon: "dashboard" },
-  { to: "records", label: "Records", icon: "records" },
-  { to: "add-client", label: "Add Client", icon: "plus" },
   { to: "target", label: "Target", icon: "target" },
   { to: "assign", label: "Assign", icon: "pin" },
   { to: "reports", label: "Reports", icon: "download" },
@@ -18,9 +12,6 @@ const TABS = [
 ];
 
 const ICONS = {
-  dashboard: "M4 13h6V4H4v9zm10 7h6V4h-6v16zM4 20h6v-4H4v4z",
-  records: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
-  plus: "M12 5v14M5 12h14",
   target: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 17a5 5 0 100-10 5 5 0 000 10zM12 13a1 1 0 100-2 1 1 0 000 2z",
   pin: "M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7z",
   download: "M12 3v12m0 0l-4-4m4 4l4-4M4 21h16",
@@ -36,18 +27,15 @@ function Icon({ name }) {
 }
 
 const PAGES = {
-  dashboard: SalesDashboard,
-  records: Records,
-  "add-client": AddClient,
   target: Target,
   assign: Assign,
   reports: Reports,
   management: Management,
 };
 
-export default function SalesTeamAdminLayout({ activePage = "dashboard" }) {
+export default function SalesTeamAdminLayout({ activePage = "assign" }) {
   const location = useLocation();
-  const ActivePage = PAGES[activePage] || SalesDashboard;
+  const ActivePage = PAGES[activePage] || Assign;
   const workBasePath = location.pathname.includes("/work/")
     ? location.pathname.split("/work/")[0] + "/work"
     : location.pathname.replace(/\/$/, "");
@@ -58,7 +46,7 @@ export default function SalesTeamAdminLayout({ activePage = "dashboard" }) {
       <div className="sticky top-0 z-20 border-b border-gray-200 bg-white shadow-md">
         <div className="mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Work Management</h1>
-          <p className="text-sm text-gray-600 mt-1">Manage sales dashboard, records, clients, and targets</p>
+          <p className="text-sm text-gray-600 mt-1">Manage leads, assign work, and track progress</p>
         </div>
 
         {/* Navigation Tabs */}
