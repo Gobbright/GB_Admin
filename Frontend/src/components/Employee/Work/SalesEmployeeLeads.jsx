@@ -229,53 +229,56 @@ export default function SalesEmployeeLeads() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7f7f7] p-6">
-      <div className="mx-auto max-w-6xl">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl">
         {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-3xl font-black text-[#171717]">💼 My Sales Leads</h1>
-          <p className="mt-1 text-sm text-[#666]">Create, manage, and track your sales leads</p>
+        <div className="mb-8">
+          <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">My Sales Leads</h1>
+          <p className="mt-2 text-sm sm:text-base text-gray-600">Create, manage, and track your sales leads with ease</p>
         </div>
 
         {/* Tabs */}
-        <div className="mb-6 flex gap-3">
+        <div className="mb-6 grid grid-cols-3 sm:grid-cols-3 gap-2 sm:gap-3">
           <button
             onClick={() => setActiveTab("leads")}
-            className={`px-4 py-2 rounded-lg font-bold transition ${
+            className={`px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg font-semibold text-sm sm:text-base transition-all duration-200 ${
               activeTab === "leads"
-                ? "bg-[#e32028] text-white"
-                : "bg-white text-[#666] border border-[#e8e8e8]"
+                ? "bg-blue-600 text-white shadow-lg"
+                : "bg-white text-gray-700 border border-gray-300 hover:border-gray-400"
             }`}
           >
-            📋 My Leads ({leads.length})
+            <span className="block sm:hidden">Leads</span>
+            <span className="hidden sm:block">My Leads ({leads.length})</span>
           </button>
           <button
             onClick={() => setActiveTab("upload")}
-            className={`px-4 py-2 rounded-lg font-bold transition ${
+            className={`px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg font-semibold text-sm sm:text-base transition-all duration-200 ${
               activeTab === "upload"
-                ? "bg-[#e32028] text-white"
-                : "bg-white text-[#666] border border-[#e8e8e8]"
+                ? "bg-blue-600 text-white shadow-lg"
+                : "bg-white text-gray-700 border border-gray-300 hover:border-gray-400"
             }`}
           >
-            📤 Upload Leads
+            <span className="block sm:hidden">Upload</span>
+            <span className="hidden sm:block">Upload Leads</span>
           </button>
           <button
             onClick={() => setActiveTab("export")}
-            className={`px-4 py-2 rounded-lg font-bold transition ${
+            className={`px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg font-semibold text-sm sm:text-base transition-all duration-200 ${
               activeTab === "export"
-                ? "bg-[#e32028] text-white"
-                : "bg-white text-[#666] border border-[#e8e8e8]"
+                ? "bg-blue-600 text-white shadow-lg"
+                : "bg-white text-gray-700 border border-gray-300 hover:border-gray-400"
             }`}
           >
-            📥 Export Leads
+            <span className="block sm:hidden">Export</span>
+            <span className="hidden sm:block">Export Leads</span>
           </button>
         </div>
 
         {/* My Leads Tab */}
         {activeTab === "leads" && (
-          <div className="grid gap-6 lg:grid-cols-[350px_1fr]">
+          <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
             {/* Lead Form */}
-            <div className="rounded-lg bg-white p-6 shadow-sm h-fit">
+            <div className="rounded-xl bg-white p-6 shadow-md h-fit border border-gray-200">
               <button
                 onClick={() => {
                   setShowForm(!showForm);
@@ -290,85 +293,85 @@ export default function SalesEmployeeLeads() {
                     status: "new",
                   });
                 }}
-                className="w-full rounded-lg bg-[#e32028] px-4 py-2 font-bold text-white hover:bg-[#c80811]"
+                className="w-full rounded-lg bg-green-600 px-4 py-2.5 font-semibold text-white hover:bg-green-700 transition-colors duration-200"
               >
-                {showForm ? "✕ Cancel" : "+ New Lead"}
+                {showForm ? "Cancel" : "+ New Lead"}
               </button>
 
               {showForm && (
                 <form onSubmit={handleSubmit} className="mt-4 space-y-4">
                   <div>
-                    <label className="block text-sm font-bold text-[#666] mb-2">Lead Name *</label>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Lead Name *</label>
                     <input
                       type="text"
                       value={formData.leadName}
                       onChange={(e) => setFormData({ ...formData, leadName: e.target.value })}
-                      placeholder="e.g., John Doe"
-                      className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm focus:border-[#e32028] focus:outline-none"
+                      placeholder="Enter lead name"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-bold text-[#666] mb-2">Company</label>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Company</label>
                     <input
                       type="text"
                       value={formData.companyName}
                       onChange={(e) => setFormData({ ...formData, companyName: e.target.value })}
                       placeholder="Company name"
-                      className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm focus:border-[#e32028] focus:outline-none"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-bold text-[#666] mb-2">Contact Person</label>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Contact Person</label>
                     <input
                       type="text"
                       value={formData.contactPerson}
                       onChange={(e) => setFormData({ ...formData, contactPerson: e.target.value })}
                       placeholder="Contact name"
-                      className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm focus:border-[#e32028] focus:outline-none"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-bold text-[#666] mb-2">Email</label>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Email</label>
                     <input
                       type="email"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="email@example.com"
-                      className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm focus:border-[#e32028] focus:outline-none"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-bold text-[#666] mb-2">Phone</label>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Phone</label>
                     <input
                       type="tel"
                       value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       placeholder="+91 98765 43210"
-                      className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm focus:border-[#e32028] focus:outline-none"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-bold text-[#666] mb-2">Value</label>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Value</label>
                     <input
                       type="number"
                       value={formData.value}
                       onChange={(e) => setFormData({ ...formData, value: e.target.value })}
                       placeholder="0"
-                      className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm focus:border-[#e32028] focus:outline-none"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-bold text-[#666] mb-2">Status</label>
+                    <label className="block text-sm font-semibold text-gray-700 mb-2">Status</label>
                     <select
                       value={formData.status}
                       onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                      className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
                     >
                       <option value="new">New</option>
                       <option value="contacted">Contacted</option>
@@ -381,7 +384,7 @@ export default function SalesEmployeeLeads() {
 
                   <button
                     type="submit"
-                    className="w-full rounded-lg bg-green-600 px-4 py-2 font-bold text-white hover:bg-green-700"
+                    className="w-full rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-700 transition-colors duration-200"
                   >
                     {editingLead ? "Update Lead" : "Create Lead"}
                   </button>
@@ -390,33 +393,33 @@ export default function SalesEmployeeLeads() {
             </div>
 
             {/* Leads List */}
-            <div className="rounded-lg bg-white shadow-sm">
-              <div className="border-b border-[#e8e8e8] p-4">
-                <h2 className="font-bold text-[#171717]">Your Leads</h2>
+            <div className="rounded-xl bg-white shadow-md border border-gray-200 overflow-hidden">
+              <div className="border-b border-gray-200 p-4 sm:p-6 bg-gray-50">
+                <h2 className="font-semibold text-gray-900">Your Leads</h2>
               </div>
 
               {leads.length === 0 ? (
-                <div className="p-8 text-center text-[#666]">
-                  <p className="font-semibold">No leads yet</p>
-                  <p className="text-sm">Create your first lead or upload from Excel</p>
+                <div className="p-8 sm:p-12 text-center">
+                  <p className="font-semibold text-gray-900">No leads yet</p>
+                  <p className="text-sm text-gray-600 mt-1">Create your first lead or upload from Excel</p>
                 </div>
               ) : (
-                <div className="divide-y divide-[#e8e8e8]">
+                <div className="divide-y divide-gray-200 max-h-96 sm:max-h-full overflow-y-auto">
                   {leads.map((lead) => (
-                    <div key={lead._id} className="p-4 hover:bg-[#f9f9f9]">
+                    <div key={lead._id} className="p-4 sm:p-6 hover:bg-gray-50 transition-colors">
                       <div className="flex items-start justify-between gap-3">
-                        <div className="flex-1">
+                        <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2">
                             <Avatar3D name={lead.leadName} size="sm" />
-                            <div>
-                              <h3 className="font-bold text-[#171717]">{lead.leadName}</h3>
-                              <p className="text-xs text-[#999]">{lead.companyName || "N/A"}</p>
+                            <div className="min-w-0 flex-1">
+                              <h3 className="font-semibold text-gray-900 truncate">{lead.leadName}</h3>
+                              <p className="text-xs text-gray-600 truncate">{lead.companyName || "N/A"}</p>
                             </div>
                           </div>
-                          <p className="mt-2 text-xs text-[#999]">
+                          <p className="mt-2 text-xs text-gray-600">
                             {lead.contactPerson || "N/A"} • {lead.email || "N/A"}
                           </p>
-                          <p className="mt-1 text-xs text-[#999]">Value: ₹{lead.value || "0"}</p>
+                          <p className="mt-1 text-xs text-gray-600">Value: ₹{lead.value || "0"}</p>
                           <div className="mt-3 flex gap-2">
                             <button
                               onClick={() => {
@@ -432,19 +435,19 @@ export default function SalesEmployeeLeads() {
                                 });
                                 setShowForm(true);
                               }}
-                              className="rounded-lg bg-blue-100 px-3 py-1 text-xs font-bold text-blue-700 hover:bg-blue-200"
+                              className="rounded-lg bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-200 transition-colors"
                             >
-                              ✏️ Edit
+                              Edit
                             </button>
                             <button
                               onClick={() => deleteLead(lead._id)}
-                              className="rounded-lg bg-red-100 px-3 py-1 text-xs font-bold text-red-700 hover:bg-red-200"
+                              className="rounded-lg bg-red-100 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-200 transition-colors"
                             >
-                              🗑️ Delete
+                              Delete
                             </button>
                           </div>
                         </div>
-                        <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-bold ${
+                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${
                           statusColors[lead.status] || statusColors.new
                         }`}>
                           {lead.status}
@@ -460,9 +463,9 @@ export default function SalesEmployeeLeads() {
 
         {/* Upload Leads Tab */}
         {activeTab === "upload" && (
-          <div className="rounded-lg bg-white p-6 shadow-sm">
-            <h2 className="mb-4 font-bold text-[#171717]">📤 Upload Leads from Excel</h2>
-            <div className="rounded-lg border-2 border-dashed border-[#ddd] p-8 text-center">
+          <div className="rounded-xl bg-white p-6 sm:p-8 shadow-md border border-gray-200">
+            <h2 className="mb-6 font-semibold text-gray-900 text-lg">Upload Leads from Excel</h2>
+            <div className="rounded-lg border-2 border-dashed border-gray-300 p-8 sm:p-12 text-center hover:border-blue-400 transition-colors">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -472,18 +475,18 @@ export default function SalesEmployeeLeads() {
                 className="hidden"
               />
               <div>
-                <p className="text-5xl mb-3">📊</p>
-                <p className="font-bold text-[#171717]">
+                <div className="text-5xl mb-4 text-blue-600">▲</div>
+                <p className="font-semibold text-gray-900 text-lg">
                   {uploading ? "Uploading..." : "Upload Excel or CSV file"}
                 </p>
-                <p className="mt-1 text-xs text-[#666]">Max 5MB • .xlsx, .xls, or .csv</p>
-                <p className="mt-3 text-xs text-[#999]">
-                  Excel format: Lead Name, Company, Contact Person, Email, Phone, Value, Status
+                <p className="mt-2 text-sm text-gray-600">Max 5MB • .xlsx, .xls, or .csv</p>
+                <p className="mt-3 text-sm text-gray-500">
+                  Format: Lead Name, Company, Contact Person, Email, Phone, Value, Status
                 </p>
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploading}
-                  className="mt-4 rounded-lg bg-[#e32028] px-6 py-2 font-bold text-white hover:bg-[#c80811] disabled:opacity-50"
+                  className="mt-6 rounded-lg bg-blue-600 px-6 py-2.5 font-semibold text-white hover:bg-blue-700 transition-colors duration-200 disabled:opacity-50"
                 >
                   {uploading ? "Uploading..." : "Select File"}
                 </button>
@@ -494,24 +497,24 @@ export default function SalesEmployeeLeads() {
 
         {/* Export Leads Tab */}
         {activeTab === "export" && (
-          <div className="rounded-lg bg-white p-6 shadow-sm">
-            <h2 className="mb-4 font-bold text-[#171717]">📥 Export Leads to Excel</h2>
-            <div className="rounded-lg border border-[#e8e8e8] p-6 text-center">
-              <p className="text-4xl mb-3">📥</p>
-              <p className="font-bold text-[#171717]">Export your leads to Excel</p>
-              <p className="mt-2 text-sm text-[#666]">
+          <div className="rounded-xl bg-white p-6 sm:p-8 shadow-md border border-gray-200">
+            <h2 className="mb-6 font-semibold text-gray-900 text-lg">Export Leads to Excel</h2>
+            <div className="rounded-lg border border-gray-300 p-8 sm:p-12 text-center bg-gray-50">
+              <div className="text-5xl mb-4 text-green-600">▼</div>
+              <p className="font-semibold text-gray-900 text-lg">Export your leads to Excel</p>
+              <p className="mt-2 text-sm text-gray-600">
                 Download all your leads in Excel format for backup or sharing
               </p>
-              <p className="mt-3 text-xs text-[#999]">Total Leads: {leads.length}</p>
+              <p className="mt-4 text-sm text-gray-700 font-semibold">Total Leads: <span className="text-blue-600">{leads.length}</span></p>
               <button
                 onClick={exportLeads}
                 disabled={exporting || leads.length === 0}
-                className="mt-4 rounded-lg bg-green-600 px-6 py-2 font-bold text-white hover:bg-green-700 disabled:opacity-50"
+                className="mt-6 rounded-lg bg-green-600 px-6 py-2.5 font-semibold text-white hover:bg-green-700 transition-colors duration-200 disabled:opacity-50"
               >
                 {exporting ? "Exporting..." : "Export to Excel"}
               </button>
               {leads.length === 0 && (
-                <p className="mt-3 text-xs text-[#e32028]">No leads to export</p>
+                <p className="mt-4 text-sm text-red-600 font-semibold">No leads to export</p>
               )}
             </div>
           </div>
