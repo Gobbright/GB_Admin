@@ -33,10 +33,9 @@ const workStatusColors = {
   completed: "bg-green-100 text-green-700",
 };
 
-export default function Assign() {
+export default function Assign({ view = "assign" }) {
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("leads");
   const [searchQuery, setSearchQuery] = useState("");
   const [filterEmployee, setFilterEmployee] = useState("all");
   const [filterWorkStatus, setFilterWorkStatus] = useState("all");
@@ -150,11 +149,22 @@ export default function Assign() {
     );
   }
 
+  // Determine page title and description based on view
+  const pageConfig = {
+    assign: { title: "Leads & Clients", desc: "View and manage all leads and clients" },
+    "assign-work": { title: "Assign Work", desc: "Bulk assign unassigned leads to employees" },
+    "process-work": { title: "Process Work", desc: "View leads in process" },
+    "pending-work": { title: "Pending Work", desc: "View pending work items" },
+    "completed-work": { title: "Completed Work", desc: "View completed and closed work" },
+  };
+
+  const config = pageConfig[view] || pageConfig.assign;
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-950">Work Assign</h1>
-        <p className="mt-1 text-sm text-gray-600">Manage leads, assign work, track status and view targets</p>
+        <h1 className="text-2xl font-bold text-gray-950">{config.title}</h1>
+        <p className="mt-1 text-sm text-gray-600">{config.desc}</p>
       </div>
 
       {/* Stats */}
@@ -181,52 +191,8 @@ export default function Assign() {
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex gap-2 border-b border-gray-200">
-        <button
-          onClick={() => setActiveTab("leads")}
-          className={`px-4 py-2 font-semibold text-sm border-b-2 transition-colors ${
-            activeTab === "leads"
-              ? "border-blue-600 text-blue-600"
-              : "border-transparent text-gray-600 hover:text-gray-900"
-          }`}
-        >
-          Lead/Clients ({filteredLeads.length})
-        </button>
-        <button
-          onClick={() => setActiveTab("assign")}
-          className={`px-4 py-2 font-semibold text-sm border-b-2 transition-colors ${
-            activeTab === "assign"
-              ? "border-blue-600 text-blue-600"
-              : "border-transparent text-gray-600 hover:text-gray-900"
-          }`}
-        >
-          Assign Work
-        </button>
-        <button
-          onClick={() => setActiveTab("status")}
-          className={`px-4 py-2 font-semibold text-sm border-b-2 transition-colors ${
-            activeTab === "status"
-              ? "border-blue-600 text-blue-600"
-              : "border-transparent text-gray-600 hover:text-gray-900"
-          }`}
-        >
-          Work Status
-        </button>
-        <button
-          onClick={() => setActiveTab("completed")}
-          className={`px-4 py-2 font-semibold text-sm border-b-2 transition-colors ${
-            activeTab === "completed"
-              ? "border-blue-600 text-blue-600"
-              : "border-transparent text-gray-600 hover:text-gray-900"
-          }`}
-        >
-          Completed
-        </button>
-      </div>
-
       {/* Leads & Clients Tab */}
-      {activeTab === "leads" && (
+      {view === "assign" && (
         <div className="space-y-4">
           <div className="bg-white rounded-lg border border-gray-200 p-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
@@ -323,7 +289,7 @@ export default function Assign() {
       )}
 
       {/* Assign Work Tab */}
-      {activeTab === "assign" && (
+      {view === "assign-work" && (
         <div className="space-y-4">
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
@@ -411,8 +377,55 @@ export default function Assign() {
         </div>
       )}
 
-      {/* Work Status Tab */}
-      {activeTab === "status" && (
+      {/* Process Work Tab */}
+      {view === "process-work" && (
+        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+          <div className="border-b border-gray-200 px-4 py-3">
+            <h3 className="font-semibold text-gray-900">In Process Work</h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-gray-50 border-b border-gray-200">
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Lead</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Employee</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Work Status</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Lead Status</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {leads.filter(l => l.workStatus === "in_process").map((lead) => (
+                  <tr key={lead._id} className="hover:bg-gray-50">
+                    <td className="px-4 py-4">
+                      <p className="font-semibold text-gray-900">{lead.leadName}</p>
+                    </td>
+                    <td className="px-4 py-4">
+                      <p className="text-sm text-gray-700">{lead.employeeName || "-"}</p>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${workStatusColors[lead.workStatus]}`}>
+                        {lead.workStatus}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${statusColors[lead.status]}`}>
+                        {lead.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4">
+                      <p className="text-sm text-gray-700">{formatDate(lead.updatedAt || lead.createdAt)}</p>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Pending Work Tab */}
+      {view === "pending-work" && (
         <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
           <div className="border-b border-gray-200 px-4 py-3">
             <h3 className="font-semibold text-gray-900">Work Status Overview</h3>
@@ -458,8 +471,55 @@ export default function Assign() {
         </div>
       )}
 
-      {/* Completed Tab */}
-      {activeTab === "completed" && (
+      {/* Pending Work Content */}
+      {view === "pending-work" && (
+        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+          <div className="border-b border-gray-200 px-4 py-3">
+            <h3 className="font-semibold text-gray-900">Pending Work</h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-gray-50 border-b border-gray-200">
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Lead</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Employee</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Work Status</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Lead Status</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200">
+                {leads.filter(l => l.workStatus === "pending").map((lead) => (
+                  <tr key={lead._id} className="hover:bg-gray-50">
+                    <td className="px-4 py-4">
+                      <p className="font-semibold text-gray-900">{lead.leadName}</p>
+                    </td>
+                    <td className="px-4 py-4">
+                      <p className="text-sm text-gray-700">{lead.employeeName || "-"}</p>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${workStatusColors[lead.workStatus]}`}>
+                        {lead.workStatus}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${statusColors[lead.status]}`}>
+                        {lead.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4">
+                      <p className="text-sm text-gray-700">{formatDate(lead.updatedAt || lead.createdAt)}</p>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Completed Work Tab */}
+      {view === "completed-work" && (
         <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
           <div className="border-b border-gray-200 px-4 py-3">
             <h3 className="font-semibold text-gray-900">Completed Work</h3>

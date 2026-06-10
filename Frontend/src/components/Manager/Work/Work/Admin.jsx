@@ -3,17 +3,24 @@ import Assign from "./Assign";
 import Management from "./Management";
 import Reports from "./Reports";
 import Target from "./Target";
+import { lazy, Suspense } from "react";
 
 const TABS = [
+  { to: "assign", label: "Leads & Clients", icon: "pin" },
+  { to: "assign-work", label: "Assign Work", icon: "pin" },
+  { to: "process-work", label: "Process Work", icon: "pin" },
+  { to: "pending-work", label: "Pending Work", icon: "clock" },
+  { to: "completed-work", label: "Completed Work", icon: "check" },
   { to: "target", label: "Target", icon: "target" },
-  { to: "assign", label: "Assign", icon: "pin" },
   { to: "reports", label: "Reports", icon: "download" },
   { to: "management", label: "Admin", icon: "settings" },
 ];
 
 const ICONS = {
-  target: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 17a5 5 0 100-10 5 5 0 000 10zM12 13a1 1 0 100-2 1 1 0 000 2z",
   pin: "M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7z",
+  clock: "M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z",
+  check: "M9 12l2 2 4-4m7 5a9 9 0 11-18 0 9 9 0 0118 0z",
+  target: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 17a5 5 0 100-10 5 5 0 000 10zM12 13a1 1 0 100-2 1 1 0 000 2z",
   download: "M12 3v12m0 0l-4-4m4 4l4-4M4 21h16",
   settings: "M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a7.8 7.8 0 00.1-2l2-1.5-2-3.5-2.4 1a7.7 7.7 0 00-1.7-1L15 5h-4l-.4 3a7.7 7.7 0 00-1.7 1l-2.4-1-2 3.5 2 1.5a7.8 7.8 0 000 2l-2 1.5 2 3.5 2.4-1a7.7 7.7 0 001.7 1l.4 3h4l.4-3a7.7 7.7 0 001.7-1l2.4 1 2-3.5-2.1-1.5z",
 };
@@ -27,8 +34,12 @@ function Icon({ name }) {
 }
 
 const PAGES = {
-  target: Target,
   assign: Assign,
+  "assign-work": Assign,
+  "process-work": Assign,
+  "pending-work": Assign,
+  "completed-work": Assign,
+  target: Target,
   reports: Reports,
   management: Management,
 };
@@ -80,7 +91,7 @@ export default function SalesTeamAdminLayout({ activePage = "assign" }) {
 
       {/* Content */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-        <ActivePage />
+        <ActivePage view={activePage} />
       </div>
     </div>
   );
