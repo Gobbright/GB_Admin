@@ -1,93 +1,217 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import AttendancePage  from "./components/Admin/Attendance/AttendancePage";
-import AdminPage       from "./components/Admin/Attendance/AdminPage";
-import AdminDashboard  from "./components/Admin/AdminDashboard/AdminDashboard";
+import { lazy, Suspense } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { adminConfig as managerConfig } from "./components/Manager/config";
+import { employeeConfig } from "./components/Employee/config";
+import RoleFeaturePage from "./components/Shared/Layout/RoleFeaturePage/RoleFeaturePage";
+import { getRoleRouteEntries } from "./components/Shared/Routing/roleRoutes";
+import { superAdminConfig } from "./components/SuperAdmin/config";
+import ToastContainer from "./components/Shared/UI/Toast";
 
-/* --- Admin Dashboard child pages --- */
-import Overview          from "./components/Admin/AdminDashboard/Overview";
-import TotalEmployees    from "./components/Admin/AdminDashboard/TotalEmployees/TotalEmployees";
-import TodayPresent      from "./components/Admin/AdminDashboard/Attendance/TodayPresent";
-import TodayAbsent       from "./components/Admin/AdminDashboard/Attendance/TodayAbsent";
-import LeaveRequests     from "./components/Admin/AdminDashboard/LeaveRequests/LeaveRequests";
-import MonthlyAttendance from "./components/Admin/AdminDashboard/MonthlyAttendance/MonthlyAttendance";
-import QuickReportExport from "./components/Admin/AdminDashboard/QuickReportExport/QuickReportExport";
-import EmployeeDetail    from "./components/Admin/AdminDashboard/Employee/EmployeeDetail";
-import Report            from "./components/Admin/AdminDashboard/Report/Report";
+const AdminPage = lazy(() => import("./components/Admin/Auth/AdminPage"));
+const AttendancePage = lazy(() => import("./components/Manager/Attendance/AttendancePage"));
+const WelcomePage = lazy(() => import("./components/Shared/Auth/WelcomePage/WelcomePage"));
+const RoleLogin = lazy(() => import("./components/Shared/Auth/RoleLogin/RoleLogin"));
+const EmployeeAttendancePage = lazy(() => import("./components/Employee/Attendance/PersonalAttendancePage"));
+const EmployeeTeamAttendancePage = lazy(() => import("./components/Employee/Attendance/TeamAttendancePage"));
+const EmployeeTaskTrackerPage = lazy(() => import("./components/Employee/Work/TaskTrackerPage"));
+const TeamAttendancePage = lazy(() => import("./components/Shared/Features/Attendance/TeamAttendancePage"));
+const SuperAdminPeoplePage = lazy(() => import("./components/SuperAdmin/People/SuperAdminPeoplePage"));
+const SuperAdminPersonDetailPage = lazy(() => import("./components/SuperAdmin/People/SuperAdminPersonDetailPage"));
+const EmployeeLeavePage = lazy(() => import("./components/Employee/Leave/EmployeeLeavePage"));
+const EmployeeProfilePage = lazy(() => import("./components/Employee/Profile/EmployeeProfilePage"));
+const DepartmentEmployeesPage = lazy(() => import("./components/Manager/Team/DepartmentEmployeesPage"));
+const ManagerAllAttendancePage = lazy(() => import("./components/Manager/Attendance/AllAttendance/AllAttendancePage"));
+const ManagerMyAttendancePage = lazy(() => import("./components/Manager/Attendance/MyAttendance/MyAttendancePage"));
+const ManagerWorkManagementPage = lazy(() => import("./components/Manager/Work/WorkManagementPage"));
+const ManagerReportManagementPage = lazy(() => import("./components/Manager/Reports/ReportManagementPage"));
+const ManagerLeaveRequestsPage = lazy(() => import("./components/Manager/Leave/LeaveRequests/LeaveRequestsPage"));
+const ManagerMyLeavePage = lazy(() => import("./components/Manager/Leave/MyLeave/MyLeavePage"));
+const TaskTrackerPage = lazy(() => import("./components/Shared/Features/Tasks/TaskTrackerPage"));
+const SuperAdminAllWorkPage = lazy(() => import("./components/SuperAdmin/Work/AllWorkPage"));
+const CrmDataPage = lazy(() => import("./components/Shared/Features/CRM/CrmDataPage"));
+const ReportsTargetsPage = lazy(() => import("./components/Shared/Features/Reports/ReportsTargetsPage"));
+const SuperAdminSalaryDetailsPage = lazy(() => import("./components/SuperAdmin/Payroll/SuperAdminSalaryDetailsPage"));
+const SuperAdminPayslipsPage = lazy(() => import("./components/SuperAdmin/Payroll/SuperAdminPayslipsPage"));
+const LeaveRequestsReviewPage = lazy(() => import("./components/Shared/Features/Leave/LeaveRequestsReviewPage"));
+const ApprovalRequestsPage = lazy(() => import("./components/SuperAdmin/Approvals/ApprovalRequestsPage"));
+const SuperAdminAddEmployeePage = lazy(() => import("./components/SuperAdmin/People/SuperAdminAddEmployeePage"));
+const SuperAdminWorkspace = lazy(() => import("./components/SuperAdmin/SuperAdminWorkspace"));
+const ManagerWorkspace = lazy(() => import("./components/Manager/ManagerWorkspace"));
+const EmployeeWorkspace = lazy(() => import("./components/Employee/EmployeeWorkspace"));
+const AllLeadsPage = lazy(() => import("./components/Manager/Work/Work/AllLeads"));
+const SalesHeadLeadsPage = lazy(() => import("./components/Shared/Features/Sales/SalesHeadLeads"));
+const DailyReportsPage = lazy(() => import("./components/Shared/Features/Reports/DailyReportsPage"));
+const CrmAllLeadsPage = lazy(() => import("./components/Shared/Features/CRM/CrmAllLeads"));
 
-/* --- Employee Management --- */
-import EmployeeManagement from "./components/Admin/AdminDashboard/EmployeeManagement/EmployeeManagement";
-import EmployeeForm       from "./components/Admin/AdminDashboard/EmployeeManagement/EmployeeForm";
-import EmployeeDocuments  from "./components/Admin/AdminDashboard/EmployeeManagement/EmployeeDocuments";
+const ROLE_WORKSPACES = [
+  { config: superAdminConfig, Workspace: SuperAdminWorkspace },
+  { config: managerConfig, Workspace: ManagerWorkspace },
+  { config: employeeConfig, Workspace: EmployeeWorkspace },
+];
 
-/* --- Attendance Management --- */
-import AttendanceManagement    from "./components/Admin/AdminDashboard/AttendanceManagement/AttendanceManagement";
-import DailyAttendance         from "./components/Admin/AdminDashboard/AttendanceManagement/DailyAttendance";
-import EmployeeWiseAttendance  from "./components/Admin/AdminDashboard/AttendanceManagement/EmployeeWiseAttendance";
-import LateComingReport        from "./components/Admin/AdminDashboard/AttendanceManagement/LateComingReport";
+function LoadingScreen() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-[#f7f7f7]">
+      <div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-lg">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-red-100 border-t-[#e32028]" />
+        <span className="text-sm font-black text-[#171717]">Loading...</span>
+      </div>
+    </div>
+  );
+}
 
-/* --- Leave Management --- */
-import LeaveManagement from "./components/Admin/AdminDashboard/LeaveManagement/LeaveManagement";
-import LeaveHistory    from "./components/Admin/AdminDashboard/LeaveManagement/LeaveHistory";
-import LeaveBalance    from "./components/Admin/AdminDashboard/LeaveManagement/LeaveBalance";
+function createRoleRoute({ config, Workspace }) {
+  const entries = getRoleRouteEntries(config);
+  function renderRolePage(section, item) {
+    const page = item?.page || (!item && section.page);
+    if (page === "personal-attendance") {
+      return config.role === "admin" ? <ManagerMyAttendancePage /> : <EmployeeAttendancePage />;
+    }
+    if (page === "team-attendance") {
+      if (config.role === "admin") return <ManagerAllAttendancePage />;
+      if (config.role === "employee") return <EmployeeTeamAttendancePage />;
+      return <TeamAttendancePage />;
+    }
+    if (page === "team-attendance-overall") {
+      return config.role === "admin"
+        ? <ManagerAllAttendancePage overall />
+        : <TeamAttendancePage initialMode="overall" />;
+    }
+    if (page === "department-employees") return <DepartmentEmployeesPage />;
+    if (page === "manager-details") return <DepartmentEmployeesPage managersOnly />;
+    if (page === "task-tracker" || page === "employee-assigned-work" || page === "employee-work-notifications") return <EmployeeTaskTrackerPage view="notifications" />;
+    if (page === "employee-completed-work" || page === "employee-work-my-visits") return <EmployeeTaskTrackerPage view="my-visits" />;
+    if (page === "employee-work-follow-up") return <EmployeeTaskTrackerPage view="follow-up" />;
+    if (page === "employee-work-new-entry") return <EmployeeTaskTrackerPage view="new-entry" />;
+    if (page === "employee-work-target") return <EmployeeTaskTrackerPage view="target" />;
+    if (page === "manager-assign-work") {
+      return <ManagerWorkManagementPage mode="assign" assignmentType="work" title="Assign Employee Work" />;
+    }
+    if (page === "manager-assign-target") {
+      return <ManagerWorkManagementPage mode="assign" assignmentType="target" title="Assign Employee Target" />;
+    }
+    if (page === "manager-assigned-work") {
+      return <ManagerWorkManagementPage mode="view" view="assigned" assignmentType="all" title="Assigned Team Work" />;
+    }
+    if (page === "manager-in-progress-work") {
+      return <ManagerWorkManagementPage mode="view" view="in-progress" assignmentType="all" title="Team Work In Progress" />;
+    }
+    if (page === "manager-completed-work") {
+      return <ManagerWorkManagementPage mode="view" view="completed" assignmentType="all" title="Completed Team Work" />;
+    }
+    if (page === "manager-work-dashboard") return <ManagerWorkManagementPage view="dashboard" />;
+    if (page === "manager-work-records") return <ManagerWorkManagementPage view="records" />;
+    if (page === "manager-work-add-client") return <ManagerWorkManagementPage view="add-client" />;
+    if (page === "manager-work-target") return <ManagerWorkManagementPage view="target" />;
+    if (page === "manager-work-assign") return <ManagerWorkManagementPage view="assign" />;
+    if (page === "manager-work-reports" || page === "manager-completed-work") return <ManagerWorkManagementPage view="reports" />;
+    if (page === "manager-work-management") return <ManagerWorkManagementPage view="management" />;
+    if (page === "super-admin-all-work") return <SuperAdminAllWorkPage />;
+    if (page === "super-admin-assign-work") {
+      return <TaskTrackerPage mode="assign" assignmentType="work" title="Assign Work to Manager or Employee" />;
+    }
+    if (page === "super-admin-assign-target") {
+      return <TaskTrackerPage mode="assign" assignmentType="target" title="Assign Target to Manager or Employee" />;
+    }
+    if (page === "super-admin-assigned-work") return <SuperAdminAllWorkPage view="assigned" />;
+    if (page === "super-admin-in-progress-work") return <SuperAdminAllWorkPage view="in-progress" />;
+    if (page === "super-admin-completed-work") return <SuperAdminAllWorkPage view="completed" />;
+    if (page === "crm-sales-data") return <CrmDataPage />;
+    if (page === "assign-task") {
+      return config.role === "admin" ? <ManagerWorkManagementPage /> : <TaskTrackerPage mode="assign" />;
+    }
+    if (page === "daily-report") {
+      return config.role === "admin" ? <ManagerReportManagementPage type="daily" /> : <ReportsTargetsPage type="daily" />;
+    }
+    if (page === "monthly-report") {
+      return config.role === "admin" ? <ManagerReportManagementPage type="monthly" /> : <ReportsTargetsPage type="monthly" />;
+    }
+    if (page === "employee-report") {
+      return config.role === "admin" ? <ManagerReportManagementPage type="employee" /> : <ReportsTargetsPage type="employee" />;
+    }
+    if (page === "all-reports") return <ReportsTargetsPage type="all" />;
+    if (page === "employee-target") {
+      return config.role === "admin" ? <ManagerReportManagementPage type="target" /> : <ReportsTargetsPage type="target" />;
+    }
+    if (page === "super-admin-all-users") return <SuperAdminPeoplePage type="all" basePath={config.basePath} />;
+    if (page === "super-admin-employees") return <SuperAdminPeoplePage type="employees" basePath={config.basePath} />;
+    if (page === "super-admin-admins") return <SuperAdminPeoplePage type="admins" basePath={config.basePath} />;
+    if (page === "leave-apply") {
+      return config.role === "admin" ? <ManagerMyLeavePage mode="apply" /> : <EmployeeLeavePage mode="apply" />;
+    }
+    if (page === "leave-history") {
+      return config.role === "admin" ? <ManagerMyLeavePage mode="history" /> : <EmployeeLeavePage mode="history" />;
+    }
+    if (page === "permission-request") {
+      return config.role === "admin" ? <ManagerMyLeavePage mode="permission" /> : <EmployeeLeavePage mode="permission" />;
+    }
+    if (page === "employee-profile") return <EmployeeProfilePage />;
+    if (page === "super-admin-salary-details") return <SuperAdminSalaryDetailsPage />;
+    if (page === "super-admin-payslips") return <SuperAdminPayslipsPage />;
+    if (page === "super-admin-add-employee") return <SuperAdminAddEmployeePage />;
+    if (page === "super-admin-add-manager") return <SuperAdminAddEmployeePage accountType="manager" />;
+    if (page === "manager-leave-requests") return <ManagerLeaveRequestsPage />;
+    if (page === "manager-leave-history") return <ManagerLeaveRequestsPage history />;
+    if (page === "super-admin-all-leaves") return <LeaveRequestsReviewPage scope="super_admin" viewMode="history" />;
+    if (page === "super-admin-leave-requests") return <LeaveRequestsReviewPage scope="super_admin" filterStatus="pending" />;
+    if (page === "super-admin-approved-leaves") return <LeaveRequestsReviewPage scope="super_admin" filterStatus="approved" />;
+    if (page === "super-admin-rejected-leaves") return <LeaveRequestsReviewPage scope="super_admin" filterStatus="rejected" />;
+    if (page === "super-admin-permission-requests") return <LeaveRequestsReviewPage scope="super_admin" filterType="permission" />;
+    if (page === "approval-requests") return <ApprovalRequestsPage />;
+    if (page === "all-leads") return <AllLeadsPage />;
+    if (page === "sales-head-leads") return <SalesHeadLeadsPage />;
+    if (page === "daily-report") return <DailyReportsPage />;
+    if (page === "crm-all-leads") return <CrmAllLeadsPage />;
+    return <RoleFeaturePage config={config} section={section} item={item} />;
+  }
 
-/* --- Reports --- */
-import Reports        from "./components/Admin/AdminDashboard/Reports/Reports";
-import DailyReport    from "./components/Admin/AdminDashboard/Reports/DailyReport";
-import MonthlyReport  from "./components/Admin/AdminDashboard/Reports/MonthlyReport";
-import EmployeeReport from "./components/Admin/AdminDashboard/Reports/EmployeeReport";
-import LeaveReport    from "./components/Admin/AdminDashboard/Reports/LeaveReport";
-import SalaryReport   from "./components/Admin/AdminDashboard/Reports/SalaryReport";
-
-/* --- Salary / Payroll --- */
-import Salary           from "./components/Admin/AdminDashboard/Salary/Salary";
-import GeneratePayslip  from "./components/Admin/AdminDashboard/Salary/GeneratePayslip";
-import SalaryHistory    from "./components/Admin/AdminDashboard/Salary/SalaryHistory";
+  return (
+    <Route key={config.role} path={config.basePath} element={<Workspace />}>
+      {config.role === "super_admin" ? (
+        <>
+          <Route path="payroll/payslips" element={<SuperAdminPayslipsPage />} />
+          <Route path="employees/edit-employee/:employeeId" element={<SuperAdminAddEmployeePage mode="edit" />} />
+          <Route path="admins/edit-manager/:employeeId" element={<SuperAdminAddEmployeePage accountType="manager" mode="edit" />} />
+        </>
+      ) : null}
+      {entries.map(({ item, key, path, section }) => (
+        path === null ? (
+          <Route
+            key={key}
+            index
+            element={renderRolePage(section)}
+          />
+        ) : (
+          <Route
+            key={key}
+            path={path}
+            element={renderRolePage(section, item)}
+          />
+        )
+      ))}
+    </Route>
+  );
+}
 
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/"           element={<AdminPage />} />
-        <Route path="/admin"      element={<AdminPage />} />
-        <Route path="/attendance" element={<AttendancePage />} />
+      <ToastContainer />
+      <Suspense fallback={<LoadingScreen />}>
+        <Routes>
+          <Route path="/" element={<WelcomePage />} />
+          <Route path="/login/:role" element={<RoleLogin />} />
+          <Route path="/role-login" element={<Navigate to="/" replace />} />
+          <Route path="/super-admin/person/:employeeId" element={<SuperAdminPersonDetailPage />} />
 
-        <Route path="/admin/dashboard" element={<AdminDashboard />}>
-          <Route index                                        element={<Overview />} />
-          <Route path="total-employees"                       element={<TotalEmployees />} />
-          <Route path="attendance/present"                    element={<TodayPresent />} />
-          <Route path="attendance/absent"                     element={<TodayAbsent />} />
-          <Route path="leave-requests"                        element={<LeaveRequests />} />
-          <Route path="monthly-attendance"                    element={<MonthlyAttendance />} />
-          <Route path="export"                                element={<QuickReportExport />} />
-          <Route path="report"                                element={<Report />} />
-          <Route path="employee/:employeeId"                  element={<EmployeeDetail />} />
+          {ROLE_WORKSPACES.map(createRoleRoute)}
 
-          <Route path="employee-management"                       element={<EmployeeManagement />} />
-          <Route path="employee-management/add"                   element={<EmployeeForm />} />
-          <Route path="employee-management/edit/:employeeId"      element={<EmployeeForm />} />
-          <Route path="employee-management/documents/:employeeId" element={<EmployeeDocuments />} />
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/attendance" element={<AttendancePage />} />
 
-          <Route path="attendance-management"                element={<AttendanceManagement />} />
-          <Route path="attendance-management/daily"          element={<DailyAttendance />} />
-          <Route path="attendance-management/employee-wise"  element={<EmployeeWiseAttendance />} />
-          <Route path="attendance-management/late-coming"    element={<LateComingReport />} />
-
-          <Route path="leave-management"         element={<LeaveManagement />} />
-          <Route path="leave-management/history" element={<LeaveHistory />} />
-          <Route path="leave-management/balance" element={<LeaveBalance />} />
-
-          <Route path="reports"          element={<Reports />} />
-          <Route path="reports/daily"    element={<DailyReport />} />
-          <Route path="reports/monthly"  element={<MonthlyReport />} />
-          <Route path="reports/employee" element={<EmployeeReport />} />
-          <Route path="reports/leave"    element={<LeaveReport />} />
-          <Route path="reports/salary"   element={<SalaryReport />} />
-
-          <Route path="salary"                  element={<Salary />} />
-          <Route path="salary/generate-payslip" element={<GeneratePayslip />} />
-          <Route path="salary/history"          element={<SalaryHistory />} />
-        </Route>
-      </Routes>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

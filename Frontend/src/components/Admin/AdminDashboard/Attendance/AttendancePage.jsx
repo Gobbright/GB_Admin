@@ -1,5 +1,6 @@
 ﻿import { useState, useEffect, useCallback } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import { PHOTOS } from "../photos";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 const BREAK_LIMIT_MINS = 45;
@@ -679,11 +680,63 @@ function Dashboard({ employee, photo, attendance, setAttendance, onLogout }) {
 }
 
 /* ══════════════════════════════════════════
+   EMPLOYEE PICKER — shown when opened directly
+   (e.g. from the admin nav, with no employee
+   passed in via location.state)
+═══════════════════════════════════════════ */
+function EmployeePicker({ onSelect }) {
+  const [employees, setEmployees] = useState([]);
+  const [loading, setLoading]     = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const r = await fetch(`${API}/attendance/employees-list`);
+        const d = await r.json();
+        setEmployees(d.employees || []);
+      } catch { /* silent */ }
+      setLoading(false);
+    })();
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-[#0d0d0d] px-4 py-8">
+      <div className="max-w-md mx-auto">
+        <h1 className="text-white text-xl font-bold text-center mb-1">Select Employee</h1>
+        <p className="text-[#555] text-sm text-center mb-6">Choose an employee to view / mark attendance</p>
+        {loading ? (
+          <p className="text-[#555] text-center py-10 text-sm">Loading…</p>
+        ) : (
+          <div className="space-y-2">
+            {employees.map(emp => (
+              <button key={emp.employeeId} onClick={() => onSelect(emp, PHOTOS[emp.employeeId])}
+                className="w-full flex items-center gap-3 bg-[#111] border border-[#2a2a2a] hover:border-[#e32028]/50 rounded-2xl p-3 transition-colors text-left">
+                {PHOTOS[emp.employeeId] ? (
+                  <img src={PHOTOS[emp.employeeId]} alt="" className="w-11 h-11 rounded-xl object-cover object-top flex-shrink-0 border border-[#2a2a2a]" />
+                ) : (
+                  <div className="w-11 h-11 rounded-xl bg-[#2a2a2a] flex-shrink-0 flex items-center justify-center text-lg">👤</div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-white font-semibold text-sm truncate">{emp.name}</p>
+                  <p className="text-[#555] text-xs truncate">
+                    <span className="text-[#e32028] font-mono">{emp.employeeId}</span>
+                    <span className="mx-1">·</span>{emp.position}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════════
    MAIN PAGE
 ═══════════════════════════════════════════ */
 export default function AttendancePage() {
   const location  = useLocation();
-  const navigate  = useNavigate();
 
   const [employee, setEmployee] = useState(null);
   const [photo, setPhoto]       = useState(null);
@@ -720,17 +773,22 @@ export default function AttendancePage() {
     return () => clearInterval(t);
   }, [employee, fetchToday]);
 
+  function selectEmployee(emp, ph) {
+    setEmployee(emp);
+    setPhoto(ph || null);
+    setAttendance(null);
+    fetchToday(emp.employeeId);
+  }
+
   function handleLogout() {
     setEmployee(null);
     setAttendance(null);
     setPhoto(null);
-    navigate("/team", { replace: true });
   }
 
-  /* No employee = must select from Team page */
+  /* No employee passed in (e.g. opened directly from admin nav) — let them pick one */
   if (!employee) {
-    navigate("/team", { replace: true });
-    return null;
+    return <EmployeePicker onSelect={selectEmployee} />;
   }
 
   return (
