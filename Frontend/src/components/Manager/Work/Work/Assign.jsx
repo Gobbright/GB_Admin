@@ -325,7 +325,7 @@ export default function Assign({ view = "assign" }) {
 
           <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
             <div className="border-b border-gray-200 px-4 py-3">
-              <h3 className="font-semibold text-gray-900">Available Leads to Assign</h3>
+              <h3 className="font-semibold text-gray-900">Leads for Assignment</h3>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -335,9 +335,8 @@ export default function Assign({ view = "assign" }) {
                       <input
                         type="checkbox"
                         onChange={(e) => {
-                          const unassignedLeads = leads.filter(l => !l.assignedTo);
                           if (e.target.checked) {
-                            setSelectedLeads(new Set(unassignedLeads.map(l => l._id)));
+                            setSelectedLeads(new Set(leads.map(l => l._id)));
                           } else {
                             setSelectedLeads(new Set());
                           }
@@ -348,10 +347,11 @@ export default function Assign({ view = "assign" }) {
                     <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Lead</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Company</th>
                     <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Contact</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Current Employee</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
-                  {leads.filter(l => !l.assignedTo).map((lead) => (
+                  {leads.map((lead) => (
                     <tr key={lead._id} className={selectedLeads.has(lead._id) ? "bg-blue-50" : "hover:bg-gray-50"}>
                       <td className="px-4 py-4">
                         <input
@@ -377,6 +377,9 @@ export default function Assign({ view = "assign" }) {
                       </td>
                       <td className="px-4 py-4">
                         <p className="text-sm text-gray-700">{lead.contactPerson || "-"}</p>
+                      </td>
+                      <td className="px-4 py-4">
+                        <p className="text-sm text-gray-700">{lead.assignedToName || "Unassigned"}</p>
                       </td>
                     </tr>
                   ))}
