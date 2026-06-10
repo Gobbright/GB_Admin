@@ -33,9 +33,7 @@ export const employeeConfig = {
         { label: "Pending", slug: "pending", page: "employee-work-pending", salesEmployeeOnly: true },
         { label: "Report", page: "employee-work-my-visits", salesEmployeeOnly: true },
         { label: "Target", page: "employee-work-target", salesEmployeeOnly: true },
-        { label: "Add Lead", page: "sales-employee-new-client", salesEmployeeOnly: true },
         { label: "My Leads", page: "sales-employee-leads", salesEmployeeOnly: true },
-        { label: "Target & My Leads", page: "sales-employee-target-leads", salesEmployeeOnly: true },
       ],
     },
     {

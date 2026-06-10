@@ -4,6 +4,21 @@ import { showSuccessToast, showErrorToast } from "../../Shared/UI/Toast";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
+function authHeaders(extra = {}) {
+  let user = {};
+  try {
+    user = JSON.parse(sessionStorage.getItem("gb_user")) || {};
+  } catch {
+    user = {};
+  }
+  return {
+    ...extra,
+    "x-user-id": user.employeeId || user.userId || "",
+    "x-user-role": sessionStorage.getItem("gb_role") || "",
+    Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+  };
+}
+
 function formatDate(date) {
   if (!date) return "--";
   return new Date(date).toLocaleDateString("en-IN", {
@@ -56,10 +71,8 @@ export default function SalesEmployeeLeads() {
     try {
       setLoading(true);
       const userId = userInfo.employeeId || userInfo.userId;
-      const res = await fetch(`${API}/leads?employeeId=${userId}`, {
-        headers: {
-          Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
-        },
+      const res = await fetch(`${API}/leads?employeeId=${userId}&ownOnly=true`, {
+        headers: authHeaders(),
       });
       const data = await res.json();
       setLeads(data.leads || []);
@@ -87,8 +100,7 @@ export default function SalesEmployeeLeads() {
       const res = await fetch(url, {
         method,
         headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+          ...authHeaders({ "Content-Type": "application/json" }),
         },
         body: JSON.stringify({
           ...formData,
@@ -295,7 +307,7 @@ export default function SalesEmployeeLeads() {
                 }}
                 className="w-full rounded-lg bg-green-600 px-4 py-2.5 font-semibold text-white hover:bg-green-700 transition-colors duration-200"
               >
-                {showForm ? "Cancel" : "+ New Lead"}
+                {showForm ? "Close Form" : "Add New Lead"}
               </button>
 
               {showForm && (

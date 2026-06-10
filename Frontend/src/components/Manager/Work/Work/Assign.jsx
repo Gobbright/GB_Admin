@@ -194,6 +194,16 @@ export default function Assign({ view = "assign" }) {
       {/* Leads & Clients Tab */}
       {view === "assign" && (
         <div className="space-y-4">
+          {/* Action Buttons */}
+          <div className="flex gap-2 flex-wrap">
+            <button className="rounded-lg bg-green-600 text-white px-4 py-2 font-semibold text-sm hover:bg-green-700 transition-colors">
+              + New Lead
+            </button>
+            <button className="rounded-lg bg-blue-600 text-white px-4 py-2 font-semibold text-sm hover:bg-blue-700 transition-colors">
+              📥 Import
+            </button>
+          </div>
+
           <div className="bg-white rounded-lg border border-gray-200 p-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
               <input

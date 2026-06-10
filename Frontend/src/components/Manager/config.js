@@ -45,8 +45,6 @@
         { label: "Add Client", slug: "add-client", page: "manager-work-add-client", salesManagerOnly: true },
         { label: "Sales Target", slug: "target", page: "manager-work-target", salesManagerOnly: true },
         { label: "Assign Visit", slug: "assign", page: "manager-work-assign", salesManagerOnly: true },
-        { label: "Sales Reports", slug: "reports", page: "manager-work-reports", salesManagerOnly: true },
-        { label: "Sales Team", slug: "management", page: "manager-work-management", salesManagerOnly: true },
         { label: "All Leads", slug: "leads", page: "all-leads", salesManagerOnly: true },
       ],
     },

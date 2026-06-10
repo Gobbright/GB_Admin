@@ -188,7 +188,7 @@ function createRoleRoute({ config, Workspace }) {
       return <SalesEmployeeNewClientPage />;
     }
     if (page === "sales-employee-leads") {
-      return <SalesEmployeeLeadsPage />;
+      return <EmployeeTaskTrackerPage view="my-leads" />;
     }
     if (page === "sales-employee-target-leads") {
       return <SalesEmployeeTargetLeadsPage />;
