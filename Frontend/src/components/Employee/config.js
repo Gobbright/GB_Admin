@@ -1,6 +1,7 @@
 export const employeeConfig = {
   role: "employee",
   basePath: "/employee/workspace",
+  defaultSectionId: "attendance",
   title: "Employee",
   description: "Personal attendance, task tracking, leave and profile.",
   exitPath: "/attendance",
@@ -12,23 +13,6 @@ export const employeeConfig = {
   ],
   sections: [
     {
-      id: "overview", label: "Dashboard", icon: "dashboard", description: "Personal work and attendance summary.",
-      items: ["My Attendance", "Task Tracker"].map((label) => ({ label })),
-    },
-    {
-      id: "work", label: "My Work", icon: "work", description: "View assigned, pending and completed work.",
-      page: "employee-work-notifications",
-      items: [
-        { label: "Assigned Work", page: "employee-assigned-work", hideForSalesEmployee: true },
-        { label: "Completed Work", page: "employee-completed-work", hideForSalesEmployee: true },
-        { label: "Notifications", page: "employee-work-notifications", salesEmployeeOnly: true },
-        { label: "Follow-Ups", slug: "follow-up", page: "employee-work-follow-up", salesEmployeeOnly: true },
-        { label: "My Visits", page: "employee-work-my-visits", salesEmployeeOnly: true },
-        { label: "New Entry", page: "employee-work-new-entry", salesEmployeeOnly: true },
-        { label: "Target", page: "employee-work-target", salesEmployeeOnly: true },
-      ],
-    },
-    {
       id: "attendance", label: "Attendance", icon: "attendance", description: "Check in, break, lunch, check out and monthly attendance.",
       page: "personal-attendance",
       items: [
@@ -39,21 +23,27 @@ export const employeeConfig = {
       ],
     },
     {
+      id: "work", label: "My Work", icon: "work", description: "View assigned, pending and completed work.",
+      page: "employee-work-notifications",
+      items: [
+        { label: "Assigned Work", page: "employee-assigned-work", hideForSalesEmployee: true },
+        { label: "Completed Work", page: "employee-completed-work", hideForSalesEmployee: true },
+        { label: "My All Work", page: "employee-work-notifications", salesEmployeeOnly: true },
+        { label: "Progress", slug: "follow-up", page: "employee-work-follow-up", salesEmployeeOnly: true },
+        { label: "Pending", slug: "pending", page: "employee-work-pending", salesEmployeeOnly: true },
+        { label: "Report", page: "employee-work-my-visits", salesEmployeeOnly: true },
+        { label: "Target", page: "employee-work-target", salesEmployeeOnly: true },
+        { label: "Add Lead", page: "sales-employee-new-client", salesEmployeeOnly: true },
+        { label: "My Leads", page: "sales-employee-leads", salesEmployeeOnly: true },
+        { label: "Target & My Leads", page: "sales-employee-target-leads", salesEmployeeOnly: true },
+      ],
+    },
+    {
       id: "leave", label: "Leave", icon: "leave", description: "Apply for leave or permission and review history.",
       items: [
         { label: "Apply Leave", page: "leave-apply" },
         { label: "Leave History", page: "leave-history" },
         { label: "Permission Request", page: "permission-request" },
-      ],
-    },
-    {
-      id: "leads", label: "Leads", icon: "work", description: "Manage your sales leads and upload/export data.",
-      salesEmployeeOnly: true,
-      page: "sales-employee-leads",
-      items: [
-        { label: "My Leads", page: "sales-employee-leads" },
-        { label: "Upload Leads", page: "sales-employee-upload-leads" },
-        { label: "Export Leads", page: "sales-employee-export-leads" },
       ],
     },
     {

@@ -45,6 +45,7 @@ const DailyReportsPage = lazy(() => import("./components/Shared/Features/Reports
 const CrmAllLeadsPage = lazy(() => import("./components/Shared/Features/CRM/CrmAllLeads"));
 const SalesEmployeeLeadsPage = lazy(() => import("./components/Employee/Work/SalesEmployeeLeads"));
 const SalesEmployeeNewClientPage = lazy(() => import("./components/Employee/Work/SalesEmployeeNewClient"));
+const SalesEmployeeTargetLeadsPage = lazy(() => import("./components/Employee/Work/SalesEmployeeTargetLeads"));
 
 const ROLE_WORKSPACES = [
   { config: superAdminConfig, Workspace: SuperAdminWorkspace },
@@ -187,9 +188,10 @@ function createRoleRoute({ config, Workspace }) {
       return <SalesEmployeeNewClientPage />;
     }
     if (page === "sales-employee-leads") {
-      return isSalesEmployee
-        ? <SalesEmployeeLeadsPage view="my-leads" />
-        : <RoleFeaturePage config={config} section={section} item={item} />;
+      return <SalesEmployeeLeadsPage />;
+    }
+    if (page === "sales-employee-target-leads") {
+      return <SalesEmployeeTargetLeadsPage />;
     }
     if (page === "daily-report") return <DailyReportsPage />;
     if (page === "crm-all-leads") return <CrmAllLeadsPage />;

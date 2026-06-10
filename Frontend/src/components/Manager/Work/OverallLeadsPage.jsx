@@ -189,6 +189,7 @@ export default function OverallLeadsPage() {
                   <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-gray-700">Employee</th>
                   <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-gray-700">Value</th>
                   <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-gray-700">Status</th>
+                  <th className="px-4 sm:px-6 py-3 text-left text-xs font-semibold text-gray-700">Target</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
@@ -238,6 +239,16 @@ export default function OverallLeadsPage() {
                         >
                           {lead.status}
                         </span>
+                      </td>
+                      <td className="px-4 sm:px-6 py-4">
+                        {lead.targetAmount ? (
+                          <div className="text-sm">
+                            <p className="font-semibold text-gray-900">₹{Number(lead.targetAmount).toLocaleString("en-IN")}</p>
+                            <p className="text-xs text-gray-600">{lead.month || "Current"}</p>
+                          </div>
+                        ) : (
+                          <p className="text-sm text-gray-500">-</p>
+                        )}
                       </td>
                     </tr>
                   ))

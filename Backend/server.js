@@ -14,8 +14,10 @@ const crmLeadsRoutes      = require("./routes/crmLeads");
 const salesWorkRoutes     = require("./routes/salesWork");
 const uploadsRoutes       = require("./routes/uploads");
 const leadsRoutes         = require("./routes/leads");
+const salesTargetsRoutes  = require("./routes/salesTargets");
 const { markAbsentIfDue, markAbsentToday } = require("./jobs/markAbsent");
 const { seedRequiredAccounts } = require("./seed");
+const { DEFAULT_BACKUP_FILE, exportDatabaseToFile } = require("./utils/databaseBackup");
 
 const app  = express();
 const PORT = process.env.PORT || 5001;
@@ -40,6 +42,7 @@ app.use("/api/crm-data/leads", crmLeadsRoutes);
 app.use("/api/sales-work",     salesWorkRoutes);
 app.use("/api/uploads",        uploadsRoutes);
 app.use("/api/leads",          leadsRoutes);
+app.use("/api/sales-targets",  salesTargetsRoutes);
 
 /* ─── Health ─── */
 app.get("/api/health", (_, res) =>
@@ -89,6 +92,13 @@ mongoose
   .then(async () => {
     console.log("✓ MongoDB connected — gobright (Admin)");
     await seedRequiredAccounts({ connect: false, disconnect: false });
+    try {
+      const { payload } = await exportDatabaseToFile(DEFAULT_BACKUP_FILE);
+      const totalRecords = Object.values(payload.collections).reduce((sum, count) => sum + count, 0);
+      console.log(`DB backup saved: ${DEFAULT_BACKUP_FILE} (${totalRecords} records)`);
+    } catch (error) {
+      console.error("DB backup failed:", error.message);
+    }
     await markAbsentIfDue();
     startCronJobs();
     const server = app.listen(PORT, () =>
