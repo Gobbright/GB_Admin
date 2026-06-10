@@ -60,6 +60,18 @@
       ],
     },
     {
+      id: "leads",
+      label: "Leads",
+      icon: "work",
+      description: "Manage all your sales leads and customer data.",
+      salesManagerOnly: true,
+      page: "all-leads",
+      items: [
+        { label: "All Leads", page: "all-leads" },
+        { label: "Sales Head Leads", page: "sales-head-leads" },
+      ],
+    },
+    {
       id: "crm-data",
       label: "CRM / Sales Data",
       icon: "reports",
