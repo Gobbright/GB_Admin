@@ -23,6 +23,7 @@ const DepartmentEmployeesPage = lazy(() => import("./components/Manager/Team/Dep
 const ManagerAllAttendancePage = lazy(() => import("./components/Manager/Attendance/AllAttendance/AllAttendancePage"));
 const ManagerMyAttendancePage = lazy(() => import("./components/Manager/Attendance/MyAttendance/MyAttendancePage"));
 const ManagerWorkManagementPage = lazy(() => import("./components/Manager/Work/WorkManagementPage"));
+const ManagerOverallLeadsPage = lazy(() => import("./components/Manager/Work/OverallLeadsPage"));
 const ManagerReportManagementPage = lazy(() => import("./components/Manager/Reports/ReportManagementPage"));
 const ManagerLeaveRequestsPage = lazy(() => import("./components/Manager/Leave/LeaveRequests/LeaveRequestsPage"));
 const ManagerMyLeavePage = lazy(() => import("./components/Manager/Leave/MyLeave/MyLeavePage"));
@@ -43,6 +44,7 @@ const SalesHeadLeadsPage = lazy(() => import("./components/Shared/Features/Sales
 const DailyReportsPage = lazy(() => import("./components/Shared/Features/Reports/DailyReportsPage"));
 const CrmAllLeadsPage = lazy(() => import("./components/Shared/Features/CRM/CrmAllLeads"));
 const SalesEmployeeLeadsPage = lazy(() => import("./components/Employee/Work/SalesEmployeeLeads"));
+const SalesEmployeeNewClientPage = lazy(() => import("./components/Employee/Work/SalesEmployeeNewClient"));
 
 const ROLE_WORKSPACES = [
   { config: superAdminConfig, Workspace: SuperAdminWorkspace },
@@ -65,6 +67,21 @@ function createRoleRoute({ config, Workspace }) {
   const entries = getRoleRouteEntries(config);
   function renderRolePage(section, item) {
     const page = item?.page || (!item && section.page);
+    let activeUser = {};
+    try {
+      activeUser = JSON.parse(sessionStorage.getItem("gb_user")) || {};
+    } catch {
+      activeUser = {};
+    }
+    const salesIdentity = [
+      activeUser.department,
+      activeUser.team,
+      activeUser.position,
+      activeUser.designation,
+      activeUser.reportsTo,
+    ].join(" ").toLowerCase();
+    const isSalesEmployee = activeUser.role === "employee"
+      && (salesIdentity.includes("sales") || String(activeUser.reportsTo || "").toUpperCase() === "SALES001");
     if (page === "personal-attendance") {
       return config.role === "admin" ? <ManagerMyAttendancePage /> : <EmployeeAttendancePage />;
     }
@@ -83,6 +100,7 @@ function createRoleRoute({ config, Workspace }) {
     if (page === "task-tracker" || page === "employee-assigned-work" || page === "employee-work-notifications") return <EmployeeTaskTrackerPage view="notifications" />;
     if (page === "employee-completed-work" || page === "employee-work-my-visits") return <EmployeeTaskTrackerPage view="my-visits" />;
     if (page === "employee-work-follow-up") return <EmployeeTaskTrackerPage view="follow-up" />;
+    if (page === "employee-work-pending") return <EmployeeTaskTrackerPage view="pending" />;
     if (page === "employee-work-new-entry") return <EmployeeTaskTrackerPage view="new-entry" />;
     if (page === "employee-work-target") return <EmployeeTaskTrackerPage view="target" />;
     if (page === "manager-assign-work") {
@@ -105,8 +123,10 @@ function createRoleRoute({ config, Workspace }) {
     if (page === "manager-work-add-client") return <ManagerWorkManagementPage view="add-client" />;
     if (page === "manager-work-target") return <ManagerWorkManagementPage view="target" />;
     if (page === "manager-work-assign") return <ManagerWorkManagementPage view="assign" />;
+    if (page === "manager-work-pending") return <ManagerWorkManagementPage view="pending" />;
     if (page === "manager-work-reports" || page === "manager-completed-work") return <ManagerWorkManagementPage view="reports" />;
     if (page === "manager-work-management") return <ManagerWorkManagementPage view="management" />;
+    if (page === "overall-leads") return <ManagerOverallLeadsPage />;
     if (page === "super-admin-all-work") return <SuperAdminAllWorkPage />;
     if (page === "super-admin-assign-work") {
       return <TaskTrackerPage mode="assign" assignmentType="work" title="Assign Work to Manager or Employee" />;
@@ -159,11 +179,18 @@ function createRoleRoute({ config, Workspace }) {
     if (page === "super-admin-rejected-leaves") return <LeaveRequestsReviewPage scope="super_admin" filterStatus="rejected" />;
     if (page === "super-admin-permission-requests") return <LeaveRequestsReviewPage scope="super_admin" filterType="permission" />;
     if (page === "approval-requests") return <ApprovalRequestsPage />;
-    if (page === "all-leads") return <AllLeadsPage />;
+    if (page === "all-leads") {
+      return config.role === "admin" ? <ManagerWorkManagementPage view="leads" /> : <AllLeadsPage />;
+    }
     if (page === "sales-head-leads") return <SalesHeadLeadsPage />;
-    if (page === "sales-employee-leads") return <SalesEmployeeLeadsPage />;
-    if (page === "sales-employee-upload-leads") return <SalesEmployeeLeadsPage />;
-    if (page === "sales-employee-export-leads") return <SalesEmployeeLeadsPage />;
+    if (page === "sales-employee-new-client") {
+      return <SalesEmployeeNewClientPage />;
+    }
+    if (page === "sales-employee-leads") {
+      return isSalesEmployee
+        ? <SalesEmployeeLeadsPage view="my-leads" />
+        : <RoleFeaturePage config={config} section={section} item={item} />;
+    }
     if (page === "daily-report") return <DailyReportsPage />;
     if (page === "crm-all-leads") return <CrmAllLeadsPage />;
     return <RoleFeaturePage config={config} section={section} item={item} />;
