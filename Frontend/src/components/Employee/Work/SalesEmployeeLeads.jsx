@@ -15,6 +15,9 @@ function authHeaders(extra = {}) {
     ...extra,
     "x-user-id": user.employeeId || user.userId || "",
     "x-user-role": sessionStorage.getItem("gb_role") || "",
+    "x-admin-type": user.adminType || "",
+    "x-department": user.department || "",
+    "x-user-name": user.name || "",
     Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
   };
 }
@@ -138,7 +141,7 @@ export default function SalesEmployeeLeads() {
     try {
       const res = await fetch(`${API}/leads/${id}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}` },
+        headers: authHeaders(),
       });
       const data = await res.json();
       if (data.success) {
@@ -177,7 +180,7 @@ export default function SalesEmployeeLeads() {
 
       const res = await fetch(`${API}/leads/import`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}` },
+        headers: authHeaders(),
         body: formData,
       });
 
@@ -202,7 +205,7 @@ export default function SalesEmployeeLeads() {
       setExporting(true);
       const userId = userInfo.employeeId || userInfo.userId;
       const res = await fetch(`${API}/leads/export?employeeId=${userId}`, {
-        headers: { Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}` },
+        headers: authHeaders(),
       });
 
       if (res.ok) {

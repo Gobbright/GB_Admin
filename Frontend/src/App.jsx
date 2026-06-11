@@ -22,6 +22,7 @@ const EmployeeProfilePage = lazy(() => import("./components/Employee/Profile/Emp
 const DepartmentEmployeesPage = lazy(() => import("./components/Manager/Team/DepartmentEmployeesPage"));
 const ManagerAllAttendancePage = lazy(() => import("./components/Manager/Attendance/AllAttendance/AllAttendancePage"));
 const ManagerMyAttendancePage = lazy(() => import("./components/Manager/Attendance/MyAttendance/MyAttendancePage"));
+const ManagerTeamAttendancePage = lazy(() => import("./components/Manager/Attendance/TeamAttendancePage"));
 const ManagerWorkManagementPage = lazy(() => import("./components/Manager/Work/WorkManagementPage"));
 const ManagerOverallLeadsPage = lazy(() => import("./components/Manager/Work/OverallLeadsPage"));
 const ManagerReportManagementPage = lazy(() => import("./components/Manager/Reports/ReportManagementPage"));
@@ -46,6 +47,7 @@ const CrmAllLeadsPage = lazy(() => import("./components/Shared/Features/CRM/CrmA
 const SalesEmployeeLeadsPage = lazy(() => import("./components/Employee/Work/SalesEmployeeLeads"));
 const SalesEmployeeNewClientPage = lazy(() => import("./components/Employee/Work/SalesEmployeeNewClient"));
 const SalesEmployeeTargetLeadsPage = lazy(() => import("./components/Employee/Work/SalesEmployeeTargetLeads"));
+const SuperAdminDailyAttendancePage = lazy(() => import("./components/SuperAdmin/Attendance/DailyAttendancePage"));
 
 const ROLE_WORKSPACES = [
   { config: superAdminConfig, Workspace: SuperAdminWorkspace },
@@ -124,6 +126,10 @@ function createRoleRoute({ config, Workspace }) {
     if (page === "manager-work-add-client") return <ManagerWorkManagementPage view="add-client" />;
     if (page === "manager-work-target") return <ManagerWorkManagementPage view="target" />;
     if (page === "manager-work-assign") return <ManagerWorkManagementPage view="assign" />;
+    if (page === "manager-work-assign-work") return <ManagerWorkManagementPage view="assign-work" />;
+    if (page === "manager-work-process-work") return <ManagerWorkManagementPage view="process-work" />;
+    if (page === "manager-work-pending-work") return <ManagerWorkManagementPage view="pending-work" />;
+    if (page === "manager-work-completed-work") return <ManagerWorkManagementPage view="completed-work" />;
     if (page === "manager-work-pending") return <ManagerWorkManagementPage view="pending" />;
     if (page === "manager-work-reports" || page === "manager-completed-work") return <ManagerWorkManagementPage view="reports" />;
     if (page === "manager-work-management") return <ManagerWorkManagementPage view="management" />;
@@ -181,7 +187,7 @@ function createRoleRoute({ config, Workspace }) {
     if (page === "super-admin-permission-requests") return <LeaveRequestsReviewPage scope="super_admin" filterType="permission" />;
     if (page === "approval-requests") return <ApprovalRequestsPage />;
     if (page === "all-leads") {
-      return config.role === "admin" ? <ManagerWorkManagementPage view="leads" /> : <AllLeadsPage />;
+      return config.role === "admin" ? <ManagerOverallLeadsPage /> : <AllLeadsPage />;
     }
     if (page === "sales-head-leads") return <SalesHeadLeadsPage />;
     if (page === "sales-employee-new-client") {
@@ -202,9 +208,34 @@ function createRoleRoute({ config, Workspace }) {
     <Route key={config.role} path={config.basePath} element={<Workspace />}>
       {config.role === "super_admin" ? (
         <>
+          <Route path="attendance/daily-attendance" element={<SuperAdminDailyAttendancePage />} />
           <Route path="payroll/payslips" element={<SuperAdminPayslipsPage />} />
           <Route path="employees/edit-employee/:employeeId" element={<SuperAdminAddEmployeePage mode="edit" />} />
           <Route path="admins/edit-manager/:employeeId" element={<SuperAdminAddEmployeePage accountType="manager" mode="edit" />} />
+        </>
+      ) : null}
+      {config.role === "employee" ? (
+        <>
+          <Route path="work/my-all-work" element={<EmployeeTaskTrackerPage view="notifications" />} />
+          <Route path="work/follow-up" element={<EmployeeTaskTrackerPage view="follow-up" />} />
+          <Route path="work/pending" element={<EmployeeTaskTrackerPage view="pending" />} />
+          <Route path="work/report" element={<EmployeeTaskTrackerPage view="my-visits" />} />
+          <Route path="work/target" element={<EmployeeTaskTrackerPage view="target" />} />
+          <Route path="work/my-leads" element={<EmployeeTaskTrackerPage view="my-leads" />} />
+          <Route path="work/leads-and-clients" element={<EmployeeTaskTrackerPage view="my-leads" />} />
+          <Route path="work/lead-and-client" element={<EmployeeTaskTrackerPage view="my-leads" />} />
+        </>
+      ) : null}
+      {config.role === "admin" ? (
+        <>
+          <Route path="attendance/team-attendance" element={<ManagerTeamAttendancePage />} />
+          <Route path="work/assign" element={<ManagerWorkManagementPage view="assign" />} />
+          <Route path="work/leads-and-clients" element={<ManagerWorkManagementPage view="assign" />} />
+          <Route path="work/assign-work" element={<ManagerWorkManagementPage view="assign-work" />} />
+          <Route path="work/process-work" element={<ManagerWorkManagementPage view="process-work" />} />
+          <Route path="work/pending-work" element={<ManagerWorkManagementPage view="pending-work" />} />
+          <Route path="work/completed-work" element={<ManagerWorkManagementPage view="completed-work" />} />
+          <Route path="work/target" element={<ManagerWorkManagementPage view="target" />} />
         </>
       ) : null}
       {entries.map(({ item, key, path, section }) => (

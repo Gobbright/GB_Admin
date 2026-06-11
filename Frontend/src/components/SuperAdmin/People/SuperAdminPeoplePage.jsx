@@ -4,6 +4,14 @@ import { PROFILE_PHOTOS } from "../../Shared/Data/profilePhotos";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
+async function readResponse(response) {
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.success === false) {
+    throw new Error(data.message || `Request failed (${response.status}).`);
+  }
+  return data;
+}
+
 function categoryFor(person) {
   if (person.role === "super_admin") return 1;
   if (person.role === "admin" && ["admin", "hr", "administrative"].includes(person.adminType || "")) return 1;
@@ -51,18 +59,22 @@ export default function SuperAdminPeoplePage({ type = "employees", basePath = "/
   useEffect(() => {
     const controller = new AbortController();
     const peopleRequest = isAllUsers || isAdmins
-      ? fetch(`${API}/employees/users/all`, { signal: controller.signal }).then((response) => response.json())
-      : fetch(`${API}/employees?includeAll=true`, { signal: controller.signal }).then((response) => response.json());
+      ? fetch(`${API}/employees/users/all`, { signal: controller.signal }).then(readResponse)
+      : fetch(`${API}/employees?includeAll=true`, { signal: controller.signal }).then(readResponse);
     Promise.all([
       peopleRequest,
-      fetch(`${API}/attendance/employees-list`, { signal: controller.signal }).then((response) => response.json()),
+      fetch(`${API}/attendance/employees-list`, { signal: controller.signal }).then(readResponse),
     ])
       .then(([peopleData, attendanceEmployeeData]) => {
         const metaMap = new Map((attendanceEmployeeData.employees || []).map((person) => [person.employeeId, person]));
         const source = peopleData.users || peopleData.employees || [];
         setPeople(source.map((person) => ({ ...person, ...(metaMap.get(person.employeeId) || {}) })));
       })
-      .catch(() => setMessage("Unable to load details."))
+      .catch((error) => {
+        if (error.name !== "AbortError") {
+          setMessage(error.message || "Unable to load details.");
+        }
+      })
       .finally(() => setLoading(false));
     return () => controller.abort();
   }, [isAdmins, isAllUsers]);
@@ -78,7 +90,16 @@ export default function SuperAdminPeoplePage({ type = "employees", basePath = "/
     try {
       const response = await fetch(`${API}/employees/${person.employeeId}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}` },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+        },
+        body: JSON.stringify({
+          requestApproval: needsApproval,
+          actorId: activeUser.employeeId || activeUser.userId || "",
+          actorRole: activeUser.role || "",
+          actorAdminType: activeUser.adminType || "",
+        }),
       });
       const data = await response.json();
       if (!data.success) throw new Error(data.message || "Delete failed.");

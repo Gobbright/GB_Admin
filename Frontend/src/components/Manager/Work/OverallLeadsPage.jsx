@@ -55,7 +55,7 @@ export default function OverallLeadsPage() {
     const unique = new Map();
     leads.forEach(lead => {
       if (lead.assignedTo && !unique.has(lead.assignedTo)) {
-        unique.set(lead.assignedTo, lead.employeeName || lead.assignedTo);
+        unique.set(lead.assignedTo, lead.assignedToName || lead.employeeName || lead.assignedTo);
       }
     });
     return Array.from(unique.entries());
@@ -226,7 +226,7 @@ export default function OverallLeadsPage() {
                         </div>
                       </td>
                       <td className="px-4 sm:px-6 py-4">
-                        <p className="text-sm text-gray-700">{lead.employeeName || lead.assignedTo}</p>
+                        <p className="text-sm text-gray-700">{lead.assignedToName || lead.employeeName || lead.assignedTo || "Unassigned"}</p>
                       </td>
                       <td className="px-4 sm:px-6 py-4">
                         <p className="text-sm font-semibold text-gray-900">₹{lead.value || "0"}</p>

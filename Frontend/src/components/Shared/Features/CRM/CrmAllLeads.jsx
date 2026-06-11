@@ -3,6 +3,23 @@ import { showSuccessToast, showErrorToast } from "../../UI/Toast";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
+function authHeaders() {
+  let user = {};
+  try {
+    user = JSON.parse(sessionStorage.getItem("gb_user")) || {};
+  } catch {
+    user = {};
+  }
+  return {
+    "x-user-id": user.employeeId || user.userId || "",
+    "x-user-role": sessionStorage.getItem("gb_role") || user.role || "",
+    "x-admin-type": user.adminType || "",
+    "x-department": user.department || "",
+    "x-user-name": user.name || "",
+    Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+  };
+}
+
 function formatDate(date) {
   if (!date) return "--";
   return new Date(date).toLocaleDateString("en-IN", {
@@ -35,7 +52,7 @@ export default function CrmAllLeads() {
     try {
       setLoading(true);
       const res = await fetch(`${API}/crm-data/leads`, {
-        headers: { Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}` },
+        headers: authHeaders(),
       });
       const data = await res.json();
       if (data.success) {
@@ -81,7 +98,7 @@ export default function CrmAllLeads() {
 
       const res = await fetch(`${API}/crm-data/leads/upload`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}` },
+        headers: authHeaders(),
         body: formData,
       });
 
@@ -105,7 +122,7 @@ export default function CrmAllLeads() {
   async function downloadFile(file) {
     try {
       const res = await fetch(`${API}/crm-data/leads/download/${file._id}`, {
-        headers: { Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}` },
+        headers: authHeaders(),
       });
       if (res.ok) {
         const blob = await res.blob();
@@ -127,7 +144,7 @@ export default function CrmAllLeads() {
     try {
       const res = await fetch(`${API}/crm-data/leads/${id}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}` },
+        headers: authHeaders(),
       });
       const data = await res.json();
       if (data.success) {

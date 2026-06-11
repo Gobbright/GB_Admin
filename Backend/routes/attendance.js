@@ -187,8 +187,26 @@ router.get("/all", async (req, res) => {
 router.get("/employees-list", async (req, res) => {
   try {
     const Employee = require("../models/Employee");
-    const employees = await Employee.find({}, "employeeId name position").sort("employeeId");
-    return res.json({ success: true, employees });
+    const UserAccount = require("../models/UserAccount");
+    const [employees, accounts] = await Promise.all([
+      Employee.find({}, "employeeId name position department status").sort("employeeId").lean(),
+      UserAccount.find({}, "employeeId userId profileImage role adminType category department team status").lean(),
+    ]);
+    const accountByEmployeeId = new Map(
+      accounts
+        .filter((account) => account.employeeId || account.userId)
+        .map((account) => [account.employeeId || account.userId, account]),
+    );
+    const merged = employees.map((employee) => ({
+      ...employee,
+      ...(accountByEmployeeId.get(employee.employeeId) || {}),
+      employeeId: employee.employeeId,
+      name: employee.name,
+      position: employee.position,
+      department: employee.department || accountByEmployeeId.get(employee.employeeId)?.department || "",
+      status: accountByEmployeeId.get(employee.employeeId)?.status || employee.status || "active",
+    }));
+    return res.json({ success: true, employees: merged });
   } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
 });
 
@@ -214,6 +232,64 @@ router.post("/mark-absent-now", async (req, res) => {
     const { markAbsentToday } = require("../jobs/markAbsent");
     await markAbsentToday();
     return res.json({ success: true, message: "Absent marking done." });
+  } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
+});
+
+// ── Manager's team attendance (for today or specific date) ──
+router.get("/manager/team-attendance/:managerId", async (req, res) => {
+  try {
+    const UserAccount = require("../models/UserAccount");
+    const date = req.query.date || getTodayIST();
+
+    const manager = await UserAccount.findOne({ userId: req.params.managerId });
+    if (!manager) return res.status(404).json({ success: false, message: "Manager not found." });
+
+    let query = {};
+    if (manager.category === 1) {
+      query = {};
+    } else {
+      query = { team: manager.team };
+    }
+
+    const teamMembers = await UserAccount.find(query)
+      .select("userId name employeeId category team department role")
+      .sort("name");
+
+    const attendanceData = await Promise.all(
+      teamMembers.map(async (member) => {
+        const record = await Attendance.findOne({ employeeId: member.employeeId, date });
+        return {
+          userId: member.userId,
+          employeeId: member.employeeId,
+          name: member.name,
+          department: member.department,
+          team: member.team,
+          category: member.category,
+          date,
+          record: record || null,
+          status: !record ? "No Data" : record.isLeave ? "Leave" : record.isAbsent ? "Absent" : record.inTime && !record.outTime ? "Active" : record.inTime ? "Present" : "No Data",
+        };
+      })
+    );
+
+    return res.json({ success: true, attendanceData, managerCategory: manager.category });
+  } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
+});
+
+// ── Employee's attendance history (for modal view) ──
+router.get("/history/:employeeId", async (req, res) => {
+  try {
+    const days = req.query.days || 30;
+    const startDate = new Date();
+    startDate.setDate(startDate.getDate() - days);
+    const startDateIST = startDate.toISOString().split("T")[0];
+
+    const records = await Attendance.find({
+      employeeId: req.params.employeeId,
+      date: { $gte: startDateIST },
+    }).sort({ date: -1 });
+
+    return res.json({ success: true, records });
   } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
 });
 

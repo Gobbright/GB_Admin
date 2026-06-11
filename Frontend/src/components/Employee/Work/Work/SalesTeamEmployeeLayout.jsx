@@ -50,6 +50,9 @@ function authHeaders(extra = {}) {
     ...extra,
     "x-user-id": user.employeeId || user.userId || "",
     "x-user-role": sessionStorage.getItem("gb_role") || "",
+    "x-admin-type": user.adminType || "",
+    "x-department": user.department || "",
+    "x-user-name": user.name || "",
     Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
   };
 }
@@ -146,7 +149,7 @@ function countTargetProgress(target, leads) {
   return scoped.length;
 }
 
-function LeadRows({ leads, emptyText, onEdit, onMove }) {
+function LeadRows({ leads, emptyText, onEdit, onMove, movingLeadAction }) {
   if (!leads.length) {
     return <div className="rounded-md border border-gray-200 bg-white p-10 text-center text-sm font-semibold text-gray-500">{emptyText}</div>;
   }
@@ -166,7 +169,7 @@ function LeadRows({ leads, emptyText, onEdit, onMove }) {
         </thead>
         <tbody className="divide-y divide-gray-100">
           {leads.map((lead) => (
-            <tr key={lead._id}>
+            <tr key={lead._id} className={movingLeadAction?.startsWith(`${lead._id}:`) ? "opacity-70" : ""}>
               <td className="px-4 py-3">
                 <p className="font-bold text-gray-950">{lead.leadName}</p>
                 <p className="text-xs text-gray-500">{lead.companyName || lead.city || "-"}</p>
@@ -187,13 +190,34 @@ function LeadRows({ leads, emptyText, onEdit, onMove }) {
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => onEdit(lead)} className="rounded bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">Edit</button>
                   {lead.workStatus !== "in_process" && lead.workStatus !== "completed" && (
-                    <button type="button" onClick={() => onMove(lead, "in_process")} className="rounded bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-700">Start</button>
+                    <button
+                      type="button"
+                      onClick={() => onMove(lead, "in_process")}
+                      disabled={Boolean(movingLeadAction)}
+                      className="rounded bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-700 disabled:opacity-50"
+                    >
+                      {movingLeadAction === `${lead._id}:in_process` ? "Submitting..." : "Start"}
+                    </button>
                   )}
                   {lead.workStatus !== "pending" && lead.workStatus !== "completed" && (
-                    <button type="button" onClick={() => onMove(lead, "pending")} className="rounded bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800">Pending</button>
+                    <button
+                      type="button"
+                      onClick={() => onMove(lead, "pending")}
+                      disabled={Boolean(movingLeadAction)}
+                      className="rounded bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800 disabled:opacity-50"
+                    >
+                      {movingLeadAction === `${lead._id}:pending` ? "Submitting..." : "Pending"}
+                    </button>
                   )}
                   {lead.workStatus !== "completed" && (
-                    <button type="button" onClick={() => onMove(lead, "completed")} className="rounded bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-700">Complete</button>
+                    <button
+                      type="button"
+                      onClick={() => onMove(lead, "completed")}
+                      disabled={Boolean(movingLeadAction)}
+                      className="rounded bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-700 disabled:opacity-50"
+                    >
+                      {movingLeadAction === `${lead._id}:completed` ? "Submitting..." : "Complete"}
+                    </button>
                   )}
                 </div>
               </td>
@@ -226,6 +250,8 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
     status: "new",
     workStatus: "assigned",
   });
+  const [movingLeadAction, setMovingLeadAction] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const workBasePath = location.pathname.includes("/work/")
     ? location.pathname.split("/work/")[0] + "/work"
@@ -252,11 +278,13 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
   }, [employeeId]);
 
   async function moveLead(lead, workStatus) {
+    if (movingLeadAction) return;
     const payload = {
       status: workStatus === "completed" ? "closed" : lead.status === "new" && workStatus === "in_process" ? "contacted" : lead.status,
       workStatus,
     };
     try {
+      setMovingLeadAction(`${lead._id}:${workStatus}`);
       const data = await readResponse(await fetch(`${API}/leads/${lead._id}`, {
         method: "PATCH",
         headers: authHeaders({ "Content-Type": "application/json" }),
@@ -266,6 +294,8 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
       showSuccessToast("Client status updated.");
     } catch (error) {
       showErrorToast(error.message);
+    } finally {
+      setMovingLeadAction("");
     }
   }
 
@@ -290,7 +320,9 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
   async function saveEdit(event) {
     event.preventDefault();
     if (!editingLead) return;
+    if (savingEdit) return;
     try {
+      setSavingEdit(true);
       const data = await readResponse(await fetch(`${API}/leads/${editingLead._id}`, {
         method: "PATCH",
         headers: authHeaders({ "Content-Type": "application/json" }),
@@ -301,6 +333,8 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
       showSuccessToast("Lead details updated.");
     } catch (error) {
       showErrorToast(error.message);
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -430,16 +464,16 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
         ) : null}
         {loading ? <div className="p-10 text-center text-sm font-bold text-gray-500">Loading work...</div> : null}
         {!loading && activePage === "notifications" ? (
-          <LeadRows leads={allWork} emptyText="No assigned work yet." onEdit={openEdit} onMove={moveLead} />
+          <LeadRows leads={allWork} emptyText="No assigned work yet." onEdit={openEdit} onMove={moveLead} movingLeadAction={movingLeadAction} />
         ) : null}
         {!loading && activePage === "follow-up" ? (
-          <LeadRows leads={progressWork} emptyText="No client status in progress or pending." onEdit={openEdit} onMove={moveLead} />
+          <LeadRows leads={progressWork} emptyText="No client status in progress or pending." onEdit={openEdit} onMove={moveLead} movingLeadAction={movingLeadAction} />
         ) : null}
         {!loading && activePage === "pending" ? (
-          <LeadRows leads={pendingWork} emptyText="No pending work." onEdit={openEdit} onMove={moveLead} />
+          <LeadRows leads={pendingWork} emptyText="No pending work." onEdit={openEdit} onMove={moveLead} movingLeadAction={movingLeadAction} />
         ) : null}
         {!loading && activePage === "my-visits" ? (
-          <LeadRows leads={completedWork} emptyText="No completed work report yet." onEdit={openEdit} onMove={moveLead} />
+          <LeadRows leads={completedWork} emptyText="No completed work report yet." onEdit={openEdit} onMove={moveLead} movingLeadAction={movingLeadAction} />
         ) : null}
         {!loading && activePage === "target" ? (
           <section className="space-y-4">
@@ -531,8 +565,10 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
             </div>
 
             <div className="mt-5 flex justify-end gap-2">
-              <button type="button" onClick={() => setEditingLead(null)} className="rounded border border-gray-300 px-4 py-2 text-sm font-bold text-gray-700">Cancel</button>
-              <button type="submit" className="rounded bg-blue-700 px-4 py-2 text-sm font-bold text-white">Update</button>
+              <button type="button" onClick={() => setEditingLead(null)} disabled={savingEdit} className="rounded border border-gray-300 px-4 py-2 text-sm font-bold text-gray-700 disabled:opacity-50">Cancel</button>
+              <button type="submit" disabled={savingEdit} className="rounded bg-blue-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                {savingEdit ? "Submitting..." : "Update"}
+              </button>
             </div>
           </form>
         </div>

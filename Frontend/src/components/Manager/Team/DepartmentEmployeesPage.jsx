@@ -7,6 +7,11 @@ function canSeeAll(user) {
   return user.role === "super_admin" || ["admin", "hr", "administrative"].includes(user.adminType || "");
 }
 
+function isSalesManager(user = {}) {
+  const text = `${user.employeeId || user.userId || ""} ${user.position || ""} ${user.department || ""} ${user.team || ""}`.toLowerCase();
+  return user.adminType === "manager" && (text.includes("sales001") || text.includes("sales manager") || text.includes("sales team"));
+}
+
 function roleLabel(person) {
   if (person.adminType === "manager") return "Manager";
   if (person.adminType === "hr") return "HR";
@@ -43,6 +48,7 @@ export default function DepartmentEmployeesPage({ managersOnly = false }) {
       .filter((person) => {
         if (managersOnly) return person.adminType === "manager";
         if (canSeeAll(user)) return !["admin", "administrative"].includes(person.adminType || "");
+        if (isSalesManager(user)) return ["GB2026001", "GB2026002"].includes(person.employeeId) || person.department === "Sales Team";
         return person.role === "employee" && person.department === user.department;
       })
       .filter((person) => (
@@ -79,7 +85,7 @@ export default function DepartmentEmployeesPage({ managersOnly = false }) {
       ) : (
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {visiblePeople.map((person) => {
-            const photo = PROFILE_PHOTOS[person.employeeId];
+            const photo = person.profileImage || PROFILE_PHOTOS[person.employeeId];
             return (
               <article key={person.employeeId} className="rounded-2xl border border-[#e8e8e8] bg-white p-4 shadow-sm">
                 <div className="flex items-start gap-3">

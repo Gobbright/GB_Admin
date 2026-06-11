@@ -17,10 +17,17 @@ const leadsRoutes         = require("./routes/leads");
 const salesTargetsRoutes  = require("./routes/salesTargets");
 const { markAbsentIfDue, markAbsentToday } = require("./jobs/markAbsent");
 const { seedRequiredAccounts } = require("./seed");
-const { DEFAULT_BACKUP_FILE, exportDatabaseToFile } = require("./utils/databaseBackup");
 
 const app  = express();
 const PORT = process.env.PORT || 5001;
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
+if (!process.env.MONGODB_URI) {
+  throw new Error("MONGODB_URI is required.");
+}
+if (IS_PRODUCTION && !process.env.OWNER_PASSWORD) {
+  throw new Error("OWNER_PASSWORD is required in production.");
+}
 
 /* ─── CORS ─── */
 const allowedOrigins = (process.env.CLIENT_ORIGINS || "http://localhost:5174")
@@ -28,6 +35,7 @@ const allowedOrigins = (process.env.CLIENT_ORIGINS || "http://localhost:5174")
 app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ limit: "5mb" }));
 app.use(express.static("uploads"));
+app.disable("x-powered-by");
 
 /* ════════════════════════════════════════════
    ROUTES
@@ -91,13 +99,10 @@ mongoose
   .connect(process.env.MONGODB_URI)
   .then(async () => {
     console.log("✓ MongoDB connected — gobright (Admin)");
-    await seedRequiredAccounts({ connect: false, disconnect: false });
-    try {
-      const { payload } = await exportDatabaseToFile(DEFAULT_BACKUP_FILE);
-      const totalRecords = Object.values(payload.collections).reduce((sum, count) => sum + count, 0);
-      console.log(`DB backup saved: ${DEFAULT_BACKUP_FILE} (${totalRecords} records)`);
-    } catch (error) {
-      console.error("DB backup failed:", error.message);
+    const shouldSeedAccounts = process.env.SEED_DEFAULT_ACCOUNTS === "true"
+      || (!IS_PRODUCTION && process.env.SEED_DEFAULT_ACCOUNTS !== "false");
+    if (shouldSeedAccounts) {
+      await seedRequiredAccounts({ connect: false, disconnect: false });
     }
     await markAbsentIfDue();
     startCronJobs();

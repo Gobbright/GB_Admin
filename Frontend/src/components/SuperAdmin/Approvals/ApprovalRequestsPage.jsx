@@ -30,7 +30,10 @@ export default function ApprovalRequestsPage() {
     try {
       const endpoint = isSuperAdmin ? "pending" : "mine";
       const response = await fetch(`${API}/employees/approvals/${endpoint}`, {
-        headers: { Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}` },
+        headers: {
+          Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+          "x-user-id": activeUser.employeeId || activeUser.userId || "",
+        },
       });
       const data = await response.json();
       if (!data.success) throw new Error(data.message || "Unable to load approval requests.");
@@ -41,7 +44,7 @@ export default function ApprovalRequestsPage() {
     } finally {
       setLoading(false);
     }
-  }, [isSuperAdmin]);
+  }, [activeUser.employeeId, activeUser.userId, isSuperAdmin]);
 
   useEffect(() => {
     if (canAccess) fetchRequests();

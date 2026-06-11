@@ -164,7 +164,7 @@ export default function PersonalAttendancePage() {
   const [busy, setBusy] = useState("");
   const [confirmAction, setConfirmAction] = useState("");
   const [message, setMessage] = useState("");
-  const photo = PROFILE_PHOTOS[employeeId];
+  const photo = activeUser.profileImage || PROFILE_PHOTOS[employeeId];
 
   const fetchToday = useCallback(async () => {
     if (!employeeId) {

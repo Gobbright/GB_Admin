@@ -25,7 +25,7 @@ function generateLeadId() {
 }
 
 function getCreatedBy(req) {
-  return String(req.headers["x-user-id"] || "").trim();
+  return String(req.headers["x-user-id"] || req.body?.createdBy || "").trim().toUpperCase();
 }
 
 function getActorRole(req) {
@@ -226,6 +226,7 @@ router.post("/import", async (req, res) => {
 
   const imported = [];
   const failed = [];
+  const selfAssigned = !isLeadManager(req);
   for (let index = 0; index < rows.length; index += 1) {
     const payload = leadPayload({ ...rows[index], importSource: req.body.fileName });
     if (!payload.leadName) {
@@ -233,7 +234,18 @@ router.post("/import", async (req, res) => {
       continue;
     }
     try {
-      imported.push(await Lead.create({ leadId: generateLeadId(), ...payload, createdBy }));
+      imported.push(await Lead.create({
+        leadId: generateLeadId(),
+        ...payload,
+        createdBy,
+        ...(selfAssigned ? {
+          assignedTo: createdBy.toUpperCase(),
+          assignedToName: SALES_EMPLOYEES[createdBy.toUpperCase()] || "",
+          assignedBy: createdBy.toUpperCase(),
+          assignedAt: new Date(),
+          workStatus: payload.workStatus || "assigned",
+        } : {}),
+      }));
     } catch (error) {
       failed.push({ index, rowNumber: rows[index].importRowNumber, message: error.message });
     }

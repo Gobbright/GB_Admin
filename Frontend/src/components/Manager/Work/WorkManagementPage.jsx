@@ -1,6 +1,17 @@
 import SalesTeamAdminLayout from "./Work/Admin";
 import TaskTrackerPage from "../../Shared/Features/Tasks/TaskTrackerPage";
 
+function getSalesManagerView(view, mode, assignmentType) {
+  if (view === "completed") return "completed-work";
+  if (view === "in-progress") return "process-work";
+  if (view === "pending") return "pending-work";
+  if (view === "dashboard") return "assign";
+  if (view === "all") {
+    return mode === "assign" && assignmentType === "work" ? "assign-work" : "assign";
+  }
+  return view || "assign";
+}
+
 export default function WorkManagementPage({
   mode = "assign",
   view = "all",
@@ -13,15 +24,24 @@ export default function WorkManagementPage({
   } catch {
     activeUser = {};
   }
-  const activeId = activeUser.employeeId || activeUser.userId || "";
-  const isSalesManager = activeId === "SALES001";
+  const activeId = String(activeUser.employeeId || activeUser.userId || "").toUpperCase();
+  const managerIdentity = [
+    activeUser.position,
+    activeUser.designation,
+    activeUser.department,
+    activeUser.team,
+  ].join(" ").toLowerCase();
+  const isSalesManager = activeUser.role === "admin"
+    && (activeId === "SALES001" || managerIdentity.includes("sales manager"));
 
-  // Always show SalesTeamAdminLayout for sales managers
   if (isSalesManager) {
-    return <SalesTeamAdminLayout activePage={view || "assign"} />;
+    return (
+      <SalesTeamAdminLayout
+        activePage={getSalesManagerView(view, mode, assignmentType)}
+      />
+    );
   }
 
-  // For non-sales managers, show TaskTrackerPage for regular work management
   return (
     <TaskTrackerPage
       mode={mode}

@@ -19,8 +19,7 @@
       id: "attendance", label: "Attendance", icon: "attendance", description: "Team attendance and daily records.",
       items: [
         { label: "My Attendance", page: "personal-attendance" },
-        { label: "Daily Team Attendance", page: "team-attendance" },
-        { label: "Overall Team Attendance", page: "team-attendance-overall" },
+        { label: "Team Attendance", target: "/manager/workspace/attendance/team-attendance" },
       ],
     },
     {
@@ -40,12 +39,12 @@
         { label: "Assigned Work", page: "manager-assigned-work", hideForSalesManager: true },
         { label: "In Progress", page: "manager-in-progress-work", hideForSalesManager: true },
         { label: "Completed Work", page: "manager-completed-work", hideForSalesManager: true },
-        { label: "Sales Dashboard", slug: "dashboard", page: "manager-work-dashboard", salesManagerOnly: true },
-        { label: "Client Records", slug: "records", page: "manager-work-records", salesManagerOnly: true },
-        { label: "Add Client", slug: "add-client", page: "manager-work-add-client", salesManagerOnly: true },
-        { label: "Sales Target", slug: "target", page: "manager-work-target", salesManagerOnly: true },
-        { label: "Assign Visit", slug: "assign", page: "manager-work-assign", salesManagerOnly: true },
-        { label: "All Leads", slug: "leads", page: "all-leads", salesManagerOnly: true },
+        { label: "Leads & Clients", page: "manager-work-assign", salesManagerOnly: true },
+        { label: "Assign Work", page: "manager-work-assign-work", salesManagerOnly: true },
+        { label: "Process Work", page: "manager-work-process-work", salesManagerOnly: true },
+        { label: "Pending Work", page: "manager-work-pending-work", salesManagerOnly: true },
+        { label: "Completed Work", page: "manager-work-completed-work", salesManagerOnly: true },
+        { label: "Target", page: "manager-work-target", salesManagerOnly: true },
       ],
     },
     {

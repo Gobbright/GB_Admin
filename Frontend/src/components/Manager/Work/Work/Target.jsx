@@ -20,6 +20,9 @@ function authHeaders(extra = {}) {
     ...extra,
     "x-user-id": user.employeeId || user.userId || "",
     "x-user-role": sessionStorage.getItem("gb_role") || "",
+    "x-admin-type": user.adminType || "",
+    "x-department": user.department || "",
+    "x-user-name": user.name || "",
     Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
   };
 }

@@ -8,6 +8,24 @@ const SALES_EMPLOYEES = [
   { id: "GB2026002", name: "Vignesh" },
 ];
 
+function authHeaders(extra = {}) {
+  let user = {};
+  try {
+    user = JSON.parse(sessionStorage.getItem("gb_user")) || {};
+  } catch {
+    user = {};
+  }
+  return {
+    ...extra,
+    "x-user-id": user.employeeId || user.userId || sessionStorage.getItem("gb_employee_id") || "",
+    "x-user-role": sessionStorage.getItem("gb_role") || "",
+    "x-admin-type": user.adminType || "",
+    "x-department": user.department || "",
+    "x-user-name": user.name || "",
+    Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+  };
+}
+
 function formatDate(date) {
   if (!date) return "--";
   return new Date(date).toLocaleDateString("en-IN", {
@@ -15,6 +33,37 @@ function formatDate(date) {
     month: "short",
     year: "numeric",
   });
+}
+
+function exportToExcel(leads, fileName = "leads.xlsx") {
+  const headers = ["Lead ID", "Lead Name", "Company", "Contact Person", "Email", "Phone", "Status", "Work Status", "Employee", "Value"];
+  const rows = leads.map(lead => [
+    lead.leadId || "",
+    lead.leadName || "",
+    lead.companyName || "",
+    lead.contactPerson || "",
+    lead.email || "",
+    lead.phone || "",
+    lead.status || "",
+    lead.workStatus || "",
+    lead.assignedToName || lead.employeeName || lead.assignedTo || "",
+    lead.value || "",
+  ]);
+
+  let csvContent = headers.join(",") + "\n";
+  rows.forEach(row => {
+    csvContent += row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",") + "\n";
+  });
+
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(blob);
+  link.setAttribute("href", url);
+  link.setAttribute("download", fileName);
+  link.style.visibility = "hidden";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }
 
 const statusColors = {
@@ -50,10 +99,8 @@ export default function Assign({ view = "assign" }) {
   async function fetchLeads() {
     try {
       setLoading(true);
-      const res = await fetch(`${API}/leads/overall`, {
-        headers: {
-          Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
-        },
+      const res = await fetch(`${API}/leads`, {
+        headers: authHeaders(),
       });
       const data = await res.json();
       setLeads(data.leads || []);
@@ -69,7 +116,7 @@ export default function Assign({ view = "assign" }) {
     const unique = new Map();
     leads.forEach(lead => {
       if (lead.assignedTo && !unique.has(lead.assignedTo)) {
-        unique.set(lead.assignedTo, lead.employeeName || lead.assignedTo);
+        unique.set(lead.assignedTo, lead.assignedToName || lead.employeeName || lead.assignedTo);
       }
     });
     return Array.from(unique.entries());
@@ -109,18 +156,16 @@ export default function Assign({ view = "assign" }) {
       const leadIds = Array.from(selectedLeads);
       const res = await fetch(`${API}/leads/assign`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
-        },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({ leadIds, assignedTo: assignToEmployee }),
       });
       const data = await res.json();
       if (data.success) {
         showSuccessToast("Leads assigned successfully");
+        const updatedMap = new Map((data.leads || []).map((lead) => [lead._id, lead]));
+        setLeads((current) => current.map((lead) => updatedMap.get(lead._id) || lead));
         setSelectedLeads(new Set());
         setAssignToEmployee("");
-        fetchLeads();
       } else {
         showErrorToast(data.message || "Failed to assign leads");
       }
@@ -202,6 +247,12 @@ export default function Assign({ view = "assign" }) {
             <button className="rounded-lg bg-blue-600 text-white px-4 py-2 font-semibold text-sm hover:bg-blue-700 transition-colors">
               📥 Import
             </button>
+            <button
+              onClick={() => exportToExcel(filteredLeads || leads, "leads.xlsx")}
+              className="rounded-lg bg-indigo-600 text-white px-4 py-2 font-semibold text-sm hover:bg-indigo-700 transition-colors"
+            >
+              📊 Export
+            </button>
           </div>
 
           <div className="bg-white rounded-lg border border-gray-200 p-4">
@@ -276,7 +327,7 @@ export default function Assign({ view = "assign" }) {
                           </div>
                         </td>
                         <td className="px-4 py-4">
-                          <p className="text-sm text-gray-700">{lead.employeeName || "Unassigned"}</p>
+                          <p className="text-sm text-gray-700">{lead.assignedToName || lead.employeeName || "Unassigned"}</p>
                         </td>
                         <td className="px-4 py-4">
                           <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${statusColors[lead.status] || statusColors.new}`}>
@@ -302,7 +353,7 @@ export default function Assign({ view = "assign" }) {
       {view === "assign-work" && (
         <div className="space-y-4">
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
               <select
                 value={assignToEmployee}
                 onChange={(e) => setAssignToEmployee(e.target.value)}
@@ -320,6 +371,12 @@ export default function Assign({ view = "assign" }) {
               >
                 {assigning ? "Assigning..." : `Assign (${selectedLeads.size})`}
               </button>
+              <button
+                onClick={() => exportToExcel(leads, "assign-work-leads.xlsx")}
+                className="rounded-lg bg-indigo-600 text-white px-4 py-2 font-semibold text-sm hover:bg-indigo-700 transition-colors"
+              >
+                📊 Export
+              </button>
             </div>
           </div>
 
@@ -336,7 +393,7 @@ export default function Assign({ view = "assign" }) {
                         type="checkbox"
                         onChange={(e) => {
                           if (e.target.checked) {
-                            setSelectedLeads(new Set(leads.map(l => l._id)));
+                            setSelectedLeads(new Set(filteredLeads.map(l => l._id)));
                           } else {
                             setSelectedLeads(new Set());
                           }
@@ -379,7 +436,7 @@ export default function Assign({ view = "assign" }) {
                         <p className="text-sm text-gray-700">{lead.contactPerson || "-"}</p>
                       </td>
                       <td className="px-4 py-4">
-                        <p className="text-sm text-gray-700">{lead.assignedToName || "Unassigned"}</p>
+                        <p className="text-sm text-gray-700">{lead.assignedToName || lead.employeeName || "Unassigned"}</p>
                       </td>
                     </tr>
                   ))}
@@ -392,7 +449,16 @@ export default function Assign({ view = "assign" }) {
 
       {/* Process Work Tab */}
       {view === "process-work" && (
-        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <button
+              onClick={() => exportToExcel(leads.filter(l => l.workStatus === "in_process"), "process-work-leads.xlsx")}
+              className="rounded-lg bg-indigo-600 text-white px-4 py-2 font-semibold text-sm hover:bg-indigo-700 transition-colors"
+            >
+              📊 Export
+            </button>
+          </div>
+          <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
           <div className="border-b border-gray-200 px-4 py-3">
             <h3 className="font-semibold text-gray-900">In Process Work</h3>
           </div>
@@ -414,7 +480,7 @@ export default function Assign({ view = "assign" }) {
                       <p className="font-semibold text-gray-900">{lead.leadName}</p>
                     </td>
                     <td className="px-4 py-4">
-                      <p className="text-sm text-gray-700">{lead.employeeName || "-"}</p>
+                      <p className="text-sm text-gray-700">{lead.assignedToName || lead.employeeName || "-"}</p>
                     </td>
                     <td className="px-4 py-4">
                       <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${workStatusColors[lead.workStatus]}`}>
@@ -433,60 +499,23 @@ export default function Assign({ view = "assign" }) {
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         </div>
       )}
 
       {/* Pending Work Tab */}
       {view === "pending-work" && (
-        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-          <div className="border-b border-gray-200 px-4 py-3">
-            <h3 className="font-semibold text-gray-900">Work Status Overview</h3>
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <button
+              onClick={() => exportToExcel(leads.filter(l => l.workStatus === "pending"), "pending-work-leads.xlsx")}
+              className="rounded-lg bg-indigo-600 text-white px-4 py-2 font-semibold text-sm hover:bg-indigo-700 transition-colors"
+            >
+              📊 Export
+            </button>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-200">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Lead</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Employee</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Work Status</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Lead Status</th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700">Date</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {leads.filter(l => l.workStatus && l.workStatus !== "completed").map((lead) => (
-                  <tr key={lead._id} className="hover:bg-gray-50">
-                    <td className="px-4 py-4">
-                      <p className="font-semibold text-gray-900">{lead.leadName}</p>
-                    </td>
-                    <td className="px-4 py-4">
-                      <p className="text-sm text-gray-700">{lead.employeeName || "-"}</p>
-                    </td>
-                    <td className="px-4 py-4">
-                      <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${workStatusColors[lead.workStatus]}`}>
-                        {lead.workStatus}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4">
-                      <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${statusColors[lead.status]}`}>
-                        {lead.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4">
-                      <p className="text-sm text-gray-700">{formatDate(lead.updatedAt || lead.createdAt)}</p>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Pending Work Content */}
-      {view === "pending-work" && (
-        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
           <div className="border-b border-gray-200 px-4 py-3">
             <h3 className="font-semibold text-gray-900">Pending Work</h3>
           </div>
@@ -508,7 +537,7 @@ export default function Assign({ view = "assign" }) {
                       <p className="font-semibold text-gray-900">{lead.leadName}</p>
                     </td>
                     <td className="px-4 py-4">
-                      <p className="text-sm text-gray-700">{lead.employeeName || "-"}</p>
+                      <p className="text-sm text-gray-700">{lead.assignedToName || lead.employeeName || "-"}</p>
                     </td>
                     <td className="px-4 py-4">
                       <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${workStatusColors[lead.workStatus]}`}>
@@ -528,12 +557,22 @@ export default function Assign({ view = "assign" }) {
               </tbody>
             </table>
           </div>
+          </div>
         </div>
       )}
 
       {/* Completed Work Tab */}
       {view === "completed-work" && (
-        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <button
+              onClick={() => exportToExcel(leads.filter(l => l.workStatus === "completed" || l.status === "closed"), "completed-work-leads.xlsx")}
+              className="rounded-lg bg-indigo-600 text-white px-4 py-2 font-semibold text-sm hover:bg-indigo-700 transition-colors"
+            >
+              📊 Export
+            </button>
+          </div>
+          <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
           <div className="border-b border-gray-200 px-4 py-3">
             <h3 className="font-semibold text-gray-900">Completed Work</h3>
           </div>
@@ -555,7 +594,7 @@ export default function Assign({ view = "assign" }) {
                       <p className="font-semibold text-gray-900">{lead.leadName}</p>
                     </td>
                     <td className="px-4 py-4">
-                      <p className="text-sm text-gray-700">{lead.employeeName || "-"}</p>
+                      <p className="text-sm text-gray-700">{lead.assignedToName || lead.employeeName || "-"}</p>
                     </td>
                     <td className="px-4 py-4">
                       <p className="text-sm text-gray-700">{lead.companyName || "-"}</p>
@@ -572,6 +611,7 @@ export default function Assign({ view = "assign" }) {
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         </div>
       )}

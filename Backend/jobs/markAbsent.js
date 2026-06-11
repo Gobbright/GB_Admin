@@ -63,4 +63,16 @@ async function markSundayLeave(date) {
   }
 }
 
-module.exports = { markAbsentToday, markSundayLeave };
+// Check if it's time to mark absent (6 PM IST on weekdays)
+async function markAbsentIfDue() {
+  const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  const hour = ist.getHours();
+  const dayOfWeek = ist.getDay();
+
+  // Only mark absent at 6 PM (18:00) on weekdays (Mon-Sat: 1-6)
+  if (hour >= 18 && dayOfWeek >= 1 && dayOfWeek <= 6) {
+    await markAbsentToday();
+  }
+}
+
+module.exports = { markAbsentIfDue, markAbsentToday, markSundayLeave };

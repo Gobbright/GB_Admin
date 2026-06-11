@@ -28,12 +28,11 @@ export const employeeConfig = {
       items: [
         { label: "Assigned Work", page: "employee-assigned-work", hideForSalesEmployee: true },
         { label: "Completed Work", page: "employee-completed-work", hideForSalesEmployee: true },
+        { label: "Target & My Leads", page: "sales-employee-target-leads", salesEmployeeOnly: true },
         { label: "My All Work", page: "employee-work-notifications", salesEmployeeOnly: true },
         { label: "Progress", slug: "follow-up", page: "employee-work-follow-up", salesEmployeeOnly: true },
         { label: "Pending", slug: "pending", page: "employee-work-pending", salesEmployeeOnly: true },
         { label: "Report", page: "employee-work-my-visits", salesEmployeeOnly: true },
-        { label: "Target", page: "employee-work-target", salesEmployeeOnly: true },
-        { label: "My Leads", page: "sales-employee-leads", salesEmployeeOnly: true },
       ],
     },
     {

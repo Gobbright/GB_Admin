@@ -11,8 +11,19 @@ function canReview(user) {
 }
 
 function authHeaders(json = false) {
+  let user = {};
+  try {
+    user = JSON.parse(sessionStorage.getItem("gb_user")) || {};
+  } catch {
+    user = {};
+  }
   return {
     ...(json ? { "Content-Type": "application/json" } : {}),
+    "x-user-id": user.employeeId || user.userId || "",
+    "x-user-role": sessionStorage.getItem("gb_role") || user.role || "",
+    "x-admin-type": user.adminType || "",
+    "x-department": user.department || "",
+    "x-user-name": user.name || "",
     Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
   };
 }

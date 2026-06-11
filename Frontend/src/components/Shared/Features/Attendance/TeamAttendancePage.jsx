@@ -476,7 +476,7 @@ export default function TeamAttendancePage({ initialMode = "today" }) {
         ) : (
           <section className="mb-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {filteredRows.map((row) => {
-              const photo = PROFILE_PHOTOS[row.employeeId];
+              const photo = row.profileImage || PROFILE_PHOTOS[row.employeeId];
               const workMode = workModeFor(row);
               const workMinutes = getWorkMinutes(row.record);
               const outTime = row.record?.outTime ? formatTime(row.record.outTime) : row.record?.inTime ? "Active" : "--:--";
@@ -561,7 +561,7 @@ export default function TeamAttendancePage({ initialMode = "today" }) {
                     <td colSpan={12} className="px-4 py-12 text-center text-sm font-bold text-[#777]">No attendance data found.</td>
                   </tr>
                 ) : filteredRows.map((row) => {
-                  const photo = PROFILE_PHOTOS[row.employeeId];
+                  const photo = row.profileImage || PROFILE_PHOTOS[row.employeeId];
                   const workMode = workModeFor(row);
                   const workMinutes = getWorkMinutes(row.record);
                   return (

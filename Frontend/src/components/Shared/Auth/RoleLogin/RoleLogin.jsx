@@ -4,6 +4,8 @@ import logo from "../../../../assets/img/logo.png";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 const AUTH_SESSION_KEYS = ["gb_role", "gb_user", "gb_employee_id", "gb_admin", "gb_category", "gb_auth_token"];
+const SHOW_DEMO_CREDENTIALS = import.meta.env.DEV
+  || import.meta.env.VITE_SHOW_DEMO_CREDENTIALS === "true";
 
 function clearAuthSession() {
   AUTH_SESSION_KEYS.forEach((key) => sessionStorage.removeItem(key));
@@ -49,6 +51,13 @@ const ROLE_CONFIG = {
     placeholder: "GB-MGR-IT",
     dashboard: "/manager/workspace",
     iconStyle: "bg-blue-50 text-blue-600",
+    credentials: [
+      ["IT Manager", "IT001", "it@123"],
+      ["Creative Manager", "CRE001", "creative@123"],
+      ["Digital Marketing", "DM001", "dm@123"],
+      ["Sales Manager", "SALES001", "sales@123"],
+      ["CRM Head", "CRM001", "crm@123"],
+    ],
   },
   employee: {
     apiRole: "employee",
@@ -60,6 +69,14 @@ const ROLE_CONFIG = {
     placeholder: "GB2026001",
     dashboard: "/employee/workspace",
     iconStyle: "bg-emerald-50 text-emerald-600",
+    credentials: [
+      ["Thanga Durai", "GB2026001", "Thanga@GB2026001"],
+      ["Vignesh", "GB2026002", "Vignesh@GB2026002"],
+      ["Praveen", "GB2026003", "Praveen@GB2026003"],
+      ["Bala Ganesan", "GB2026004", "Bala@GB2026004"],
+      ["Fradrick", "GB2026005", "Fradrick@GB2026005"],
+      ["Anbarasan", "GB2026006", "Anbu@GB2026006"],
+    ],
   },
   staff: {
     allowedRoles: ["admin", "employee"],
@@ -106,8 +123,7 @@ export default function RoleLogin() {
     return <Navigate to="/" replace />;
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
+  async function loginWithCredentials(loginUserId, loginPassword) {
     clearAuthSession();
     setError("");
     setLoading(true);
@@ -116,7 +132,7 @@ export default function RoleLogin() {
       const response = await fetch(`${API}/auth/role-login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: userId.trim(), password }),
+        body: JSON.stringify({ userId: loginUserId.trim(), password: loginPassword }),
       });
       const data = await response.json();
 
@@ -153,10 +169,16 @@ export default function RoleLogin() {
     }
   }
 
-  function fillCredentials(id, pass) {
+  function handleSubmit(event) {
+    event.preventDefault();
+    loginWithCredentials(userId, password);
+  }
+
+  function loginDemoAccount(id, pass) {
     setUserId(id);
     setPassword(pass);
     setError("");
+    loginWithCredentials(id, pass);
   }
 
   return (
@@ -240,7 +262,7 @@ export default function RoleLogin() {
             {loading ? "Signing in..." : "Login to Dashboard"}
           </button>
 
-          {roleConfig.credentials?.length ? (
+          {SHOW_DEMO_CREDENTIALS && roleConfig.credentials?.length ? (
             <section className="rounded-2xl border border-[#eeeeee] bg-[#fafafa] p-3">
               <h2 className="text-xs font-black uppercase tracking-[0.12em] text-[#555]">Demo User ID / Password</h2>
               <div className="mt-3 max-h-52 space-y-2 overflow-y-auto pr-1">
@@ -248,12 +270,14 @@ export default function RoleLogin() {
                   <button
                     key={`${name}-${id}`}
                     type="button"
-                    onClick={() => fillCredentials(id, pass)}
+                    onClick={() => loginDemoAccount(id, pass)}
+                    disabled={loading}
                     className="w-full rounded-xl bg-white px-3 py-2 text-left text-xs shadow-sm transition hover:bg-red-50 focus:outline-none focus:ring-4 focus:ring-red-100"
                   >
                     <p className="font-black text-[#171717]">{name}</p>
                     <p className="mt-1 font-mono font-bold text-[#555]">ID: {id}</p>
                     <p className="font-mono font-bold text-[#e32028]">Pass: {pass}</p>
+                    <p className="mt-1 font-black text-emerald-700">Click to login</p>
                   </button>
                 ))}
               </div>

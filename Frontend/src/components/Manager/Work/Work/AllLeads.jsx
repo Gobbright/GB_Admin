@@ -60,6 +60,15 @@ function authHeaders(extra = {}) {
     ...extra,
     "x-user-id": getActorId(),
     "x-user-role": sessionStorage.getItem("gb_role") || "",
+    "x-admin-type": (() => {
+      try { return JSON.parse(sessionStorage.getItem("gb_user"))?.adminType || ""; } catch { return ""; }
+    })(),
+    "x-department": (() => {
+      try { return JSON.parse(sessionStorage.getItem("gb_user"))?.department || ""; } catch { return ""; }
+    })(),
+    "x-user-name": (() => {
+      try { return JSON.parse(sessionStorage.getItem("gb_user"))?.name || ""; } catch { return ""; }
+    })(),
   };
 }
 
@@ -96,6 +105,8 @@ export default function AllLeads({
   const [selectedLeadIds, setSelectedLeadIds] = useState(() => new Set());
   const [assignedTo, setAssignedTo] = useState("");
   const [assigning, setAssigning] = useState(false);
+  const [savingLead, setSavingLead] = useState(false);
+  const [deletingLeadId, setDeletingLeadId] = useState("");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
 
@@ -147,7 +158,9 @@ export default function AllLeads({
   }
 
   async function saveLead() {
+    if (savingLead) return;
     try {
+      setSavingLead(true);
       const data = await readResponse(await fetch(editingLead ? `${API}/leads/${editingLead._id}` : `${API}/leads`, {
         method: editingLead ? "PATCH" : "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
@@ -173,6 +186,8 @@ export default function AllLeads({
       showSuccessToast(editingLead ? "Lead updated successfully." : "Lead created successfully.");
     } catch (error) {
       showErrorToast(error.message);
+    } finally {
+      setSavingLead(false);
     }
   }
 
@@ -235,7 +250,9 @@ export default function AllLeads({
 
   async function deleteLead(id) {
     if (!window.confirm("Delete this lead?")) return;
+    if (deletingLeadId) return;
     try {
+      setDeletingLeadId(id);
       await readResponse(await fetch(`${API}/leads/${id}`, { method: "DELETE", headers: authHeaders() }));
       setLeads((current) => current.filter((lead) => lead._id !== id));
       setSelectedLeadIds((current) => {
@@ -246,6 +263,8 @@ export default function AllLeads({
       showSuccessToast("Lead deleted successfully.");
     } catch (error) {
       showErrorToast(error.message);
+    } finally {
+      setDeletingLeadId("");
     }
   }
 
@@ -499,8 +518,10 @@ export default function AllLeads({
               </select>
             </div>
             <div className="mt-3 flex gap-2">
-              <button type="button" onClick={saveLead} disabled={!formData.leadName.trim()} className="rounded bg-[#19864a] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{editingLead ? "Update" : "Create"}</button>
-              <button type="button" onClick={resetForm} className="rounded border border-[#ddd] px-4 py-2 text-sm">Cancel</button>
+              <button type="button" onClick={saveLead} disabled={!formData.leadName.trim() || savingLead} className="rounded bg-[#19864a] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                {savingLead ? "Submitting..." : editingLead ? "Update" : "Create"}
+              </button>
+              <button type="button" onClick={resetForm} disabled={savingLead} className="rounded border border-[#ddd] px-4 py-2 text-sm disabled:opacity-50">Cancel</button>
             </div>
           </section>
           </div>
@@ -645,6 +666,7 @@ export default function AllLeads({
                             <button
                               type="button"
                               onClick={() => startEditLead(lead)}
+                              disabled={deletingLeadId === lead._id}
                               className="rounded bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-200"
                             >
                               Edit
@@ -652,9 +674,10 @@ export default function AllLeads({
                             <button
                               type="button"
                               onClick={() => deleteLead(lead._id)}
-                              className="rounded bg-red-100 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-200"
+                              disabled={deletingLeadId === lead._id}
+                              className="rounded bg-red-100 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-200 disabled:opacity-50"
                             >
-                              Delete
+                              {deletingLeadId === lead._id ? "Deleting..." : "Delete"}
                             </button>
                           </div>
                         </td>

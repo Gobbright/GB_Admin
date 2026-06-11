@@ -1,6 +1,7 @@
 const router = require("express").Router();
 const bcrypt = require("bcryptjs");
 const Employee = require("../models/Employee");
+const UserAccount = require("../models/UserAccount");
 
 router.post("/employee-login", async (req, res) => {
   try {
@@ -66,6 +67,81 @@ router.post("/owner-login", (req, res) => {
     return res.json({ success: true, ownerName: process.env.OWNER_NAME || "Admin" });
 
   return res.status(401).json({ success: false, message: "Invalid name or password." });
+});
+
+router.post("/role-login", async (req, res) => {
+  try {
+    const { userId, password } = req.body;
+    if (!userId || !password)
+      return res.status(400).json({ success: false, message: "User ID and password are required." });
+
+    const normalizedId = userId.toUpperCase().trim();
+    if (normalizedId === "GB-SA-001") {
+      if (password !== (process.env.OWNER_PASSWORD || "GBOwner@2025")) {
+        return res.status(401).json({ success: false, message: "Incorrect password." });
+      }
+      return res.json({
+        success: true,
+        user: {
+          employeeId: "GB-SA-001",
+          userId: "GB-SA-001",
+          name: process.env.OWNER_NAME || "Super Admin",
+          position: "Owner",
+          role: "super_admin",
+          adminType: "",
+          category: 1,
+          department: "Management",
+          team: "Management",
+        },
+        authToken: "token_GB-SA-001",
+      });
+    }
+
+    const employee = await Employee.findOne({ employeeId: normalizedId });
+    if (!employee)
+      return res.status(401).json({ success: false, message: "Incorrect password." });
+
+    const isValid = await bcrypt.compare(password, employee.password);
+    if (!isValid)
+      return res.status(401).json({ success: false, message: "Incorrect password." });
+
+    const accountId = employee.employeeId.toUpperCase();
+    const savedAccount = await UserAccount.findOne({ employeeId: accountId }).lean();
+    const managerIds = ["SALES001", "IT001", "CRE001", "DM001", "CRM001"];
+    const fallbackAdminType = accountId === "HR001"
+      ? "hr"
+      : accountId === "ADMIN-AKILA"
+        ? "administrative"
+        : managerIds.includes(accountId)
+          ? "manager"
+          : "";
+    const adminType = savedAccount?.adminType ?? fallbackAdminType;
+    const role = savedAccount?.role || (adminType ? "admin" : "employee");
+
+    const user = {
+      employeeId: employee.employeeId,
+      userId: savedAccount?.userId || employee.employeeId,
+      name: savedAccount?.name || employee.name,
+      position: employee.position,
+      designation: employee.designation || employee.position || "",
+      role,
+      adminType,
+      category: savedAccount?.category || (role === "admin" ? (adminType === "manager" ? 2 : 1) : 3),
+      department: employee.department || savedAccount?.department || "",
+      team: savedAccount?.team || employee.department || "",
+      reportsTo: savedAccount?.reportsTo || "",
+      profileImage: savedAccount?.profileImage || "",
+    };
+
+    return res.json({
+      success: true,
+      user,
+      authToken: "token_" + employee.employeeId,
+    });
+  } catch (err) {
+    console.error("role-login error:", err);
+    return res.status(500).json({ success: false, message: "Server error." });
+  }
 });
 
 module.exports = router;

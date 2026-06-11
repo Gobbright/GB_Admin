@@ -4,6 +4,18 @@ import { showSuccessToast, showErrorToast } from "../../Shared/UI/Toast";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
+function authHeaders(user, extra = {}) {
+  return {
+    ...extra,
+    "x-user-id": user.employeeId || user.userId || "",
+    "x-user-role": sessionStorage.getItem("gb_role") || "",
+    "x-admin-type": user.adminType || "",
+    "x-department": user.department || "",
+    "x-user-name": user.name || "",
+    Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+  };
+}
+
 export default function SalesEmployeeNewClient() {
   const navigate = useNavigate();
   const [userInfo] = useState(() => {
@@ -38,10 +50,7 @@ export default function SalesEmployeeNewClient() {
       setLoading(true);
       const res = await fetch(`${API}/leads`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
-        },
+        headers: authHeaders(userInfo, { "Content-Type": "application/json" }),
         body: JSON.stringify({
           leadName: formData.leadName,
           companyName: formData.companyName,

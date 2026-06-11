@@ -43,7 +43,7 @@ export default function EmployeeProfilePage() {
     ["Role", employee.role],
     ["Account Status", employee.status],
   ] : [];
-  const photo = PROFILE_PHOTOS[employeeId];
+  const photo = user.profileImage || employee?.profileImage || PROFILE_PHOTOS[employeeId];
 
   return (
     <div className="mx-auto max-w-5xl p-4 sm:p-6">

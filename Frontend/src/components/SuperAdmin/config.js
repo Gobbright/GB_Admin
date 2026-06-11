@@ -26,8 +26,8 @@ export const superAdminConfig = {
     {
       id: "attendance", label: "Attendance", icon: "attendance", description: "All employee attendance monitoring across organization.",
       items: [
-        ...items(["All Employee Attendance"], { page: "team-attendance-overall" }),
-        ...items(["Daily Attendance"], { page: "team-attendance" }),
+        { label: "Daily Attendance", target: "/super-admin/workspace/attendance/daily-attendance" },
+        { label: "Overall Day View", page: "team-attendance-overall" },
       ],
     },
     {

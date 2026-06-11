@@ -12,7 +12,20 @@ const STATUS_STYLES = {
 };
 
 function authHeaders() {
-  return { Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}` };
+  let user = {};
+  try {
+    user = JSON.parse(sessionStorage.getItem("gb_user")) || {};
+  } catch {
+    user = {};
+  }
+  return {
+    "x-user-id": user.employeeId || user.userId || "",
+    "x-user-role": sessionStorage.getItem("gb_role") || user.role || "",
+    "x-admin-type": user.adminType || "",
+    "x-department": user.department || "",
+    "x-user-name": user.name || "",
+    Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+  };
 }
 
 function formatDate(value, withTime = false) {

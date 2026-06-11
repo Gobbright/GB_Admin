@@ -1,6 +1,159 @@
 const router   = require("express").Router();
 const bcrypt   = require("bcryptjs");
 const Employee = require("../models/Employee");
+const UserAccount = require("../models/UserAccount");
+const ActivityLog = require("../models/ActivityLog");
+
+const APPROVAL_ADMIN_TYPES = ["hr", "administrative"];
+const DIRECT_ADMIN_TYPES = ["admin", "hr", "administrative"];
+
+function derivedAccountFields(employee) {
+  const employeeId = (employee.employeeId || "").toUpperCase();
+  const managerIds = ["SALES001", "IT001", "CRE001", "DM001", "CRM001"];
+  const adminType = employeeId === "HR001"
+    ? "hr"
+    : employeeId === "ADMIN-AKILA"
+      ? "administrative"
+      : managerIds.includes(employeeId)
+        ? "manager"
+        : "";
+  const role = adminType ? "admin" : "employee";
+
+  return {
+    userId: employee.employeeId,
+    role,
+    adminType,
+    category: role === "admin" ? (adminType === "manager" ? 2 : 1) : 3,
+    team: employee.department || "",
+    profileImage: "",
+  };
+}
+
+function normalizeEmployeeId(value) {
+  return String(value || "").trim().toUpperCase();
+}
+
+function categoryFor(role, adminType) {
+  if (role === "super_admin") return 1;
+  if (role === "admin" && DIRECT_ADMIN_TYPES.includes(adminType || "")) return 1;
+  if (role === "admin") return 2;
+  return 3;
+}
+
+function roleFieldsFromBody(body, employee) {
+  const derived = derivedAccountFields(employee);
+  const role = ["admin", "employee"].includes(body.role) ? body.role : derived.role;
+  const adminType = role === "admin" && ["manager", "hr", "administrative", "admin"].includes(body.adminType)
+    ? body.adminType
+    : role === "admin"
+      ? derived.adminType || "manager"
+      : "";
+  return { role, adminType, category: categoryFor(role, adminType) };
+}
+
+function employeePayload(body, existing = {}) {
+  const payload = {};
+  const fields = ["name", "mobile", "email", "department", "joiningDate", "salary", "address", "status"];
+  fields.forEach((field) => {
+    if (body[field] !== undefined) payload[field] = body[field];
+  });
+  if (body.position !== undefined || body.designation !== undefined) {
+    payload.position = body.designation || body.position || existing.position || "Employee";
+    payload.designation = body.designation || body.position || existing.designation || "";
+  }
+  if (payload.salary !== undefined) payload.salary = Number(payload.salary) || 0;
+  return payload;
+}
+
+async function syncUserAccount(employee, body, passwordHash, existingPasswordHash = "") {
+  const roleFields = roleFieldsFromBody(body, employee);
+  const update = {
+    userId: employee.employeeId,
+    employeeId: employee.employeeId,
+    name: employee.name,
+    email: employee.email || "",
+    department: employee.department || "",
+    team: body.team || employee.department || "",
+    status: employee.status || "active",
+    ...roleFields,
+  };
+  if (passwordHash) update.password = passwordHash;
+  if (body.profileImage !== undefined) update.profileImage = body.profileImage || "";
+
+  const existing = await UserAccount.findOne({ employeeId: employee.employeeId }).select("+password");
+  if (!existing && !passwordHash && existingPasswordHash) update.password = existingPasswordHash;
+  if (!existing && !update.password) return null;
+  return UserAccount.findOneAndUpdate(
+    { employeeId: employee.employeeId },
+    { $set: update },
+    { upsert: true, new: true, setDefaultsOnInsert: true, projection: "-password" },
+  );
+}
+
+async function saveApprovalRequest(action, req, payload, currentData = {}) {
+  const actorId = normalizeEmployeeId(req.body.actorId);
+  const actorRole = req.body.actorRole || "admin";
+  if (!actorId || !actorRole) {
+    throw new Error("Approval actor details are required.");
+  }
+  const log = await ActivityLog.create({
+    actorId,
+    actorRole,
+    action,
+    entityType: "employee",
+    entityId: normalizeEmployeeId(payload.employeeId || req.params.employeeId),
+    details: { payload, currentData, actorAdminType: req.body.actorAdminType || "" },
+    status: "pending",
+  });
+  return log;
+}
+
+async function createEmployeeFromPayload(payload) {
+  const employeeId = normalizeEmployeeId(payload.employeeId);
+  if (!employeeId || !payload.name || !payload.password) {
+    const error = new Error("employeeId, name and password are required.");
+    error.statusCode = 400;
+    throw error;
+  }
+  const exists = await Employee.findOne({ employeeId });
+  if (exists) {
+    const error = new Error("Employee ID already exists.");
+    error.statusCode = 409;
+    throw error;
+  }
+  const hashed = await bcrypt.hash(payload.password, 10);
+  const emp = await Employee.create({
+    employeeId,
+    password: hashed,
+    position: payload.designation || payload.position || "Employee",
+    ...employeePayload(payload),
+  });
+  await syncUserAccount(emp.toObject(), payload, hashed);
+  return Employee.findOne({ employeeId }, "-password").lean();
+}
+
+async function updateEmployeeFromPayload(employeeId, payload) {
+  const normalizedId = normalizeEmployeeId(employeeId);
+  const current = await Employee.findOne({ employeeId: normalizedId }).select("+password").lean();
+  if (!current) {
+    const error = new Error("Employee not found.");
+    error.statusCode = 404;
+    throw error;
+  }
+  const update = employeePayload(payload, current);
+  let passwordHash = "";
+  if (payload.password) {
+    passwordHash = await bcrypt.hash(payload.password, 10);
+    update.password = passwordHash;
+  }
+  const emp = await Employee.findOneAndUpdate(
+    { employeeId: normalizedId },
+    update,
+    { new: true, projection: "-password" },
+  );
+  await syncUserAccount(emp.toObject(), payload, passwordHash, current.password);
+  return emp;
+}
 
 /* GET /api/employees — list all employees */
 router.get("/", async (req, res) => {
@@ -10,7 +163,108 @@ router.get("/", async (req, res) => {
   } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
 });
 
+/* GET /api/employees/users/all — employees with login role metadata */
+router.get("/users/all", async (req, res) => {
+  try {
+    const [employees, accounts] = await Promise.all([
+      Employee.find({}, "-password").lean(),
+      UserAccount.find({}, "-password").lean(),
+    ]);
+
+    const accountByEmployeeId = new Map(
+      accounts
+        .filter((account) => account.employeeId || account.userId)
+        .map((account) => [account.employeeId || account.userId, account]),
+    );
+
+    const owner = {
+      employeeId: "GB-SA-001",
+      userId: "GB-SA-001",
+      name: process.env.OWNER_NAME || "Super Admin",
+      position: "Owner",
+      role: "super_admin",
+      adminType: "",
+      category: 1,
+      department: "Management",
+      team: "Management",
+      status: "active",
+    };
+
+    const users = employees.map((employee) => {
+      const account = accountByEmployeeId.get(employee.employeeId) || {};
+      return {
+        ...derivedAccountFields(employee),
+        ...employee,
+        ...account,
+        employeeId: employee.employeeId,
+        userId: account.userId || employee.employeeId,
+        name: account.name || employee.name,
+        position: employee.position || account.position || "",
+        department: employee.department || account.department || "",
+        status: account.status || employee.status || "active",
+      };
+    });
+
+    return res.json({
+      success: true,
+      users: [owner, ...users].sort((a, b) => a.employeeId.localeCompare(b.employeeId)),
+    });
+  } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
+});
+
 /* GET /api/employees/:employeeId — single employee */
+router.get("/approvals/pending", async (_req, res) => {
+  try {
+    const requests = await ActivityLog.find({
+      entityType: "employee",
+      action: { $in: ["employee_create", "employee_update", "employee_delete"] },
+      status: "pending",
+    }).sort({ createdAt: -1 });
+    return res.json({ success: true, requests });
+  } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
+});
+
+router.get("/approvals/mine", async (req, res) => {
+  try {
+    const actorId = normalizeEmployeeId(req.query.actorId || req.headers["x-user-id"]);
+    const filter = {
+      entityType: "employee",
+      action: { $in: ["employee_create", "employee_update", "employee_delete"] },
+    };
+    if (actorId) filter.actorId = actorId;
+    const requests = await ActivityLog.find(filter).sort({ createdAt: -1 }).limit(100);
+    return res.json({ success: true, requests });
+  } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
+});
+
+router.put("/approvals/:id", async (req, res) => {
+  try {
+    const request = await ActivityLog.findById(req.params.id);
+    if (!request) return res.status(404).json({ success: false, message: "Approval request not found." });
+    if (request.status !== "pending") return res.status(400).json({ success: false, message: "Request already reviewed." });
+
+    const status = req.body.status === "approved" ? "approved" : "rejected";
+    let result = null;
+    if (status === "approved") {
+      const payload = request.details?.payload || {};
+      if (request.action === "employee_create") result = await createEmployeeFromPayload(payload);
+      if (request.action === "employee_update") result = await updateEmployeeFromPayload(request.entityId, payload);
+      if (request.action === "employee_delete") {
+        result = await Employee.findOneAndDelete({ employeeId: request.entityId });
+        await UserAccount.findOneAndDelete({ employeeId: request.entityId });
+      }
+    }
+
+    request.status = status;
+    request.reviewedBy = normalizeEmployeeId(req.body.actorId);
+    request.reviewedAt = new Date();
+    request.reviewNote = req.body.reviewNote || "";
+    await request.save();
+
+    return res.json({ success: true, request, result });
+  } catch (e) { return res.status(e.statusCode || 500).json({ success: false, message: e.message }); }
+});
+
 router.get("/:employeeId", async (req, res) => {
   try {
     const emp = await Employee.findOne({ employeeId: req.params.employeeId }, "-password");
@@ -22,57 +276,54 @@ router.get("/:employeeId", async (req, res) => {
 /* POST /api/employees — create employee */
 router.post("/", async (req, res) => {
   try {
-    const { employeeId, name, password, position, designation, department, mobile, email, joiningDate, salary, address, status } = req.body;
-    if (!employeeId || !name || !password) return res.status(400).json({ success: false, message: "employeeId, name and password are required." });
-
-    const exists = await Employee.findOne({ employeeId });
-    if (exists) return res.status(409).json({ success: false, message: "Employee ID already exists." });
-
-    const hashed = await bcrypt.hash(password, 10);
-    const emp = await Employee.create({
-      employeeId, name, password: hashed,
-      position: designation || position || "Employee",
-      department, mobile, email, joiningDate, salary, address,
-      status: status || "active",
-    });
-
-    const { password: _, ...empData } = emp.toObject();
-    return res.status(201).json({ success: true, employee: empData });
-  } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
+    const payload = { ...req.body, employeeId: normalizeEmployeeId(req.body.employeeId) };
+    if (req.body.requestApproval && APPROVAL_ADMIN_TYPES.includes(req.body.actorAdminType || "")) {
+      const request = await saveApprovalRequest("employee_create", req, payload);
+      return res.status(202).json({ success: true, pendingApproval: true, request });
+    }
+    const employee = await createEmployeeFromPayload(payload);
+    return res.status(201).json({ success: true, employee });
+  } catch (e) { return res.status(e.statusCode || 500).json({ success: false, message: e.message }); }
 });
 
 /* PUT /api/employees/:employeeId — update employee */
 router.put("/:employeeId", async (req, res) => {
   try {
-    const { password, position, designation, ...rest } = req.body;
-    const update = { ...rest, position: designation || position };
-    if (password) update.password = await bcrypt.hash(password, 10);
-
-    const emp = await Employee.findOneAndUpdate(
-      { employeeId: req.params.employeeId },
-      update,
-      { new: true, projection: "-password" }
-    );
-    if (!emp) return res.status(404).json({ success: false, message: "Employee not found." });
-    return res.json({ success: true, employee: emp });
-  } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
+    const employeeId = normalizeEmployeeId(req.params.employeeId);
+    const current = await Employee.findOne({ employeeId }, "-password").lean();
+    if (!current) return res.status(404).json({ success: false, message: "Employee not found." });
+    const payload = { ...req.body, employeeId };
+    if (req.body.requestApproval && APPROVAL_ADMIN_TYPES.includes(req.body.actorAdminType || "")) {
+      const request = await saveApprovalRequest("employee_update", req, payload, current);
+      return res.status(202).json({ success: true, pendingApproval: true, request });
+    }
+    const employee = await updateEmployeeFromPayload(employeeId, payload);
+    return res.json({ success: true, employee });
+  } catch (e) { return res.status(e.statusCode || 500).json({ success: false, message: e.message }); }
 });
 
 /* DELETE /api/employees/:employeeId — delete employee */
-router.delete("/:employeeId", async (req, res) => {
-  try {
-    const emp = await Employee.findOneAndDelete({ employeeId: req.params.employeeId });
-    if (!emp) return res.status(404).json({ success: false, message: "Employee not found." });
-    return res.json({ success: true });
-  } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
-});
-
-/* DELETE /api/employees/cleanup/old-format — remove GB001 format employees */
 router.delete("/cleanup/old-format", async (req, res) => {
   try {
     const result = await Employee.deleteMany({ employeeId: /^GB\d{3}$/ });
     return res.json({ success: true, deleted: result.deletedCount });
   } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
+});
+
+router.delete("/:employeeId", async (req, res) => {
+  try {
+    const employeeId = normalizeEmployeeId(req.params.employeeId);
+    if (req.body?.requestApproval && APPROVAL_ADMIN_TYPES.includes(req.body.actorAdminType || "")) {
+      const current = await Employee.findOne({ employeeId }, "-password").lean();
+      if (!current) return res.status(404).json({ success: false, message: "Employee not found." });
+      const request = await saveApprovalRequest("employee_delete", req, { employeeId }, current);
+      return res.status(202).json({ success: true, pendingApproval: true, request });
+    }
+    const emp = await Employee.findOneAndDelete({ employeeId });
+    if (!emp) return res.status(404).json({ success: false, message: "Employee not found." });
+    await UserAccount.findOneAndDelete({ employeeId });
+    return res.json({ success: true });
+  } catch (e) { return res.status(e.statusCode || 500).json({ success: false, message: e.message }); }
 });
 
 module.exports = router;

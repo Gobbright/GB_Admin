@@ -3,6 +3,14 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
+async function readResponse(response) {
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.success === false) {
+    throw new Error(data.message || `Request failed (${response.status}).`);
+  }
+  return data;
+}
+
 const TEAMS = ["IT Team", "Creative Team", "Digital Marketing Team", "Sales Team", "CRM Team", "Administration", "Management"];
 const ACCESS_ROLES = [
   { label: "Employee", value: "employee" },
@@ -74,12 +82,13 @@ export default function SuperAdminAddEmployeePage({ accountType = "employee", mo
   });
   const needsApproval = activeUser.role === "admin"
     && ["hr", "administrative"].includes(activeUser.adminType || "");
+  const canEditImage = activeUser.role === "super_admin" || activeUser.adminType === "admin" || activeUser.adminType === "hr";
 
   useEffect(() => {
     if (!isEdit || !employeeId) return undefined;
     const controller = new AbortController();
     fetch(`${API}/employees/users/all`, { signal: controller.signal })
-      .then((response) => response.json())
+      .then(readResponse)
       .then((data) => {
         const person = (data.users || []).find((item) => item.employeeId === employeeId);
         if (!person) throw new Error("User not found.");
@@ -97,7 +106,11 @@ export default function SuperAdminAddEmployeePage({ accountType = "employee", mo
           accessRole: accessRoleFor(person, isManager ? "manager" : "employee"),
         });
       })
-      .catch((error) => setMessage(error.message || "Unable to load details."))
+      .catch((error) => {
+        if (error.name !== "AbortError") {
+          setMessage(error.message || "Unable to load details.");
+        }
+      })
       .finally(() => setLoading(false));
     return () => controller.abort();
   }, [employeeId, isEdit]);
@@ -110,8 +123,22 @@ export default function SuperAdminAddEmployeePage({ accountType = "employee", mo
     const file = event.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => setForm((current) => ({ ...current, profileImage: reader.result }));
+    reader.onload = () => {
+      setForm((current) => ({ ...current, profileImage: reader.result }));
+    };
     reader.readAsDataURL(file);
+  }
+
+  function refreshActiveUser(savedPerson) {
+    const activeId = activeUser.employeeId || activeUser.userId;
+    if (!savedPerson || !activeId || savedPerson.employeeId !== activeId) return;
+    const nextUser = {
+      ...activeUser,
+      ...savedPerson,
+      ...payloadForAccessRole(form.accessRole),
+      profileImage: form.profileImage || "",
+    };
+    sessionStorage.setItem("gb_user", JSON.stringify(nextUser));
   }
 
   async function submit(event) {
@@ -143,6 +170,7 @@ export default function SuperAdminAddEmployeePage({ accountType = "employee", mo
         setTimeout(() => navigate(`${basePath}/hr-administrative-approval`), 700);
         return;
       }
+      refreshActiveUser(data.employee);
       const savedAccessLabel = ACCESS_ROLES.find((role) => role.value === form.accessRole)?.label || "Employee";
       setMessage(`${savedAccessLabel} access ${isEdit ? "updated" : "added"} successfully.`);
       const managerListPath = basePath === "/manager/workspace" ? `${basePath}/employees/manager-details` : `${basePath}/admins/manager-details`;
@@ -171,16 +199,18 @@ export default function SuperAdminAddEmployeePage({ accountType = "employee", mo
       </header>
 
       <form onSubmit={submit} className="rounded-3xl border border-[#e8e8e8] bg-white p-4 shadow-sm sm:p-6">
-        {activeUser.role === "super_admin" ? (
+        {canEditImage ? (
           <div className="mb-5 flex flex-wrap items-center gap-4 rounded-2xl border border-[#eeeeee] bg-[#fbfbfb] p-4">
             <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-red-100 bg-white text-xl font-black text-[#e32028]">
               {form.profileImage ? <img src={form.profileImage} alt="" className="h-full w-full object-cover" /> : (form.name?.[0] || "U")}
             </div>
-            <label className="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-[#171717] px-4 text-sm font-black text-white">
-              Update Photo
+            <label className="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-[#171717] px-4 text-sm font-black text-white hover:bg-[#333] transition-colors">
+              {form.profileImage && isEdit ? "Change Photo" : "Add Photo"}
               <input type="file" accept="image/*" onChange={changePhoto} className="hidden" />
             </label>
-            <p className="text-xs font-bold text-[#777]">Super Admin can update profile image and full details.</p>
+            <p className="text-xs font-bold text-[#777]">
+              {isEdit ? (form.profileImage ? "Old image will be removed when saved." : "No image uploaded yet.") : "Profile image is optional."}
+            </p>
           </div>
         ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
