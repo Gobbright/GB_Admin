@@ -1,4 +1,5 @@
 const router = require("express").Router();
+const ExcelJS = require("exceljs");
 const ActivityLog = require("../models/ActivityLog");
 const LeaveRequest = require("../models/LeaveRequest");
 const Payroll = require("../models/Payroll");
@@ -8,6 +9,7 @@ const Attendance = require("../models/Attendance");
 const Employee = require("../models/Employee");
 const UserAccount = require("../models/UserAccount");
 const { readAuthToken } = require("../utils/authToken");
+const { createNotification, findReportingManager, notifyRole } = require("../utils/notifications");
 
 const resources = {
   activities: { model: ActivityLog, sort: { createdAt: -1 } },
@@ -28,6 +30,16 @@ function getResource(req, res) {
 
 function actorId(actor = {}) {
   return String(actor.employeeId || actor.userId || "").toUpperCase();
+}
+
+function departmentKey(value = "") {
+  const normalized = String(value).trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (normalized.includes("creative")) return "creative";
+  if (normalized.includes("digital") && normalized.includes("market")) return "digital-marketing";
+  if (normalized === "it" || normalized.includes("information technology") || normalized.includes("it team")) return "it";
+  if (normalized.includes("sales")) return "sales";
+  if (normalized.includes("crm")) return "crm";
+  return normalized.replace(/\s+/g, "-");
 }
 
 function canViewAllWork(actor = {}) {
@@ -52,6 +64,42 @@ function workMutationActor(req, res) {
   return actor;
 }
 
+function resourceActor(req, res) {
+  const actor = readAuthToken(req);
+  if (!actor) {
+    res.status(401).json({ success: false, message: "Please sign in again." });
+    return null;
+  }
+  return actor;
+}
+
+function canManagePeopleData(actor = {}) {
+  return actor.role === "super_admin"
+    || (actor.role === "admin" && ["admin", "hr", "administrative"].includes(actor.adminType || ""));
+}
+
+async function departmentEmployeeIds(actor = {}) {
+  if (!actor.department) return [];
+  const accounts = await UserAccount.find({
+    department: actor.department,
+    status: "active",
+  }).select("employeeId userId").lean();
+  return accounts.map((account) => actorId(account)).filter(Boolean);
+}
+
+async function scopePeopleResource(resourceName, actor, filter) {
+  if (canManagePeopleData(actor)) return;
+  if (actor.role === "employee") {
+    filter.employeeId = actorId(actor);
+    return;
+  }
+  if (isManager(actor) && ["leaves", "reports"].includes(resourceName)) {
+    filter.employeeId = { $in: await departmentEmployeeIds(actor) };
+    return;
+  }
+  filter.employeeId = "__NO_ACCESS__";
+}
+
 async function findWorkTarget(value) {
   const id = String(value || "").trim().toUpperCase();
   if (!id) return null;
@@ -65,6 +113,8 @@ function assignmentFields(body = {}) {
   return {
     title: body.title,
     description: body.description,
+    clientName: body.clientName,
+    clientId: body.clientId,
     assignedTo: body.assignedTo,
     priority: body.priority,
     dueDate: body.dueDate,
@@ -108,12 +158,77 @@ async function syncApprovedLeaveAttendance(record) {
   }));
 }
 
+router.get("/work/export", async (req, res) => {
+  try {
+    const actor = workMutationActor(req, res);
+    if (!actor) return;
+    const filter = {};
+    if (req.query.assignmentType && req.query.assignmentType !== "all") {
+      filter.assignmentType = req.query.assignmentType;
+    }
+    if (req.query.status === "active") {
+      filter.status = { $ne: "completed" };
+    } else if (["assigned", "pending", "in_progress", "completed"].includes(req.query.status)) {
+      filter.status = req.query.status;
+    }
+
+    if (actor.role === "employee") {
+      filter.assignedTo = actorId(actor);
+    } else if (isManager(actor)) {
+      const managerDepartmentKey = departmentKey(actor.department);
+      filter.$or = managerDepartmentKey
+        ? [
+            { departmentKey: managerDepartmentKey },
+            { departmentKey: "", assignedBy: actorId(actor) },
+            { departmentKey: { $exists: false }, assignedBy: actorId(actor) },
+          ]
+        : [{ assignedBy: actorId(actor) }];
+    } else if (!canViewAllWork(actor)) {
+      return res.status(403).json({ success: false, message: "You do not have permission to export work." });
+    }
+
+    const records = await WorkItem.find(filter).sort({ createdAt: -1 }).limit(500).lean();
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Work");
+    worksheet.columns = [
+      { header: "Title", key: "title", width: 28 },
+      { header: "Client", key: "clientName", width: 24 },
+      { header: "Employee", key: "assignedTo", width: 16 },
+      { header: "Assigned By", key: "assignedBy", width: 16 },
+      { header: "Department", key: "department", width: 22 },
+      { header: "Priority", key: "priority", width: 12 },
+      { header: "Status", key: "status", width: 14 },
+      { header: "Type", key: "assignmentType", width: 12 },
+      { header: "Due Date", key: "dueDate", width: 16 },
+      { header: "Description", key: "description", width: 40 },
+      { header: "Target", key: "targetDetails", width: 30 },
+      { header: "Completion Summary", key: "completionSummary", width: 40 },
+    ];
+    records.forEach((record) => worksheet.addRow({
+      ...record,
+      status: String(record.status || "").replace("_", " "),
+      dueDate: record.dueDate ? new Date(record.dueDate).toLocaleDateString("en-IN") : "",
+    }));
+    worksheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+    worksheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE32028" } };
+    worksheet.views = [{ state: "frozen", ySplit: 1 }];
+    worksheet.autoFilter = { from: "A1", to: "L1" };
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", 'attachment; filename="work-export.xlsx"');
+    return res.send(Buffer.from(buffer));
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 router.get("/:resource", async (req, res) => {
   try {
     const resource = getResource(req, res);
     if (!resource) return;
 
-    const allowedFilters = ["employeeId", "assignedTo", "assignedBy", "department", "status", "type", "month", "period", "assignmentType"];
+    const allowedFilters = ["employeeId", "assignedTo", "assignedBy", "department", "departmentKey", "status", "type", "month", "period", "assignmentType"];
     const filter = {};
     allowedFilters.forEach((key) => {
       if (req.query[key]) filter[key] = req.query[key];
@@ -125,10 +240,24 @@ router.get("/:resource", async (req, res) => {
       if (actor.role === "employee") {
         filter.assignedTo = actorId(actor);
       } else if (isManager(actor)) {
-        filter.assignedBy = actorId(actor);
+        const managerDepartmentKey = departmentKey(actor.department);
+        filter.$or = managerDepartmentKey
+          ? [
+              { departmentKey: managerDepartmentKey },
+              { departmentKey: "", assignedBy: actorId(actor) },
+              { departmentKey: { $exists: false }, assignedBy: actorId(actor) },
+            ]
+          : [{ assignedBy: actorId(actor) }];
       } else if (!canViewAllWork(actor)) {
         return res.status(403).json({ success: false, message: "You do not have permission to view work." });
       }
+    } else {
+      const actor = resourceActor(req, res);
+      if (!actor) return;
+      if (req.params.resource === "activities" && !canManagePeopleData(actor)) {
+        return res.status(403).json({ success: false, message: "You do not have permission to view activity logs." });
+      }
+      await scopePeopleResource(req.params.resource, actor, filter);
     }
 
     const records = await resource.model.find(filter).sort(resource.sort).limit(500);
@@ -142,24 +271,81 @@ router.post("/:resource", async (req, res) => {
   try {
     const resource = getResource(req, res);
     if (!resource) return;
+    let actor;
+    let target;
     if (req.params.resource === "work") {
-      const actor = workMutationActor(req, res);
+      actor = workMutationActor(req, res);
       if (!actor) return;
       if (!canAssignAllWork(actor) && !isManager(actor)) {
         return res.status(403).json({ success: false, message: "Only managers can assign work." });
       }
-      const target = await findWorkTarget(req.body.assignedTo);
+      target = await findWorkTarget(req.body.assignedTo);
       if (!target || !(target.role === "employee" || target.adminType === "manager")) {
         return res.status(400).json({ success: false, message: "Select an active manager or employee." });
       }
-      if (isManager(actor) && (target.role !== "employee" || (actor.department && target.department !== actor.department))) {
+      if (isManager(actor) && (
+        target.role !== "employee"
+        || (departmentKey(actor.department) && departmentKey(target.department) !== departmentKey(actor.department))
+      )) {
         return res.status(403).json({ success: false, message: "Managers can assign work only to their department employees." });
       }
       req.body.assignedBy = actorId(actor);
       req.body.assignedTo = actorId(target);
       req.body.department = target.department || "";
+      req.body.departmentKey = departmentKey(target.department);
+    } else {
+      actor = resourceActor(req, res);
+      if (!actor) return;
+      if (["payrolls", "activities"].includes(req.params.resource) && !canManagePeopleData(actor)) {
+        return res.status(403).json({ success: false, message: "You do not have permission to create this record." });
+      }
+      if (["leaves", "reports"].includes(req.params.resource) && !canManagePeopleData(actor)) {
+        const account = await UserAccount.findOne({
+          $or: [{ employeeId: actorId(actor) }, { userId: actorId(actor) }],
+        }).select("name role adminType department").lean();
+        req.body.employeeId = actorId(actor);
+        req.body.employeeName = account?.name || req.body.employeeName || actorId(actor);
+        if (req.params.resource === "leaves") {
+          req.body.requesterRole = actor.role === "admin" ? "admin" : "employee";
+          req.body.requesterAdminType = actor.adminType || account?.adminType || "";
+        }
+      }
     }
     const record = await resource.model.create(req.body);
+    if (req.params.resource === "work") {
+      await createNotification({
+        recipientId: record.assignedTo,
+        recipientRole: target?.role || "",
+        senderId: record.assignedBy,
+        type: "work_assigned",
+        title: record.assignmentType === "target" ? "New target assigned" : "New work assigned",
+        message: record.description || record.targetDetails || "A new item was assigned to you.",
+        clientName: record.clientName || record.title,
+        visitId: String(record._id),
+        link: target?.role === "employee" ? "/employee/workspace/work/my-all-work" : "",
+      }).catch(() => null);
+    }
+    if (req.params.resource === "reports") {
+      const employeeId = String(record.employeeId || "").toUpperCase();
+      const recipientId = actor.role === "admin"
+        ? ""
+        : await findReportingManager(employeeId);
+      const notification = {
+        senderId: employeeId,
+        type: "report_submitted",
+        title: `${record.employeeName} submitted a ${record.type} report`,
+        message: record.title,
+        visitId: String(record._id),
+        link: actor.role === "admin"
+          ? "/super-admin/workspace/reports"
+          : "/manager/workspace/reports/create-report",
+      };
+      if (actor.role === "admin") {
+        await notifyRole("super_admin", notification).catch(() => null);
+      } else if (recipientId) {
+        await createNotification({ ...notification, recipientId, recipientRole: "admin" }).catch(() => null);
+      }
+    }
     return res.status(201).json({ success: true, record });
   } catch (error) {
     return res.status(400).json({ success: false, message: error.message });
@@ -170,17 +356,19 @@ router.put("/:resource/:id", async (req, res) => {
   try {
     const resource = getResource(req, res);
     if (!resource) return;
+    let actor;
+    let current;
     if (req.params.resource === "work") {
-      const actor = workMutationActor(req, res);
+      actor = workMutationActor(req, res);
       if (!actor) return;
-      const current = await WorkItem.findById(req.params.id);
+      current = await WorkItem.findById(req.params.id);
       if (!current) return res.status(404).json({ success: false, message: "Record not found." });
 
       if (actor.role === "employee") {
         if (current.assignedTo !== actorId(actor)) {
           return res.status(403).json({ success: false, message: "You can update only your assigned tasks." });
         }
-        if (!["in_progress", "completed"].includes(req.body.status)) {
+        if (!["in_progress", "pending", "completed"].includes(req.body.status)) {
           return res.status(400).json({ success: false, message: "Invalid task status." });
         }
         if (req.body.status === "completed" && !String(req.body.completionSummary || "").trim()) {
@@ -192,29 +380,66 @@ router.put("/:resource/:id", async (req, res) => {
               completedAt: req.body.completedAt || new Date(),
               completionSummary: String(req.body.completionSummary).trim(),
             }
+          : req.body.status === "pending"
+            ? {
+                status: "pending",
+                startedAt: current.startedAt || new Date(),
+                completedAt: null,
+                completionSummary: "",
+              }
           : {
               status: "in_progress",
               startedAt: current.startedAt || new Date(),
               completedAt: null,
               completionSummary: "",
             };
-      } else if (isManager(actor) && current.assignedBy !== actorId(actor)) {
-        return res.status(403).json({ success: false, message: "You can edit only tasks assigned by you." });
-      } else if (!isManager(actor) && !canAssignAllWork(actor)) {
-        return res.status(403).json({ success: false, message: "You do not have permission to edit tasks." });
       } else {
+        if (isManager(actor)) {
+          const currentDepartmentKey = current.departmentKey || departmentKey(current.department);
+          const managerDepartmentKey = departmentKey(actor.department);
+          const ownsLegacyRecord = !currentDepartmentKey && current.assignedBy === actorId(actor);
+          if (!ownsLegacyRecord && (!managerDepartmentKey || currentDepartmentKey !== managerDepartmentKey)) {
+            return res.status(403).json({ success: false, message: "You can edit only your department work." });
+          }
+        } else if (!canAssignAllWork(actor)) {
+          return res.status(403).json({ success: false, message: "You do not have permission to edit tasks." });
+        }
+
         const target = await findWorkTarget(req.body.assignedTo || current.assignedTo);
         if (!target || !(target.role === "employee" || target.adminType === "manager")) {
           return res.status(400).json({ success: false, message: "Select an active manager or employee." });
         }
-        if (isManager(actor) && (target.role !== "employee" || (actor.department && target.department !== actor.department))) {
+        if (isManager(actor) && (
+          target.role !== "employee"
+          || (departmentKey(actor.department) && departmentKey(target.department) !== departmentKey(actor.department))
+        )) {
           return res.status(403).json({ success: false, message: "Managers can assign work only to their department employees." });
         }
         req.body = {
           ...assignmentFields(req.body),
           assignedTo: actorId(target),
           department: target.department || "",
+          departmentKey: departmentKey(target.department),
         };
+      }
+    } else {
+      actor = resourceActor(req, res);
+      if (!actor) return;
+      current = await resource.model.findById(req.params.id).lean();
+      if (!current) return res.status(404).json({ success: false, message: "Record not found." });
+      const ownsRecord = String(current.employeeId || "").toUpperCase() === actorId(actor);
+      if (req.params.resource === "leaves") {
+        const canReview = canManagePeopleData(actor)
+          || (isManager(actor) && (await departmentEmployeeIds(actor)).includes(String(current.employeeId).toUpperCase()));
+        if (!canReview) return res.status(403).json({ success: false, message: "You cannot review this request." });
+        req.body = {
+          status: req.body.status,
+          reviewedBy: actorId(actor),
+          reviewedAt: new Date(),
+          reviewNote: req.body.reviewNote || "",
+        };
+      } else if (!canManagePeopleData(actor) && !(req.params.resource === "reports" && ownsRecord)) {
+        return res.status(403).json({ success: false, message: "You cannot update this record." });
       }
     }
     const record = await resource.model.findByIdAndUpdate(req.params.id, req.body, {
@@ -222,6 +447,24 @@ router.put("/:resource/:id", async (req, res) => {
       runValidators: true,
     });
     if (!record) return res.status(404).json({ success: false, message: "Record not found." });
+    if (
+      req.params.resource === "work"
+      && actor.role === "employee"
+      && record.status === "completed"
+      && current.status !== "completed"
+    ) {
+      await createNotification({
+        recipientId: current.assignedBy,
+        recipientRole: "admin",
+        senderId: actorId(actor),
+        type: "work_completed",
+        title: "Assigned work completed",
+        message: record.completionSummary || `${record.title} was completed.`,
+        clientName: record.clientName || record.title,
+        visitId: String(record._id),
+        link: "/manager/workspace/work/completed-work",
+      }).catch(() => null);
+    }
     if (req.params.resource === "leaves") await syncApprovedLeaveAttendance(record);
     return res.json({ success: true, record });
   } catch (error) {
@@ -238,11 +481,26 @@ router.delete("/:resource/:id", async (req, res) => {
       if (!actor) return;
       const current = await WorkItem.findById(req.params.id);
       if (!current) return res.status(404).json({ success: false, message: "Record not found." });
-      if (isManager(actor) && current.assignedBy !== actorId(actor)) {
-        return res.status(403).json({ success: false, message: "You can delete only tasks assigned by you." });
+      if (isManager(actor)) {
+        const currentDepartmentKey = current.departmentKey || departmentKey(current.department);
+        const managerDepartmentKey = departmentKey(actor.department);
+        const ownsLegacyRecord = !currentDepartmentKey && current.assignedBy === actorId(actor);
+        if (!ownsLegacyRecord && (!managerDepartmentKey || currentDepartmentKey !== managerDepartmentKey)) {
+          return res.status(403).json({ success: false, message: "You can delete only your department work." });
+        }
       }
       if (!isManager(actor) && !canAssignAllWork(actor)) {
         return res.status(403).json({ success: false, message: "You do not have permission to delete tasks." });
+      }
+    } else {
+      const actor = resourceActor(req, res);
+      if (!actor) return;
+      const current = await resource.model.findById(req.params.id).lean();
+      if (!current) return res.status(404).json({ success: false, message: "Record not found." });
+      const ownsReport = req.params.resource === "reports"
+        && String(current.employeeId || "").toUpperCase() === actorId(actor);
+      if (!canManagePeopleData(actor) && !ownsReport) {
+        return res.status(403).json({ success: false, message: "You cannot delete this record." });
       }
     }
     const record = await resource.model.findByIdAndDelete(req.params.id);

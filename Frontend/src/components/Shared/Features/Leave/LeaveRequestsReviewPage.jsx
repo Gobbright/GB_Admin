@@ -2,6 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
+function authHeaders(extra = {}) {
+  return {
+    ...extra,
+    Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+  };
+}
+
 function formatDate(value) {
   if (!value) return "--";
   return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
@@ -29,7 +36,7 @@ export default function LeaveRequestsReviewPage({ scope = "manager", filterStatu
   const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${API}/resources/leaves`);
+      const response = await fetch(`${API}/resources/leaves`, { headers: authHeaders() });
       const data = await response.json();
       setRecords(data.records || []);
       const employeesResponse = await fetch(`${API}/attendance/employees-list?includeAll=true`);
@@ -73,7 +80,7 @@ export default function LeaveRequestsReviewPage({ scope = "manager", filterStatu
     try {
       const response = await fetch(`${API}/resources/leaves/${record._id}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           status,
           reviewedBy: activeUser.employeeId || activeUser.userId || "SUPERADMIN",

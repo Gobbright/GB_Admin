@@ -1,6 +1,7 @@
 ﻿export const adminConfig = {
   role: "admin",
   basePath: "/manager/workspace",
+  defaultSectionId: "attendance",
   title: "Manager / HR / Admin",
   description: "Attendance, work and report management.",
   exitPath: "/admin",
@@ -12,14 +13,48 @@
   ],
   sections: [
     {
-      id: "overview", label: "Overview", icon: "dashboard", description: "Team and pending work summary.",
-      items: ["Total Employees", "Total Admins", "Pending Leaves", "Pending Reports"].map((label) => ({ label })),
-    },
-    {
       id: "attendance", label: "Attendance", icon: "attendance", description: "Team attendance and daily records.",
+      page: "personal-attendance",
       items: [
         { label: "My Attendance", page: "personal-attendance" },
         { label: "Team Attendance", target: "/manager/workspace/attendance/team-attendance" },
+      ],
+    },
+    {
+      id: "work", label: "Work Management", icon: "work", description: "Assign and track employee work.",
+      page: "manager-work-dashboard",
+      items: [
+        { label: "Add Lead", page: "manager-add-lead" },
+        { label: "Add Client", page: "manager-add-client", hideForSalesManager: true },
+        { label: "Assign Work", page: "manager-assign-work", hideForSalesManager: true },
+        { label: "Assign Target", page: "manager-assign-target", hideForSalesManager: true },
+        { label: "Assigned Work", page: "manager-assigned-work", hideForSalesManager: true },
+        { label: "In Progress", page: "manager-in-progress-work", hideForSalesManager: true },
+        { label: "Pending Work", page: "manager-pending-work", hideForSalesManager: true },
+        { label: "Completed Work", page: "manager-completed-work", hideForSalesManager: true },
+        { label: "Assign Work", page: "manager-work-assign-work", salesManagerOnly: true },
+        { label: "Assigned Work", page: "manager-work-assigned-work", salesManagerOnly: true },
+        { label: "Progress", page: "manager-work-process-work", salesManagerOnly: true },
+        { label: "Follow-up", page: "manager-work-follow-up", salesManagerOnly: true },
+        { label: "Pending Work", page: "manager-work-pending-work", salesManagerOnly: true },
+        { label: "Completed Work", page: "manager-work-completed-work", salesManagerOnly: true },
+        { label: "Target", page: "manager-work-target", salesManagerOnly: true },
+        { label: "Add Lead (Sales Team)", target: "/manager/workspace/work/sales-team/add-lead", salesManagerOnly: true },
+        { label: "Import Leads (Sales Team)", target: "/manager/workspace/work/sales-team/import-lead", salesManagerOnly: true },
+      ],
+    },
+    {
+      id: "reports", label: "Reports", icon: "reports", description: "Create and view reports.",
+      items: [
+        { label: "Create Report", page: "daily-report" },
+        { label: "Monthly Report", page: "monthly-report" },
+      ],
+    },
+    {
+      id: "notifications", label: "Notifications", icon: "activity", description: "Assigned work, completion and report updates.",
+      page: "notifications",
+      items: [
+        { label: "All Notifications", page: "notifications" },
       ],
     },
     {
@@ -31,27 +66,21 @@
       ],
     },
     {
-      id: "work", label: "Work Management", icon: "work", description: "Assign and track employee work.",
-      page: "manager-work-dashboard",
+      id: "crm-leads",
+      label: "CRM Lead",
+      icon: "work",
+      description: "View CRM leads and assign them to sales employees.",
+      salesManagerOnly: true,
+      page: "manager-work-crm-leads",
       items: [
-        { label: "Assign Work", page: "manager-assign-work", hideForSalesManager: true },
-        { label: "Assign Target", page: "manager-assign-target", hideForSalesManager: true },
-        { label: "Assigned Work", page: "manager-assigned-work", hideForSalesManager: true },
-        { label: "In Progress", page: "manager-in-progress-work", hideForSalesManager: true },
-        { label: "Completed Work", page: "manager-completed-work", hideForSalesManager: true },
-        { label: "Leads & Clients", page: "manager-work-assign", salesManagerOnly: true },
-        { label: "Assign Work", page: "manager-work-assign-work", salesManagerOnly: true },
-        { label: "Process Work", page: "manager-work-process-work", salesManagerOnly: true },
-        { label: "Pending Work", page: "manager-work-pending-work", salesManagerOnly: true },
-        { label: "Completed Work", page: "manager-work-completed-work", salesManagerOnly: true },
-        { label: "Target", page: "manager-work-target", salesManagerOnly: true },
+        { label: "CRM Lead", page: "manager-work-crm-leads" },
       ],
     },
     {
-      id: "reports", label: "Reports", icon: "reports", description: "Create and view reports.",
+      id: "videos", label: "Videos", icon: "reports", description: "Upload and view work videos.", creativeOnly: true,
+      page: "videos",
       items: [
-        { label: "Create Report", page: "daily-report" },
-        { label: "Monthly Report", page: "monthly-report" },
+        { label: "Videos", page: "videos", creativeOnly: true },
       ],
     },
     {

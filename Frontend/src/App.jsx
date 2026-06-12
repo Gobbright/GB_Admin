@@ -6,6 +6,7 @@ import RoleFeaturePage from "./components/Shared/Layout/RoleFeaturePage/RoleFeat
 import { getRoleRouteEntries } from "./components/Shared/Routing/roleRoutes";
 import { superAdminConfig } from "./components/SuperAdmin/config";
 import ToastContainer from "./components/Shared/UI/Toast";
+import GlobalLoadingIndicator from "./components/Shared/UI/GlobalLoadingIndicator";
 
 const AdminPage = lazy(() => import("./components/Admin/Auth/AdminPage"));
 const AttendancePage = lazy(() => import("./components/Manager/Attendance/AttendancePage"));
@@ -41,6 +42,16 @@ const SuperAdminWorkspace = lazy(() => import("./components/SuperAdmin/SuperAdmi
 const ManagerWorkspace = lazy(() => import("./components/Manager/ManagerWorkspace"));
 const EmployeeWorkspace = lazy(() => import("./components/Employee/EmployeeWorkspace"));
 const AllLeadsPage = lazy(() => import("./components/Manager/Work/Work/AllLeads"));
+const ManagerAddLeadPage = lazy(() => import("./components/Manager/Work/AddLeadPage"));
+const EmployeeAddLeadPage = lazy(() => import("./components/Employee/Work/AddLeadPage"));
+const ManagerNewLeadPage = lazy(() => import("./components/Manager/Work/ManagerNewLeadPage"));
+const ManagerImportLeadPage = lazy(() => import("./components/Manager/Work/ManagerImportLeadPage"));
+const EmployeeNewLeadPage = lazy(() => import("./components/Employee/Work/NewLeadPage"));
+const EmployeeImportLeadPage = lazy(() => import("./components/Employee/Work/ImportLeadPage"));
+const SalesManagerAddLeadPage = lazy(() => import("./components/Manager/Work/SalesTeam/AddLeadPage"));
+const SalesManagerImportLeadPage = lazy(() => import("./components/Manager/Work/SalesTeam/ImportLeadPage"));
+const SalesEmployeeAddLeadPage = lazy(() => import("./components/Employee/Work/SalesTeam/AddLeadPage"));
+const SalesEmployeeImportLeadPage = lazy(() => import("./components/Employee/Work/SalesTeam/ImportLeadPage"));
 const SalesHeadLeadsPage = lazy(() => import("./components/Shared/Features/Sales/SalesHeadLeads"));
 const DailyReportsPage = lazy(() => import("./components/Shared/Features/Reports/DailyReportsPage"));
 const CrmAllLeadsPage = lazy(() => import("./components/Shared/Features/CRM/CrmAllLeads"));
@@ -48,6 +59,8 @@ const SalesEmployeeLeadsPage = lazy(() => import("./components/Employee/Work/Sal
 const SalesEmployeeNewClientPage = lazy(() => import("./components/Employee/Work/SalesEmployeeNewClient"));
 const SalesEmployeeTargetLeadsPage = lazy(() => import("./components/Employee/Work/SalesEmployeeTargetLeads"));
 const SuperAdminDailyAttendancePage = lazy(() => import("./components/SuperAdmin/Attendance/DailyAttendancePage"));
+const VideoLibraryPage = lazy(() => import("./components/Shared/Features/Videos/VideoLibraryPage"));
+const NotificationsPage = lazy(() => import("./components/Shared/Features/Notifications/NotificationsPage"));
 
 const ROLE_WORKSPACES = [
   { config: superAdminConfig, Workspace: SuperAdminWorkspace },
@@ -102,10 +115,16 @@ function createRoleRoute({ config, Workspace }) {
     if (page === "manager-details") return <DepartmentEmployeesPage managersOnly />;
     if (page === "task-tracker" || page === "employee-assigned-work" || page === "employee-work-notifications") return <EmployeeTaskTrackerPage view="notifications" />;
     if (page === "employee-completed-work" || page === "employee-work-my-visits") return <EmployeeTaskTrackerPage view="my-visits" />;
+    if (page === "employee-work-progress") return <EmployeeTaskTrackerPage view="progress" />;
     if (page === "employee-work-follow-up") return <EmployeeTaskTrackerPage view="follow-up" />;
     if (page === "employee-work-pending") return <EmployeeTaskTrackerPage view="pending" />;
     if (page === "employee-work-new-entry") return <EmployeeTaskTrackerPage view="new-entry" />;
     if (page === "employee-work-target") return <EmployeeTaskTrackerPage view="target" />;
+    if (page === "employee-add-lead") return <EmployeeAddLeadPage />;
+    if (page === "manager-add-client") {
+      return <ManagerWorkManagementPage view="add-client" />;
+    }
+    if (page === "manager-add-lead") return <ManagerAddLeadPage />;
     if (page === "manager-assign-work") {
       return <ManagerWorkManagementPage mode="assign" assignmentType="work" title="Assign Employee Work" />;
     }
@@ -118,6 +137,9 @@ function createRoleRoute({ config, Workspace }) {
     if (page === "manager-in-progress-work") {
       return <ManagerWorkManagementPage mode="view" view="in-progress" assignmentType="all" title="Team Work In Progress" />;
     }
+    if (page === "manager-pending-work") {
+      return <ManagerWorkManagementPage mode="view" view="pending" assignmentType="all" title="Pending Team Work" />;
+    }
     if (page === "manager-completed-work") {
       return <ManagerWorkManagementPage mode="view" view="completed" assignmentType="all" title="Completed Team Work" />;
     }
@@ -126,8 +148,11 @@ function createRoleRoute({ config, Workspace }) {
     if (page === "manager-work-add-client") return <ManagerWorkManagementPage view="add-client" />;
     if (page === "manager-work-target") return <ManagerWorkManagementPage view="target" />;
     if (page === "manager-work-assign") return <ManagerWorkManagementPage view="assign" />;
+    if (page === "manager-work-crm-leads") return <CrmAllLeadsPage />;
     if (page === "manager-work-assign-work") return <ManagerWorkManagementPage view="assign-work" />;
+    if (page === "manager-work-assigned-work") return <ManagerWorkManagementPage view="assigned-work" />;
     if (page === "manager-work-process-work") return <ManagerWorkManagementPage view="process-work" />;
+    if (page === "manager-work-follow-up") return <ManagerWorkManagementPage view="follow-up" />;
     if (page === "manager-work-pending-work") return <ManagerWorkManagementPage view="pending-work" />;
     if (page === "manager-work-completed-work") return <ManagerWorkManagementPage view="completed-work" />;
     if (page === "manager-work-pending") return <ManagerWorkManagementPage view="pending" />;
@@ -193,6 +218,9 @@ function createRoleRoute({ config, Workspace }) {
     if (page === "sales-employee-new-client") {
       return <SalesEmployeeNewClientPage />;
     }
+    if (page === "employee-my-leads") {
+      return <SalesEmployeeLeadsPage />;
+    }
     if (page === "sales-employee-leads") {
       return <EmployeeTaskTrackerPage view="my-leads" />;
     }
@@ -201,6 +229,8 @@ function createRoleRoute({ config, Workspace }) {
     }
     if (page === "daily-report") return <DailyReportsPage />;
     if (page === "crm-all-leads") return <CrmAllLeadsPage />;
+    if (page === "videos") return <VideoLibraryPage scope={config.role} />;
+    if (page === "notifications") return <NotificationsPage />;
     return <RoleFeaturePage config={config} section={section} item={item} />;
   }
 
@@ -217,6 +247,7 @@ function createRoleRoute({ config, Workspace }) {
       {config.role === "employee" ? (
         <>
           <Route path="work/my-all-work" element={<EmployeeTaskTrackerPage view="notifications" />} />
+          <Route path="work/progress" element={<EmployeeTaskTrackerPage view="progress" />} />
           <Route path="work/follow-up" element={<EmployeeTaskTrackerPage view="follow-up" />} />
           <Route path="work/pending" element={<EmployeeTaskTrackerPage view="pending" />} />
           <Route path="work/report" element={<EmployeeTaskTrackerPage view="my-visits" />} />
@@ -224,18 +255,30 @@ function createRoleRoute({ config, Workspace }) {
           <Route path="work/my-leads" element={<EmployeeTaskTrackerPage view="my-leads" />} />
           <Route path="work/leads-and-clients" element={<EmployeeTaskTrackerPage view="my-leads" />} />
           <Route path="work/lead-and-client" element={<EmployeeTaskTrackerPage view="my-leads" />} />
+          <Route path="work/new-lead" element={<EmployeeNewLeadPage />} />
+          <Route path="work/import-lead" element={<EmployeeImportLeadPage />} />
+          <Route path="work/sales-team/add-lead" element={<SalesEmployeeAddLeadPage />} />
+          <Route path="work/sales-team/import-lead" element={<SalesEmployeeImportLeadPage />} />
         </>
       ) : null}
       {config.role === "admin" ? (
         <>
           <Route path="attendance/team-attendance" element={<ManagerTeamAttendancePage />} />
+          <Route path="work/add-client" element={<ManagerWorkManagementPage view="add-client" />} />
           <Route path="work/assign" element={<ManagerWorkManagementPage view="assign" />} />
           <Route path="work/leads-and-clients" element={<ManagerWorkManagementPage view="assign" />} />
+          <Route path="work/crm-leads" element={<CrmAllLeadsPage />} />
           <Route path="work/assign-work" element={<ManagerWorkManagementPage view="assign-work" />} />
+          <Route path="work/assigned-work" element={<ManagerWorkManagementPage view="assigned-work" />} />
           <Route path="work/process-work" element={<ManagerWorkManagementPage view="process-work" />} />
+          <Route path="work/follow-up" element={<ManagerWorkManagementPage view="follow-up" />} />
           <Route path="work/pending-work" element={<ManagerWorkManagementPage view="pending-work" />} />
           <Route path="work/completed-work" element={<ManagerWorkManagementPage view="completed-work" />} />
           <Route path="work/target" element={<ManagerWorkManagementPage view="target" />} />
+          <Route path="work/new-lead" element={<ManagerNewLeadPage />} />
+          <Route path="work/import-lead" element={<ManagerImportLeadPage />} />
+          <Route path="work/sales-team/add-lead" element={<SalesManagerAddLeadPage />} />
+          <Route path="work/sales-team/import-lead" element={<SalesManagerImportLeadPage />} />
         </>
       ) : null}
       {entries.map(({ item, key, path, section }) => (
@@ -261,6 +304,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ToastContainer />
+      <GlobalLoadingIndicator />
       <Suspense fallback={<LoadingScreen />}>
         <Routes>
           <Route path="/" element={<WelcomePage />} />

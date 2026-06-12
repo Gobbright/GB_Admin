@@ -16,14 +16,33 @@ const CrmLeadFileSchema = new mongoose.Schema(
       type: Number,
       required: true,
     },
+    mimeType: {
+      type: String,
+      default: "application/octet-stream",
+    },
     filePath: {
       type: String,
-      required: true,
-      unique: true,
+      default: "",
     },
     fileUrl: {
       type: String,
       required: true,
+    },
+    storageProvider: {
+      type: String,
+      enum: ["gridfs", "disk"],
+      default: "gridfs",
+      index: true,
+    },
+    gridFsId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+      index: true,
+    },
+    checksum: {
+      type: String,
+      default: "",
+      trim: true,
     },
     uploadedBy: {
       type: String,

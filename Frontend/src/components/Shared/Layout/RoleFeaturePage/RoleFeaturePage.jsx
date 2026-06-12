@@ -43,6 +43,16 @@ function isSalesTeamEmployee(user = {}) {
     && (text.includes("sales") || String(user.reportsTo || "").toUpperCase() === "SALES001");
 }
 
+function isCreativeTeam(user = {}) {
+  return [
+    user.department,
+    user.team,
+    user.position,
+    user.designation,
+    user.reportsTo,
+  ].join(" ").toLowerCase().includes("creative");
+}
+
 export default function RoleFeaturePage({ config, section, item }) {
   const { summary } = useOutletContext();
   let activeUser = {};
@@ -52,14 +62,16 @@ export default function RoleFeaturePage({ config, section, item }) {
     activeUser = {};
   }
   const activeId = userIdFor(activeUser);
-  const isSalesManager = activeId === "SALES001";
+  const isSalesManager = ["SALES001", "CRM001"].includes(activeId);
   const isSalesEmployee = isSalesTeamEmployee(activeUser);
+  const canUseVideos = activeUser.role === "super_admin" || isCreativeTeam(activeUser);
   const visibleItems = section.items.filter((feature) => (
     !(feature.ownerOnly && activeUser.role !== "super_admin")
     && !(feature.salesManagerOnly && !isSalesManager)
     && !(feature.hideForSalesManager && isSalesManager)
     && !(feature.salesEmployeeOnly && !isSalesEmployee)
     && !(feature.hideForSalesEmployee && isSalesEmployee)
+    && !(feature.creativeOnly && !canUseVideos)
   ));
   const title = item?.label || section.label;
   const description = item?.description || section.description;
@@ -88,26 +100,52 @@ export default function RoleFeaturePage({ config, section, item }) {
 
       {!item ? (
         <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {visibleItems.map((feature) => (
-            <Link
-              key={feature.label}
-              to={getItemPath(config, section, feature)}
-              className="group rounded-2xl border border-[#e8e8e8] bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-red-100"
-            >
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-[#e32028]">
-                  <Icon name={feature.icon || section.icon} className="h-4 w-4" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h2 className="truncate text-sm font-black">{feature.label}</h2>
-                  {feature.description ? <p className="mt-0.5 text-xs font-medium text-[#777]">{feature.description}</p> : null}
+          {visibleItems.map((feature) => {
+            const href = getItemPath(config, section, feature);
+            const isNewTab = feature.target && (feature.label.includes("New Lead") || feature.label.includes("Import Lead"));
+
+            return isNewTab ? (
+              <a
+                key={feature.label}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group rounded-2xl border border-[#e8e8e8] bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-red-100 cursor-pointer"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-[#e32028]">
+                    <Icon name={feature.icon || section.icon} className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-sm font-black">{feature.label}</h2>
+                    {feature.description ? <p className="mt-0.5 text-xs font-medium text-[#777]">{feature.description}</p> : null}
+                  </div>
+                  <svg aria-hidden="true" className="h-4 w-4 text-[#999] transition group-hover:translate-x-1 group-hover:text-[#e32028]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} />
+                  </svg>
                 </div>
-                <svg aria-hidden="true" className="h-4 w-4 text-[#999] transition group-hover:translate-x-1 group-hover:text-[#e32028]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} />
-                </svg>
-              </div>
-            </Link>
-          ))}
+              </a>
+            ) : (
+              <Link
+                key={feature.label}
+                to={href}
+                className="group rounded-2xl border border-[#e8e8e8] bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-red-100"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-[#e32028]">
+                    <Icon name={feature.icon || section.icon} className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-sm font-black">{feature.label}</h2>
+                    {feature.description ? <p className="mt-0.5 text-xs font-medium text-[#777]">{feature.description}</p> : null}
+                  </div>
+                  <svg aria-hidden="true" className="h-4 w-4 text-[#999] transition group-hover:translate-x-1 group-hover:text-[#e32028]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path d="M9 18l6-6-6-6" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} />
+                  </svg>
+                </div>
+              </Link>
+            );
+          })}
         </section>
       ) : (
         <section className="mt-5 rounded-2xl border border-[#e8e8e8] bg-white p-5 shadow-sm sm:p-6">

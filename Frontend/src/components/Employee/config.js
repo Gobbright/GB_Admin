@@ -23,16 +23,25 @@ export const employeeConfig = {
       ],
     },
     {
+      id: "my-leads", label: "My Leads", icon: "work", description: "Create and manage your leads.",
+      salesEmployeeOnly: true,
+      page: "employee-my-leads",
+      items: [
+        { label: "New Lead", target: "/employee/workspace/work/new-lead", salesEmployeeOnly: true },
+        { label: "Import Lead", target: "/employee/workspace/work/import-lead", salesEmployeeOnly: true },
+        { label: "My All Leads", page: "employee-my-leads", salesEmployeeOnly: true },
+      ],
+    },
+    {
       id: "work", label: "My Work", icon: "work", description: "View assigned, pending and completed work.",
+      hideForSalesEmployee: true,
       page: "employee-work-notifications",
       items: [
         { label: "Assigned Work", page: "employee-assigned-work", hideForSalesEmployee: true },
-        { label: "Completed Work", page: "employee-completed-work", hideForSalesEmployee: true },
-        { label: "Target & My Leads", page: "sales-employee-target-leads", salesEmployeeOnly: true },
-        { label: "My All Work", page: "employee-work-notifications", salesEmployeeOnly: true },
-        { label: "Progress", slug: "follow-up", page: "employee-work-follow-up", salesEmployeeOnly: true },
-        { label: "Pending", slug: "pending", page: "employee-work-pending", salesEmployeeOnly: true },
-        { label: "Report", page: "employee-work-my-visits", salesEmployeeOnly: true },
+        { label: "Progress", page: "employee-work-follow-up", hideForSalesEmployee: true },
+        { label: "Pending", page: "employee-work-pending", hideForSalesEmployee: true },
+        { label: "Completed", page: "employee-completed-work", hideForSalesEmployee: true },
+        { label: "Target", page: "employee-work-target", hideForSalesEmployee: true },
       ],
     },
     {
@@ -49,6 +58,13 @@ export const employeeConfig = {
       items: [
         { label: "Personal Details", page: "employee-profile" },
         { label: "Contact Details", page: "employee-profile" },
+      ],
+    },
+    {
+      id: "videos", label: "Videos", icon: "reports", description: "Upload and view work videos.", creativeOnly: true,
+      page: "videos",
+      items: [
+        { label: "Videos", page: "videos", creativeOnly: true },
       ],
     },
   ],

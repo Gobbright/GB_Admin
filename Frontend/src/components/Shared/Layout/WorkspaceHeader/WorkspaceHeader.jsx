@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { getSectionPath } from "../../Routing/roleRoutes";
+import { useEffect, useRef, useState } from "react";
 import { PROFILE_PHOTOS } from "../../Data/profilePhotos";
+import { resolveAssetUrl } from "../../Data/assetUrl";
+import NotificationCenter from "../../Features/Notifications/NotificationCenter";
 
-const BELL_PATH = "M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 00-4-5.7V5a2 2 0 10-4 0v.3A6 6 0 006 11v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9";
 const LOGOUT_PATH = "M17 16l4-4m0 0-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1";
 
 function HeaderIcon({ path, className = "h-5 w-5" }) {
@@ -37,90 +36,20 @@ function getRoleLabel(user, config) {
   return `${category}${config.title}`;
 }
 
-function getNotifications(config, summary) {
-  const data = summary || {};
-
-  if (config.role === "employee") {
-    return [
-      {
-        id: "pending-work",
-        section: "work",
-        count: Number(data.myPendingWork || 0),
-        title: "Pending work",
-        message: "Tasks waiting for your action.",
-        color: "bg-amber-50 text-amber-600",
-      },
-      {
-        id: "assigned-work",
-        section: "work",
-        count: Number(data.myAssignedWork || 0),
-        title: "Assigned work",
-        message: "Total tasks assigned to you.",
-        color: "bg-blue-50 text-blue-600",
-      },
-      {
-        id: "completed-work",
-        section: "work",
-        count: Number(data.myCompletedWork || 0),
-        title: "Completed work",
-        message: "Tasks you have completed.",
-        color: "bg-violet-50 text-violet-600",
-      },
-    ];
-  }
-
-  return [
-    {
-      id: "pending-leaves",
-      section: "leave",
-      count: Number(data.pendingLeaves || 0),
-      title: "Pending leave requests",
-      message: "Leave requests waiting for review.",
-      color: "bg-amber-50 text-amber-600",
-    },
-    {
-      id: "pending-reports",
-      section: "reports",
-      count: Number(data.pendingReports || 0),
-      title: "Pending reports",
-      message: "Submitted reports ready to review.",
-      color: "bg-blue-50 text-blue-600",
-    },
-    {
-      id: "absent-employees",
-      section: "attendance",
-      count: Number(data.absentEmployees || 0),
-      title: "Employees absent today",
-      message: "View today's attendance details.",
-      color: "bg-red-50 text-[#e32028]",
-    },
-  ];
-}
-
-function getVisibleSections(config, activeUser) {
-  return config.sections.filter((section) => (
-    !(config.role === "admin" && activeUser.adminType === "manager" && section.id === "employees")
-    && !(section.managerOnly && activeUser.adminType !== "manager")
-  ));
-}
-
 export default function WorkspaceHeader({
   activeSection,
   activeUser,
   config,
   onLogout,
   onOpenMenu,
-  summary,
 }) {
-  const navigate = useNavigate();
   const controlsRef = useRef(null);
   const [openPanel, setOpenPanel] = useState(null);
-  const [notificationsRead, setNotificationsRead] = useState(false);
-  const notifications = useMemo(() => getNotifications(config, summary), [config, summary]);
-  const totalNotifications = notifications.reduce((total, item) => total + item.count, 0);
+  const notifications = [];
+  const totalNotifications = 0;
   const displayName = activeUser.name || config.title;
   const roleLabel = getRoleLabel(activeUser, config);
-  const photo = activeUser.profileImage || PROFILE_PHOTOS[activeUser.employeeId || activeUser.userId];
+  const photo = resolveAssetUrl(activeUser.profileImage || PROFILE_PHOTOS[activeUser.employeeId || activeUser.userId]);
   const initials = getInitials(displayName);
 
   useEffect(() => {
@@ -144,14 +73,10 @@ export default function WorkspaceHeader({
 
   function togglePanel(panel) {
     setOpenPanel((current) => current === panel ? null : panel);
-    if (panel === "notifications") setNotificationsRead(true);
   }
 
-  function openNotification(sectionId) {
-    const visibleSections = getVisibleSections(config, activeUser);
-    const section = visibleSections.find((item) => item.id === sectionId) || visibleSections[0] || config.sections[0];
+  function openNotification() {
     setOpenPanel(null);
-    navigate(getSectionPath(config, section));
   }
 
   return (
@@ -173,24 +98,7 @@ export default function WorkspaceHeader({
       </div>
 
       <div ref={controlsRef} className="relative flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          aria-label="Open notifications"
-          aria-expanded={openPanel === "notifications"}
-          onClick={() => togglePanel("notifications")}
-          className={`relative flex h-10 w-10 items-center justify-center rounded-lg border transition sm:h-11 sm:w-11 sm:rounded-xl ${
-            openPanel === "notifications"
-              ? "border-red-200 bg-[#e32028] text-white"
-              : "border-[#ececec] bg-[#f8f8f8] text-[#555] hover:border-red-200 hover:bg-red-50 hover:text-[#e32028]"
-          }`}
-        >
-          <HeaderIcon path={BELL_PATH} />
-          {!notificationsRead && totalNotifications > 0 ? (
-            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-white bg-[#e32028] px-1 text-[0.6rem] font-black leading-none text-white">
-              {totalNotifications > 9 ? "9+" : totalNotifications}
-            </span>
-          ) : null}
-        </button>
+        <NotificationCenter />
 
         <button
           type="button"
@@ -214,7 +122,7 @@ export default function WorkspaceHeader({
         </button>
 
         {openPanel === "notifications" ? (
-          <section className="absolute right-0 top-[3.25rem] w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-[#e8e8e8] bg-white shadow-[0_20px_55px_rgba(17,17,17,0.16)]">
+          <section className="fixed right-4 top-20 z-[9999] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#e8e8e8] bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#eeeeee] px-4 py-3.5">
               <div>
                 <p className="text-sm font-black text-[#171717]">Notifications</p>
@@ -248,7 +156,7 @@ export default function WorkspaceHeader({
         ) : null}
 
         {openPanel === "profile" ? (
-          <section className="absolute right-0 top-[3.25rem] w-[min(19rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-[#e8e8e8] bg-white shadow-[0_20px_55px_rgba(17,17,17,0.16)]">
+          <section className="fixed right-4 top-20 z-[9999] w-[min(19rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#e8e8e8] bg-white shadow-2xl">
             <div className="flex items-center gap-3 border-b border-red-100 bg-red-50/70 p-4">
               <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#171717] text-base font-black text-white shadow-md">
                 {photo ? <img src={photo} alt={`${displayName} profile`} className="h-full w-full object-cover" /> : initials}

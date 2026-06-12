@@ -2,151 +2,237 @@ const router = require("express").Router();
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
+const mongoose = require("mongoose");
 const FileUpload = require("../models/FileUpload");
 const Lead = require("../models/Lead");
+const { readAuthToken } = require("../utils/authToken");
+const { deleteFile, storeBuffer, streamFile } = require("../utils/gridFsStorage");
 
 const uploadsDir = path.join(__dirname, "../uploads");
-if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
+const MAX_FILE_SIZE = 100 * 1024 * 1024;
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    const category = req.body.category || "document";
-    const categoryDir = path.join(uploadsDir, category);
-    if (!fs.existsSync(categoryDir)) fs.mkdirSync(categoryDir, { recursive: true });
-    cb(null, categoryDir);
-  },
-  filename: (req, file, cb) => {
-    const timestamp = Date.now();
-    const originalName = file.originalname.replace(/\s+/g, "_");
-    cb(null, `${timestamp}_${originalName}`);
-  },
-});
+function departmentKey(value = "") {
+  const normalized = String(value).trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (normalized.includes("creative")) return "creative";
+  if (normalized.includes("digital") && normalized.includes("market")) return "digital-marketing";
+  if (normalized === "it" || normalized.includes("information technology") || normalized.includes("it team")) return "it";
+  return normalized.replace(/\s+/g, "-");
+}
 
-const fileFilter = (req, file, cb) => {
-  const { category } = req.body;
+function fileTypeFor(file = {}) {
+  const extension = path.extname(file.originalname || "").toLowerCase();
+  if (String(file.mimetype || "").startsWith("image/") || /\.(jpg|jpeg|png|gif|webp)$/i.test(extension)) return "image";
+  if (extension === ".pdf") return "pdf";
+  if (/\.(xlsx|xls|csv)$/i.test(extension)) return "excel";
+  if (String(file.mimetype || "").startsWith("video/") || /\.(mp4|webm|mov|m4v)$/i.test(extension)) return "video";
+  return "document";
+}
 
-  if (category === "profile") {
-    const allowed = /\.(jpg|jpeg|png|gif)$/i;
-    if (!allowed.test(file.originalname)) {
-      return cb(new Error("Only image files allowed for profile"));
-    }
-  } else if (category === "lead" || category === "document") {
-    const allowed = /\.(pdf|xlsx|xls|csv|doc|docx|jpg|jpeg|png|gif|webp)$/i;
-    if (!allowed.test(file.originalname)) {
-      return cb(new Error("Only image, PDF and Excel/Office files allowed"));
-    }
+function allowedForCategory(category, file) {
+  const extension = path.extname(file.originalname || "").toLowerCase();
+  if (category === "profile") return /\.(jpg|jpeg|png|gif|webp)$/i.test(extension);
+  if (category === "video") return /\.(mp4|webm|mov|m4v)$/i.test(extension);
+  if (["lead", "document", "report"].includes(category)) {
+    return /\.(pdf|xlsx|xls|csv|doc|docx|jpg|jpeg|png|gif|webp)$/i.test(extension);
   }
-  cb(null, true);
-};
+  return false;
+}
 
 const upload = multer({
-  storage,
-  fileFilter,
-  limits: { fileSize: 5 * 1024 * 1024 },
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_FILE_SIZE },
 });
 
-// Upload file
-router.post("/", upload.single("file"), async (req, res) => {
-  try {
-    if (!req.file) return res.status(400).json({ success: false, message: "No file provided" });
-
-    const { category, relatedTo, leadId } = req.body;
-    const uploadedBy = req.headers["x-user-id"];
-    const uploadedByRole = req.headers["x-user-role"];
-
-    if (!uploadedBy) return res.status(401).json({ success: false, message: "User ID required" });
-
-    const fileExtension = path.extname(req.file.originalname).toLowerCase();
-    let fileType = "document";
-    if (/\.(jpg|jpeg|png|gif)$/i.test(fileExtension)) fileType = "image";
-    else if (/\.pdf$/i.test(fileExtension)) fileType = "pdf";
-    else if (/\.(xlsx|xls|csv)$/i.test(fileExtension)) fileType = "excel";
-
-    const fileRecord = await FileUpload.create({
-      uploadedBy,
-      uploadedByRole,
-      fileName: req.file.originalname,
-      fileType,
-      fileSize: req.file.size,
-      filePath: req.file.path,
-      fileUrl: `/api/uploads/download/${req.file.filename}`,
-      category,
-      relatedTo,
-      leadId,
-    });
-
-    if (leadId && category === "lead") {
-      await Lead.findByIdAndUpdate(leadId, { $push: { files: fileRecord._id } });
-    }
-
-    res.json({ success: true, file: fileRecord });
-  } catch (e) {
-    res.status(500).json({ success: false, message: e.message });
+function actorFor(req, res) {
+  const actor = readAuthToken(req);
+  if (!actor) {
+    res.status(401).json({ success: false, message: "Please sign in again." });
+    return null;
   }
-});
+  return actor;
+}
 
-// Download file
-router.get("/download/:filename", async (req, res) => {
-  try {
-    const { filename } = req.params;
-    const findFile = (dir) => {
-      const files = fs.readdirSync(dir);
-      for (const file of files) {
-        const filePath = path.join(dir, file);
-        const stat = fs.statSync(filePath);
-        if (stat.isDirectory()) {
-          const found = findFile(filePath);
-          if (found) return found;
-        } else if (file === filename) {
-          return filePath;
-        }
+async function findRecord(identifier) {
+  const query = [];
+  if (mongoose.isValidObjectId(identifier)) {
+    query.push({ _id: identifier }, { gridFsId: identifier });
+  }
+  const escaped = String(identifier).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  query.push({ filePath: { $regex: `${escaped}$` } });
+  return FileUpload.findOne({ $or: query });
+}
+
+router.post("/", (req, res) => {
+  upload.single("file")(req, res, async (uploadError) => {
+    let storedFile = null;
+    try {
+      if (uploadError) {
+        const status = uploadError.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+        const message = uploadError.code === "LIMIT_FILE_SIZE"
+          ? "File size must be 100MB or less."
+          : uploadError.message;
+        return res.status(status).json({ success: false, message });
       }
-      return null;
-    };
+      if (!req.file) return res.status(400).json({ success: false, message: "No file provided." });
 
-    const filePath = findFile(uploadsDir);
-    if (!filePath) return res.status(404).json({ success: false, message: "File not found" });
-    res.download(filePath);
-  } catch (e) {
-    res.status(500).json({ success: false, message: e.message });
-  }
+      const actor = actorFor(req, res);
+      if (!actor) return;
+      const category = req.body.category || (fileTypeFor(req.file) === "video" ? "video" : "document");
+      if (!allowedForCategory(category, req.file)) {
+        return res.status(400).json({ success: false, message: `File type is not allowed for ${category}.` });
+      }
+      if (category === "video" && actor.role !== "super_admin" && departmentKey(actor.department) !== "creative") {
+        return res.status(403).json({ success: false, message: "Only Creative team and Super Admin can upload videos." });
+      }
+
+      const uploadedBy = String(actor.employeeId || actor.userId || "").toUpperCase();
+      storedFile = await storeBuffer({
+        buffer: req.file.buffer,
+        filename: req.file.originalname,
+        contentType: req.file.mimetype,
+        metadata: {
+          category,
+          uploadedBy,
+          departmentKey: departmentKey(actor.department),
+        },
+      });
+
+      const fileRecord = await FileUpload.create({
+        uploadedBy,
+        uploadedByRole: actor.role,
+        fileName: req.file.originalname,
+        fileType: fileTypeFor(req.file),
+        mimeType: req.file.mimetype || "application/octet-stream",
+        fileSize: req.file.size,
+        filePath: "",
+        fileUrl: `/api/uploads/view/${storedFile.id}`,
+        storageProvider: "gridfs",
+        gridFsId: storedFile.id,
+        checksum: storedFile.checksum,
+        category,
+        department: actor.department || "",
+        departmentKey: departmentKey(actor.department),
+        relatedTo: req.body.relatedTo,
+        leadId: req.body.leadId,
+      });
+
+      if (req.body.leadId && category === "lead") {
+        await Lead.findByIdAndUpdate(req.body.leadId, { $addToSet: { files: fileRecord._id } });
+      }
+      return res.status(201).json({ success: true, file: fileRecord });
+    } catch (error) {
+      if (storedFile?.id) await deleteFile(storedFile.id).catch(() => {});
+      return res.status(500).json({ success: false, message: error.message });
+    }
+  });
 });
 
-// Get file by ID
-router.get("/:id", async (req, res) => {
+router.get("/download/:identifier", async (req, res) => {
   try {
-    const file = await FileUpload.findById(req.params.id);
-    if (!file) return res.status(404).json({ success: false, message: "File not found" });
-    res.json({ success: true, file });
-  } catch (e) {
-    res.status(500).json({ success: false, message: e.message });
+    const file = await findRecord(req.params.identifier);
+    if (!file) return res.status(404).json({ success: false, message: "File not found." });
+    if (file.storageProvider === "gridfs" && file.gridFsId) {
+      return streamFile({
+        id: file.gridFsId,
+        res,
+        filename: file.fileName,
+        contentType: file.mimeType,
+        fileSize: file.fileSize,
+        download: true,
+      });
+    }
+    const resolvedPath = path.resolve(file.filePath);
+    if (!resolvedPath.startsWith(path.resolve(uploadsDir)) || !fs.existsSync(resolvedPath)) {
+      return res.status(404).json({ success: false, message: "File binary not found." });
+    }
+    return res.download(resolvedPath, file.fileName);
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
   }
 });
 
-// List files by category
+router.get("/view/:identifier", async (req, res) => {
+  try {
+    const file = await findRecord(req.params.identifier);
+    if (!file) return res.status(404).json({ success: false, message: "File not found." });
+    if (file.storageProvider === "gridfs" && file.gridFsId) {
+      return streamFile({
+        id: file.gridFsId,
+        res,
+        filename: file.fileName,
+        contentType: file.mimeType,
+        fileSize: file.fileSize,
+      });
+    }
+    const resolvedPath = path.resolve(file.filePath);
+    if (!resolvedPath.startsWith(path.resolve(uploadsDir)) || !fs.existsSync(resolvedPath)) {
+      return res.status(404).json({ success: false, message: "File binary not found." });
+    }
+    return res.sendFile(resolvedPath);
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 router.get("/category/:category", async (req, res) => {
   try {
+    const actor = actorFor(req, res);
+    if (!actor) return;
     const { category } = req.params;
-    const files = await FileUpload.find({ category }).sort({ uploadedAt: -1 });
-    res.json({ success: true, files });
-  } catch (e) {
-    res.status(500).json({ success: false, message: e.message });
+    if (category === "video" && actor.role !== "super_admin" && departmentKey(actor.department) !== "creative") {
+      return res.status(403).json({ success: false, message: "Only Creative team and Super Admin can view videos." });
+    }
+    const filter = { category };
+    if (category === "video" && actor.role !== "super_admin") {
+      filter.$or = [
+        { departmentKey: departmentKey(actor.department) },
+        { departmentKey: "" },
+        { departmentKey: { $exists: false } },
+      ];
+    }
+    const files = await FileUpload.find(filter).sort({ uploadedAt: -1 });
+    return res.json({ success: true, files });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
   }
 });
 
-// Delete file
+router.get("/:id", async (req, res) => {
+  try {
+    const actor = actorFor(req, res);
+    if (!actor) return;
+    const file = await FileUpload.findById(req.params.id);
+    if (!file) return res.status(404).json({ success: false, message: "File not found." });
+    return res.json({ success: true, file });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 router.delete("/:id", async (req, res) => {
   try {
-    const file = await FileUpload.findByIdAndDelete(req.params.id);
-    if (!file) return res.status(404).json({ success: false, message: "File not found" });
-
-    if (fs.existsSync(file.filePath)) {
-      fs.unlinkSync(file.filePath);
+    const actor = actorFor(req, res);
+    if (!actor) return;
+    const file = await FileUpload.findById(req.params.id);
+    if (!file) return res.status(404).json({ success: false, message: "File not found." });
+    const actorId = String(actor.employeeId || actor.userId || "").toUpperCase();
+    if (actor.role !== "super_admin" && String(file.uploadedBy).toUpperCase() !== actorId) {
+      return res.status(403).json({ success: false, message: "You can delete only files uploaded by you." });
     }
 
-    res.json({ success: true, message: "File deleted" });
-  } catch (e) {
-    res.status(500).json({ success: false, message: e.message });
+    if (file.storageProvider === "gridfs" && file.gridFsId) {
+      await deleteFile(file.gridFsId);
+    } else if (file.filePath) {
+      const resolvedPath = path.resolve(file.filePath);
+      if (resolvedPath.startsWith(`${path.resolve(uploadsDir)}${path.sep}`) && fs.existsSync(resolvedPath)) {
+        fs.unlinkSync(resolvedPath);
+      }
+    }
+    if (file.leadId) await Lead.findByIdAndUpdate(file.leadId, { $pull: { files: file._id } });
+    await file.deleteOne();
+    return res.json({ success: true, message: "File deleted." });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
   }
 });
 

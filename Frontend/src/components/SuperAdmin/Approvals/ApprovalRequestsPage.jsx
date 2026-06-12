@@ -2,6 +2,22 @@ import { useCallback, useEffect, useState } from "react";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
+async function fetchApprovalRequests(url, options) {
+  let lastError;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    try {
+      return await fetch(url, options);
+    } catch (error) {
+      if (error.name === "AbortError") throw error;
+      lastError = error;
+      if (attempt < 5) {
+        await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastError;
+}
+
 function actionLabel(action) {
   if (action === "employee_create") return "Add";
   if (action === "employee_update") return "Edit";
@@ -29,18 +45,22 @@ export default function ApprovalRequestsPage() {
     setLoading(true);
     try {
       const endpoint = isSuperAdmin ? "pending" : "mine";
-      const response = await fetch(`${API}/employees/approvals/${endpoint}`, {
+      const response = await fetchApprovalRequests(`${API}/employees/approvals/${endpoint}`, {
         headers: {
           Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
           "x-user-id": activeUser.employeeId || activeUser.userId || "",
+          "x-user-role": activeUser.role || "",
         },
       });
-      const data = await response.json();
-      if (!data.success) throw new Error(data.message || "Unable to load approval requests.");
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) throw new Error(data.message || `Unable to load approval requests (${response.status}).`);
       setRequests(data.requests || []);
+      setMessage("");
     } catch (error) {
       setRequests([]);
-      setMessage(error.message);
+      setMessage(error.name === "TypeError"
+        ? "Unable to connect to the backend. Please refresh after the server is available."
+        : error.message);
     } finally {
       setLoading(false);
     }

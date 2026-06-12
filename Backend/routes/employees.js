@@ -3,6 +3,7 @@ const bcrypt   = require("bcryptjs");
 const Employee = require("../models/Employee");
 const UserAccount = require("../models/UserAccount");
 const ActivityLog = require("../models/ActivityLog");
+const { notifyRole } = require("../utils/notifications");
 
 const APPROVAL_ADMIN_TYPES = ["hr", "administrative"];
 const DIRECT_ADMIN_TYPES = ["admin", "hr", "administrative"];
@@ -31,6 +32,33 @@ function derivedAccountFields(employee) {
 
 function normalizeEmployeeId(value) {
   return String(value || "").trim().toUpperCase();
+}
+
+function managerDepartment(account = {}) {
+  if (String(account.department || "").trim()) return String(account.department).trim();
+  const identity = [
+    account.employeeId,
+    account.userId,
+    account.name,
+    account.position,
+    account.team,
+  ].join(" ").toLowerCase();
+  if (identity.includes("dm001") || (identity.includes("digital") && identity.includes("market"))) {
+    return "Digital Marketing Team";
+  }
+  if (identity.includes("it001") || /(^|\s)it(\s|$)/.test(identity) || identity.includes("information technology")) {
+    return "IT Team";
+  }
+  if (identity.includes("cre001") || identity.includes("creative")) return "Creative Team";
+  if (identity.includes("sales001") || identity.includes("sales")) return "Sales Team";
+  if (identity.includes("crm001") || identity.includes("crm")) return "CRM Team";
+  return "";
+}
+
+function normalizeProfileImage(value) {
+  const image = String(value || "").trim();
+  if (!image || image.startsWith("data:")) return "";
+  return image.slice(0, 1000);
 }
 
 function categoryFor(role, adminType) {
@@ -78,7 +106,7 @@ async function syncUserAccount(employee, body, passwordHash, existingPasswordHas
     ...roleFields,
   };
   if (passwordHash) update.password = passwordHash;
-  if (body.profileImage !== undefined) update.profileImage = body.profileImage || "";
+  if (body.profileImage !== undefined) update.profileImage = normalizeProfileImage(body.profileImage);
 
   const existing = await UserAccount.findOne({ employeeId: employee.employeeId }).select("+password");
   if (!existing && !passwordHash && existingPasswordHash) update.password = existingPasswordHash;
@@ -105,6 +133,14 @@ async function saveApprovalRequest(action, req, payload, currentData = {}) {
     details: { payload, currentData, actorAdminType: req.body.actorAdminType || "" },
     status: "pending",
   });
+  await notifyRole("super_admin", {
+    senderId: actorId,
+    type: "approval_requested",
+    title: "Administrative approval requested",
+    message: `${action.replace("employee_", "Employee ")} request for ${log.entityId}.`,
+    visitId: String(log._id),
+    link: "/super-admin/workspace/hr-administrative-approval",
+  }).catch(() => null);
   return log;
 }
 
@@ -166,10 +202,60 @@ router.get("/", async (req, res) => {
 /* GET /api/employees/users/all — employees with login role metadata */
 router.get("/users/all", async (req, res) => {
   try {
-    const [employees, accounts] = await Promise.all([
-      Employee.find({}, "-password").lean(),
-      UserAccount.find({}, "-password").lean(),
-    ]);
+    const viewerId = normalizeEmployeeId(req.query.viewerId);
+    let viewer = viewerId
+      ? await UserAccount.findOne({
+          $or: [{ employeeId: viewerId }, { userId: viewerId }],
+          status: "active",
+        }).select("employeeId userId name role adminType department team position").lean()
+      : null;
+    if (!viewer && viewerId) {
+      const employeeViewer = await Employee.findOne({
+        employeeId: viewerId,
+        status: "active",
+      }, "-password").lean();
+      if (employeeViewer) {
+        viewer = {
+          ...employeeViewer,
+          ...derivedAccountFields(employeeViewer),
+          userId: employeeViewer.employeeId,
+          team: employeeViewer.department || "",
+        };
+      }
+    }
+    const knownManagerIds = new Set(["SALES001", "IT001", "CRE001", "DM001", "CRM001"]);
+    const managerScoped = Boolean(viewer) && (
+      viewer.adminType === "manager"
+      || knownManagerIds.has(viewerId)
+    );
+    let accounts;
+    let employees;
+
+    if (managerScoped) {
+      const scopedDepartment = managerDepartment(viewer);
+      accounts = await UserAccount.find({
+        role: "employee",
+        status: "active",
+        $or: [
+          ...(scopedDepartment ? [{ department: scopedDepartment }, { team: scopedDepartment }] : []),
+          { reportsTo: viewerId },
+        ],
+      }, "-password -profileImage").lean();
+      const employeeIds = accounts
+        .map((account) => account.employeeId || account.userId)
+        .filter(Boolean);
+      employees = await Employee.find({
+        $or: [
+          ...(employeeIds.length ? [{ employeeId: { $in: employeeIds } }] : []),
+          ...(scopedDepartment ? [{ department: scopedDepartment }] : []),
+        ],
+      }, "-password").lean();
+    } else {
+      [employees, accounts] = await Promise.all([
+        Employee.find({}, "-password").lean(),
+        UserAccount.find({}, "-password -profileImage").lean(),
+      ]);
+    }
 
     const accountByEmployeeId = new Map(
       accounts
@@ -207,7 +293,8 @@ router.get("/users/all", async (req, res) => {
 
     return res.json({
       success: true,
-      users: [owner, ...users].sort((a, b) => a.employeeId.localeCompare(b.employeeId)),
+      users: (managerScoped ? users : [owner, ...users])
+        .sort((a, b) => a.employeeId.localeCompare(b.employeeId)),
     });
   } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
 });

@@ -49,20 +49,62 @@ function statusText(status) {
   return String(status || "assigned").replace("_", " ");
 }
 
-function isDueSoon(value) {
-  if (!value) return false;
-  const today = new Date();
-  const due = new Date(value);
-  today.setHours(0, 0, 0, 0);
-  due.setHours(0, 0, 0, 0);
-  const days = Math.ceil((due - today) / 86400000);
-  return days >= 0 && days <= 2;
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+function htmlText(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+function exportTasksPdf(tasks, title) {
+  const rows = tasks.map((task) => `
+    <tr>
+      <td>${htmlText(task.title)}</td>
+      <td>${htmlText(task.clientName || "-")}</td>
+      <td>${htmlText(task.assignedTo)}</td>
+      <td>${htmlText(task.priority)}</td>
+      <td>${htmlText(statusText(task.status))}</td>
+      <td>${htmlText(formatDate(task.dueDate))}</td>
+      <td>${htmlText(task.description)}</td>
+    </tr>
+  `).join("");
+  const win = window.open("", "_blank", "width=1200,height=800");
+  if (!win) return;
+  win.document.write(`
+    <html><head><title>${htmlText(title)}</title><style>
+      @page{size:A4 landscape;margin:10mm}
+      *{box-sizing:border-box}
+      body{font-family:Arial,sans-serif;color:#171717;margin:0;padding:12px}
+      h1{font-size:18px;margin:0 0 12px}
+      table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:10px}
+      th,td{border:1px solid #ddd;padding:6px;text-align:left;vertical-align:top;word-break:break-word}
+      th{background:#f5f5f5}
+    </style></head><body><h1>${htmlText(title)}</h1><table><thead><tr>
+      <th>Work</th><th>Client</th><th>Employee</th><th>Priority</th><th>Status</th><th>Due</th><th>Description</th>
+    </tr></thead><tbody>${rows || "<tr><td colspan='7'>No data</td></tr>"}</tbody></table></body></html>
+  `);
+  win.document.close();
+  win.focus();
+  win.print();
 }
 
 function emptyForm(assignmentType) {
   return {
     title: "",
     description: "",
+    clientName: "",
+    clientId: "",
     assignedTo: "",
     priority: "medium",
     dueDate: todayValue(),
@@ -71,33 +113,23 @@ function emptyForm(assignmentType) {
   };
 }
 
-function SummaryTile({ label, value, tone, active = false, onClick }) {
-  const tones = {
-    assigned: "bg-blue-50 text-blue-700",
-    progress: "bg-violet-50 text-violet-700",
-    completed: "bg-emerald-50 text-emerald-700",
-    pending: "bg-amber-50 text-amber-700",
+function emptyClientForm() {
+  return {
+    leadName: "",
+    companyName: "",
+    contactPerson: "",
+    phone: "",
+    email: "",
+    city: "",
+    requirementDetails: "",
   };
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-xl border bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${
-        active ? "border-[#e32028] ring-4 ring-red-50" : "border-[#eeeeee]"
-      }`}
-    >
-      <p className="text-xs font-black uppercase tracking-wide text-[#777]">{label}</p>
-      <p className={`mt-2 text-2xl font-black ${tones[tone] || "text-[#171717]"}`}>{value}</p>
-    </button>
-  );
 }
 
 export default function TaskTrackerPage({
   mode = "mine",
   view = "active",
   assignmentType = "work",
-  title,
+  clientOnly = false,
 }) {
   const [user] = useState(() => {
     try {
@@ -111,6 +143,7 @@ export default function TaskTrackerPage({
   const isManageMode = mode === "assign" || mode === "view";
   const [employees, setEmployees] = useState([]);
   const [tasks, setTasks] = useState([]);
+  const [clients, setClients] = useState([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState(() => emptyForm(assignmentType));
@@ -118,6 +151,8 @@ export default function TaskTrackerPage({
   const [completionTask, setCompletionTask] = useState(null);
   const [completionSummary, setCompletionSummary] = useState("");
   const [summaryFilter, setSummaryFilter] = useState(view);
+  const [clientForm, setClientForm] = useState(() => emptyClientForm());
+  const [showClientForm, setShowClientForm] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -129,10 +164,12 @@ export default function TaskTrackerPage({
       ];
       if (canEdit) {
         requests.push(fetch(`${API}/attendance/employees-list?includeAll=true`).then((response) => response.json()));
+        requests.push(fetch(`${API}/leads?employeeId=${user.employeeId || user.userId || ""}&ownOnly=true`, { headers: authHeaders() }).then((response) => response.json()));
       }
-      const [taskData, employeeData] = await Promise.all(requests);
+      const [taskData, employeeData, clientData] = await Promise.all(requests);
       if (!taskData.success) throw new Error(taskData.message || "Unable to load work.");
       setTasks(taskData.records || []);
+      if (clientData?.success) setClients(clientData.leads || []);
       if (employeeData) {
         const companyAccess = user.role === "super_admin"
           || ["admin", "hr", "administrative"].includes(user.adminType || "");
@@ -168,21 +205,42 @@ export default function TaskTrackerPage({
   const visibleTasks = useMemo(() => tasks.filter((task) => {
     if (summaryFilter === "completed") return task.status === "completed";
     if (summaryFilter === "assigned") return task.status === "assigned";
-    if (summaryFilter === "pending") return task.status === "pending" || (task.status !== "completed" && isDueSoon(task.dueDate));
+    if (summaryFilter === "pending") return task.status === "pending";
     if (summaryFilter === "in-progress") return task.status === "in_progress";
     if (summaryFilter === "active") return task.status !== "completed";
     return true;
   }), [summaryFilter, tasks]);
 
-  const summary = useMemo(() => ({
-    assigned: tasks.filter((task) => task.status === "assigned").length,
-    inProgress: tasks.filter((task) => task.status === "in_progress").length,
-    completed: tasks.filter((task) => task.status === "completed").length,
-    pending: tasks.filter((task) => task.status === "pending" || (task.status !== "completed" && isDueSoon(task.dueDate))).length,
-  }), [tasks]);
-
   function change(event) {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+  }
+
+  function changeClient(event) {
+    setClientForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+  }
+
+  async function submitClient(event) {
+    event.preventDefault();
+    setMessage("");
+    try {
+      const response = await fetch(`${API}/leads`, {
+        method: "POST",
+        headers: authHeaders(true),
+        body: JSON.stringify({
+          ...clientForm,
+          createdBy: user.employeeId || user.userId || "",
+          sourceBy: `${user.department || user.team || "Department"} Manager`,
+        }),
+      });
+      const data = await response.json();
+      if (!data.success) throw new Error(data.message || "Client save failed.");
+      setClients((current) => [data.lead, ...current]);
+      setClientForm(emptyClientForm());
+      setShowClientForm(false);
+      setMessage("Client added successfully.");
+    } catch (error) {
+      setMessage(error.message);
+    }
   }
 
   async function submitTask(event) {
@@ -203,6 +261,7 @@ export default function TaskTrackerPage({
       setForm(emptyForm(assignmentType));
       setEditingTaskId("");
       setMessage(editingTaskId ? "Work updated successfully." : "Work assigned successfully.");
+      setSummaryFilter("assigned");
       await fetchData();
     } catch (error) {
       setMessage(error.message);
@@ -225,7 +284,13 @@ export default function TaskTrackerPage({
       if (!data.success) throw new Error(data.message || "Work update failed.");
       setCompletionTask(null);
       setCompletionSummary("");
-      setMessage(status === "completed" ? "Work completed and summary submitted." : "Work started.");
+      setMessage(
+        status === "completed"
+          ? "Work completed and summary submitted."
+          : status === "pending"
+            ? "Work moved to pending."
+            : "Work moved to progress.",
+      );
       await fetchData();
     } catch (error) {
       setMessage(error.message);
@@ -237,6 +302,8 @@ export default function TaskTrackerPage({
     setForm({
       title: task.title || "",
       description: task.description || "",
+      clientName: task.clientName || "",
+      clientId: task.clientId || "",
       assignedTo: task.assignedTo || "",
       priority: task.priority || "medium",
       dueDate: task.dueDate ? new Date(task.dueDate).toISOString().slice(0, 10) : todayValue(),
@@ -267,41 +334,77 @@ export default function TaskTrackerPage({
     }
   }
 
-  const pageTitle = title || (assignmentType === "target"
-    ? "Assign Employee Target"
-    : isManageMode
-      ? "Work Management"
-      : view === "completed"
-        ? "Completed Work"
-        : "Assigned Work");
-  const eyebrow = assignmentType === "target" ? "Targets" : assignmentType === "all" ? "Team Work" : "Work";
+  async function exportTasksExcel() {
+    setMessage("");
+    try {
+      const params = new URLSearchParams();
+      if (assignmentType !== "all") params.set("assignmentType", assignmentType);
+      const status = summaryFilter === "in-progress" ? "in_progress" : summaryFilter;
+      if (status && status !== "all") params.set("status", status);
+      const response = await fetch(`${API}/resources/work/export?${params}`, { headers: authHeaders() });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message || "Excel export failed.");
+      }
+      downloadBlob(await response.blob(), `${summaryFilter || "all"}-work.xlsx`);
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
+
+  const groupedTasks = useMemo(() => visibleTasks.reduce((groups, task) => {
+    const key = task.dueDate
+      ? new Date(task.dueDate).toLocaleDateString("en-IN", { dateStyle: "medium" })
+      : "No Date";
+    return { ...groups, [key]: [...(groups[key] || []), task] };
+  }, {}), [visibleTasks]);
 
   return (
     <div className="mx-auto max-w-7xl p-4 sm:p-6">
-      <header className="mb-5 rounded-2xl border border-[#eeeeee] bg-white p-5 shadow-sm">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="text-xs font-black uppercase tracking-[0.16em] text-[#e32028]">{eyebrow}</p>
-            <h1 className="mt-1 text-2xl font-black text-[#171717] sm:text-3xl">{pageTitle}</h1>
-            <p className="mt-2 max-w-2xl text-sm font-medium leading-6 text-[#666]">
-              {canEdit
-                ? "Assign work, set priorities, and track employee progress from the connected work database."
-                : isManageMode
-                  ? "Review assigned, in-progress, and completed team work with submitted summaries."
-                  : "Start your assigned work and submit a completion summary when it is done."}
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:min-w-[32rem]">
-            <SummaryTile label="Assigned" value={summary.assigned} tone="assigned" active={summaryFilter === "assigned"} onClick={() => setSummaryFilter("assigned")} />
-            <SummaryTile label="Progress" value={summary.inProgress} tone="progress" active={summaryFilter === "in-progress"} onClick={() => setSummaryFilter("in-progress")} />
-            <SummaryTile label="Completed" value={summary.completed} tone="completed" active={summaryFilter === "completed"} onClick={() => setSummaryFilter("completed")} />
-            <SummaryTile label="Pending" value={summary.pending} tone="pending" active={summaryFilter === "pending"} onClick={() => setSummaryFilter("pending")} />
-          </div>
-        </div>
-      </header>
-
       {message ? <p className="mb-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-[#e32028]">{message}</p> : null}
 
+      {canEdit && assignmentType !== "target" ? (
+        <section className="mb-5 rounded-2xl border border-[#eeeeee] bg-white p-4 shadow-sm">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-black uppercase tracking-wide text-[#e32028]">Clients</p>
+              <h2 className="text-lg font-black text-[#171717]">Client List</h2>
+            </div>
+            <button type="button" onClick={() => setShowClientForm((value) => !value)} className="min-h-10 rounded-xl bg-[#171717] px-4 text-sm font-black text-white">
+              {showClientForm ? "Close" : "Add Client"}
+            </button>
+          </div>
+          {showClientForm ? (
+            <form onSubmit={submitClient} className="mt-4 grid gap-3 md:grid-cols-2">
+              <input name="leadName" value={clientForm.leadName} onChange={changeClient} required placeholder="Client name" className="min-h-11 rounded-xl border border-[#dddddd] px-3 text-sm font-semibold" />
+              <input name="companyName" value={clientForm.companyName} onChange={changeClient} placeholder="Company name" className="min-h-11 rounded-xl border border-[#dddddd] px-3 text-sm font-semibold" />
+              <input name="contactPerson" value={clientForm.contactPerson} onChange={changeClient} placeholder="Contact person" className="min-h-11 rounded-xl border border-[#dddddd] px-3 text-sm font-semibold" />
+              <input name="phone" value={clientForm.phone} onChange={changeClient} placeholder="Phone" className="min-h-11 rounded-xl border border-[#dddddd] px-3 text-sm font-semibold" />
+              <input name="email" value={clientForm.email} onChange={changeClient} placeholder="Email" className="min-h-11 rounded-xl border border-[#dddddd] px-3 text-sm font-semibold" />
+              <input name="city" value={clientForm.city} onChange={changeClient} placeholder="City" className="min-h-11 rounded-xl border border-[#dddddd] px-3 text-sm font-semibold" />
+              <textarea name="requirementDetails" value={clientForm.requirementDetails} onChange={changeClient} placeholder="Requirement / notes" rows={3} className="rounded-xl border border-[#dddddd] p-3 text-sm font-semibold md:col-span-2" />
+              <button className="min-h-11 rounded-xl bg-[#e32028] px-4 text-sm font-black text-white md:col-span-2">Save Client</button>
+            </form>
+          ) : null}
+          {clients.length ? (
+            <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+              {clients.slice(0, 12).map((client) => (
+                <button
+                  key={client._id}
+                  type="button"
+                  onClick={() => setForm((current) => ({ ...current, clientName: client.leadName || client.companyName || "", clientId: client._id }))}
+                  className="min-w-48 rounded-xl border border-[#eeeeee] bg-[#fbfbfb] p-3 text-left text-sm"
+                >
+                  <p className="font-black text-[#171717]">{client.leadName || client.companyName}</p>
+                  <p className="mt-1 truncate text-xs font-bold text-[#777]">{client.phone || client.city || "No contact"}</p>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {!clientOnly ? (
       <div className={`grid gap-5 ${canEdit ? "xl:grid-cols-[25rem_1fr]" : ""}`}>
         {canEdit ? (
           <form onSubmit={submitTask} className="h-fit rounded-2xl border border-[#eeeeee] bg-white p-5 shadow-sm">
@@ -313,6 +416,9 @@ export default function TaskTrackerPage({
             </div>
             <div className="space-y-3">
               <input name="title" value={form.title} onChange={change} placeholder={assignmentType === "target" ? "Target title" : "Work title"} required className="min-h-11 w-full rounded-xl border border-[#dddddd] bg-[#fbfbfb] px-3 text-sm font-semibold outline-none focus:border-[#e32028] focus:bg-white" />
+              {assignmentType !== "target" ? (
+                <input name="clientName" value={form.clientName} onChange={change} placeholder="Client name" className="min-h-11 w-full rounded-xl border border-[#dddddd] bg-[#fbfbfb] px-3 text-sm font-semibold outline-none focus:border-[#e32028] focus:bg-white" />
+              ) : null}
               <select name="assignedTo" value={form.assignedTo} onChange={change} required className="min-h-11 w-full rounded-xl border border-[#dddddd] bg-[#fbfbfb] px-3 text-sm font-semibold outline-none focus:border-[#e32028] focus:bg-white">
                 <option value="">Select employee</option>
                 {employees.map((employee) => (
@@ -344,13 +450,36 @@ export default function TaskTrackerPage({
 
         <section className="overflow-hidden rounded-2xl border border-[#eeeeee] bg-white shadow-sm">
           <div className="flex flex-col gap-3 border-b border-[#eeeeee] bg-[#fbfbfb] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm font-black text-[#171717]">{visibleTasks.length} records</p>
-            <p className="text-xs font-bold capitalize text-[#777]">Current view: {summaryFilter.replace("-", " ")}</p>
+            <div>
+              <p className="text-sm font-black text-[#171717]">{visibleTasks.length} records</p>
+              <p className="mt-1 text-xs font-bold capitalize text-[#777]">Current view: {summaryFilter.replace("-", " ")}</p>
+            </div>
+            <div className="flex w-full gap-2 sm:w-auto">
+              <button
+                type="button"
+                onClick={exportTasksExcel}
+                className="min-h-10 flex-1 rounded-xl bg-emerald-600 px-3 text-xs font-black text-white sm:flex-none"
+              >
+                Excel
+              </button>
+              <button
+                type="button"
+                onClick={() => exportTasksPdf(visibleTasks, `${statusText(summaryFilter)} Work`)}
+                className="min-h-10 flex-1 rounded-xl bg-[#e32028] px-3 text-xs font-black text-white sm:flex-none"
+              >
+                PDF
+              </button>
+            </div>
           </div>
           {loading ? <p className="p-10 text-center text-sm font-bold text-[#777]">Loading...</p> : null}
           {!loading && visibleTasks.length === 0 ? <p className="p-10 text-center text-sm font-bold text-[#777]">No work found.</p> : null}
           <div className="divide-y divide-[#eeeeee]">
-            {visibleTasks.map((task) => {
+            {Object.entries(groupedTasks).map(([dateLabel, dateTasks]) => (
+              <div key={dateLabel}>
+                <div className="bg-[#f7f7f7] px-4 py-2 text-xs font-black uppercase tracking-wide text-[#555]">
+                  {dateLabel} | {dateTasks.length} work
+                </div>
+                {dateTasks.map((task) => {
               const priority = task.priority || "medium";
               const status = task.status || "assigned";
               return (
@@ -366,6 +495,7 @@ export default function TaskTrackerPage({
                       <p className="mt-1 text-xs font-bold text-[#777]">
                         Employee: {task.assignedTo} | Assigned by: {task.assignedBy} | Due: {formatDate(task.dueDate)}
                       </p>
+                      {task.clientName ? <p className="mt-2 text-xs font-black text-[#e32028]">Client: {task.clientName}</p> : null}
                       <p className="mt-2 text-sm font-medium leading-6 text-[#555]">{task.description}</p>
                       {task.targetDetails ? <p className="mt-2 rounded-xl bg-blue-50 p-3 text-sm font-bold text-blue-800">Target: {task.targetDetails}</p> : null}
                       {task.startedAt ? <p className="mt-2 text-xs font-bold text-violet-700">Started: {formatDate(task.startedAt, true)}</p> : null}
@@ -388,22 +518,28 @@ export default function TaskTrackerPage({
                       <button type="button" onClick={() => deleteTask(task)} className="rounded-xl bg-rose-600 px-3 py-2 text-xs font-black text-white transition hover:bg-rose-700">Delete</button>
                     </div>
                   ) : !isManageMode && task.status !== "completed" ? (
-                    <div className="mt-4">
+                    <div className="mt-4 flex flex-wrap gap-2">
                       {task.status !== "in_progress" ? (
                         <button type="button" onClick={() => updateStatus(task, "in_progress")} className="rounded-xl bg-[#171717] px-4 py-2.5 text-xs font-black text-white transition hover:bg-black">Start Progress</button>
                       ) : (
                         <button type="button" onClick={() => { setCompletionTask(task); setCompletionSummary(""); }} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-black text-white transition hover:bg-emerald-700">Complete Work</button>
                       )}
+                      {task.status !== "pending" ? (
+                        <button type="button" onClick={() => updateStatus(task, "pending")} className="rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-black text-white transition hover:bg-amber-600">Mark Pending</button>
+                      ) : null}
                     </div>
                   ) : null}
                 </article>
               );
             })}
+              </div>
+            ))}
           </div>
         </section>
       </div>
+      ) : null}
 
-      {completionTask ? (
+      {completionTask && !clientOnly ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={(event) => {

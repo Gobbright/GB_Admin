@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PROFILE_PHOTOS } from "../../Shared/Data/profilePhotos";
+import { resolveAssetUrl } from "../../Shared/Data/assetUrl";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
@@ -164,7 +165,7 @@ export default function PersonalAttendancePage() {
   const [busy, setBusy] = useState("");
   const [confirmAction, setConfirmAction] = useState("");
   const [message, setMessage] = useState("");
-  const photo = activeUser.profileImage || PROFILE_PHOTOS[employeeId];
+  const photo = resolveAssetUrl(activeUser.profileImage || PROFILE_PHOTOS[employeeId]);
 
   const fetchToday = useCallback(async () => {
     if (!employeeId) {

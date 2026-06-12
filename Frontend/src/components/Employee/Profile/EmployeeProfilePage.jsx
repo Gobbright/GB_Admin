@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { PROFILE_PHOTOS } from "../../Shared/Data/profilePhotos";
+import { resolveAssetUrl } from "../../Shared/Data/assetUrl";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
@@ -43,7 +44,7 @@ export default function EmployeeProfilePage() {
     ["Role", employee.role],
     ["Account Status", employee.status],
   ] : [];
-  const photo = user.profileImage || employee?.profileImage || PROFILE_PHOTOS[employeeId];
+  const photo = resolveAssetUrl(user.profileImage || employee?.profileImage || PROFILE_PHOTOS[employeeId]);
 
   return (
     <div className="mx-auto max-w-5xl p-4 sm:p-6">

@@ -5,6 +5,16 @@ function getEmployeeId(req) {
   return String(req.headers["x-user-id"] || req.query.employeeId || "").trim().toUpperCase();
 }
 
+function monthRange(monthValue = "") {
+  const month = /^\d{4}-\d{2}$/.test(String(monthValue)) ? String(monthValue) : new Date().toISOString().slice(0, 7);
+  const [yearText, monthText] = month.split("-");
+  const year = Number(yearText);
+  const monthIndex = Number(monthText) - 1;
+  const fromDate = new Date(Date.UTC(year, monthIndex, 1)).toISOString().slice(0, 10);
+  const toDate = new Date(Date.UTC(year, monthIndex + 1, 0)).toISOString().slice(0, 10);
+  return { month, year, fromDate, toDate };
+}
+
 // Get target for employee
 router.get("/:employeeId", async (req, res) => {
   try {
@@ -35,6 +45,7 @@ router.get("/", async (req, res) => {
 router.post("/", async (req, res) => {
   try {
     const { employeeId, employeeName, targetAmount, month, notes } = req.body;
+    const range = monthRange(month);
 
     if (!employeeId || !employeeName || !targetAmount) {
       return res.status(400).json({ 
@@ -44,12 +55,19 @@ router.post("/", async (req, res) => {
     }
 
     const target = await SalesTarget.findOneAndUpdate(
-      { employeeId: employeeId.toUpperCase() },
+      { employeeId: employeeId.toUpperCase(), targetType: "Converted", month: range.month },
       {
         employeeId: employeeId.toUpperCase(),
+        assigneeId: employeeId.toUpperCase(),
         employeeName,
+        executive: employeeName,
+        targetType: "Converted",
+        targetValue: Number(targetAmount),
         targetAmount: Number(targetAmount),
-        month: month || "Current Month",
+        month: range.month,
+        year: range.year,
+        fromDate: range.fromDate,
+        toDate: range.toDate,
         notes,
         assignedAt: new Date(),
         status: "in_progress",

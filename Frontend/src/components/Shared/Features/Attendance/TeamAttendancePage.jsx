@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { PROFILE_PHOTOS } from "../../Data/profilePhotos";
+import { resolveAssetUrl } from "../../Data/assetUrl";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
+
+function authHeaders(extra = {}) {
+  return {
+    ...extra,
+    Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+  };
+}
 
 function getTodayIST() {
   return new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split("T")[0];
@@ -88,18 +96,6 @@ function workModeClass(mode) {
   return "bg-slate-50 text-slate-700 border-slate-100";
 }
 
-function csvValue(value) {
-  return `"${String(value ?? "").replace(/"/g, '""')}"`;
-}
-
-function downloadBlob(content, filename, type) {
-  const anchor = document.createElement("a");
-  anchor.href = URL.createObjectURL(new Blob([content], { type }));
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(anchor.href);
-}
-
 function buildExportRows(rows) {
   return rows.map((row) => ({
     date: row.date,
@@ -121,28 +117,19 @@ function buildExportRows(rows) {
   }));
 }
 
-function downloadExcel(rows, filename) {
-  const headers = ["Date", "Employee ID", "Name", "Position", "Category", "Work Mode", "Status", "In Time", "Out Time", "Field In", "Field Out", "Shoot In", "Shoot Out", "Break", "Lunch", "Work Time"];
-  const body = buildExportRows(rows).map((row) => [
-    formatDate(row.date),
-    row.employeeId,
-    row.name,
-    row.position,
-    row.category,
-    row.workMode,
-    row.status,
-    row.inTime,
-    row.outTime,
-    row.fieldIn,
-    row.fieldOut,
-    row.shootIn,
-    row.shootOut,
-    row.breakTime,
-    row.lunchTime,
-    row.workTime,
-  ]);
-  const csv = [headers, ...body].map((line) => line.map(csvValue).join(",")).join("\n");
-  downloadBlob(csv, `${filename}.csv`, "text/csv;charset=utf-8");
+async function downloadExcel(rows, date) {
+  const response = await fetch(`${API}/attendance/export`, {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ date, employeeIds: rows.map((row) => row.employeeId) }),
+  });
+  if (!response.ok) return;
+  const url = URL.createObjectURL(await response.blob());
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `attendance_${date}.xlsx`;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 function downloadPdf(rows, title) {
@@ -449,10 +436,10 @@ export default function TeamAttendancePage({ initialMode = "today" }) {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => downloadExcel(filteredRows, `attendance_${tableDate}`)}
+              onClick={() => downloadExcel(filteredRows, tableDate)}
               className="min-h-10 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white hover:bg-emerald-700"
             >
-              Excel / CSV Download
+              Excel Download
             </button>
             <button
               type="button"
@@ -476,7 +463,7 @@ export default function TeamAttendancePage({ initialMode = "today" }) {
         ) : (
           <section className="mb-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {filteredRows.map((row) => {
-              const photo = row.profileImage || PROFILE_PHOTOS[row.employeeId];
+              const photo = resolveAssetUrl(row.profileImage || PROFILE_PHOTOS[row.employeeId]);
               const workMode = workModeFor(row);
               const workMinutes = getWorkMinutes(row.record);
               const outTime = row.record?.outTime ? formatTime(row.record.outTime) : row.record?.inTime ? "Active" : "--:--";
@@ -561,7 +548,7 @@ export default function TeamAttendancePage({ initialMode = "today" }) {
                     <td colSpan={12} className="px-4 py-12 text-center text-sm font-bold text-[#777]">No attendance data found.</td>
                   </tr>
                 ) : filteredRows.map((row) => {
-                  const photo = row.profileImage || PROFILE_PHOTOS[row.employeeId];
+                  const photo = resolveAssetUrl(row.profileImage || PROFILE_PHOTOS[row.employeeId]);
                   const workMode = workModeFor(row);
                   const workMinutes = getWorkMinutes(row.record);
                   return (

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PROFILE_PHOTOS } from "../../Shared/Data/profilePhotos";
+import { resolveAssetUrl } from "../../Shared/Data/assetUrl";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
@@ -32,10 +33,6 @@ function isManager(person) {
   return person.role === "admin" && (text.includes("manager") || text.includes("managing"));
 }
 
-function isSystemAdmin(person) {
-  return person.role === "admin" && ["admin", "hr", "administrative"].includes(person.adminType || "");
-}
-
 export default function SuperAdminPeoplePage({ type = "employees", basePath = "/super-admin/workspace" }) {
   const navigate = useNavigate();
   const isAdmins = type === "admins";
@@ -58,18 +55,9 @@ export default function SuperAdminPeoplePage({ type = "employees", basePath = "/
 
   useEffect(() => {
     const controller = new AbortController();
-    const peopleRequest = isAllUsers || isAdmins
-      ? fetch(`${API}/employees/users/all`, { signal: controller.signal }).then(readResponse)
-      : fetch(`${API}/employees?includeAll=true`, { signal: controller.signal }).then(readResponse);
-    Promise.all([
-      peopleRequest,
-      fetch(`${API}/attendance/employees-list`, { signal: controller.signal }).then(readResponse),
-    ])
-      .then(([peopleData, attendanceEmployeeData]) => {
-        const metaMap = new Map((attendanceEmployeeData.employees || []).map((person) => [person.employeeId, person]));
-        const source = peopleData.users || peopleData.employees || [];
-        setPeople(source.map((person) => ({ ...person, ...(metaMap.get(person.employeeId) || {}) })));
-      })
+    fetch(`${API}/employees/users/all`, { signal: controller.signal })
+      .then(readResponse)
+      .then((peopleData) => setPeople(peopleData.users || []))
       .catch((error) => {
         if (error.name !== "AbortError") {
           setMessage(error.message || "Unable to load details.");
@@ -121,7 +109,9 @@ export default function SuperAdminPeoplePage({ type = "employees", basePath = "/
       .filter((person) => {
         if (isAdmins) return isManager(person);
         if (isAllUsers) return true;
-        return person.role !== "super_admin" && person.status !== "inactive" && !isSystemAdmin(person);
+        return person.role !== "super_admin"
+          && person.status !== "inactive"
+          && !isManager(person);
       })
       .filter((person) => (
         !normalizedQuery
@@ -172,7 +162,7 @@ export default function SuperAdminPeoplePage({ type = "employees", basePath = "/
       ) : (
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visiblePeople.map((person) => {
-            const photo = person.profileImage || PROFILE_PHOTOS[person.employeeId];
+            const photo = resolveAssetUrl(person.profileImage || PROFILE_PHOTOS[person.employeeId]);
             return (
               <article
                 key={person.employeeId}

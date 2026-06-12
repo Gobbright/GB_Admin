@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import Avatar3D from "../../UI/Avatar3D";
 import FileUploader from "../../UI/FileUploader";
 import { showSuccessToast, showErrorToast } from "../../UI/Toast";
+import { downloadAssetUrl } from "../../Data/assetUrl";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
@@ -299,7 +300,7 @@ export default function SalesHeadLeads() {
                         </div>
                         <div className="flex gap-1 ml-2 shrink-0">
                           <a
-                            href={`${API}${file.fileUrl}`}
+                            href={downloadAssetUrl(file.fileUrl)}
                             download
                             target="_blank"
                             rel="noopener noreferrer"

@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 const salesVisitSchema = new mongoose.Schema(
   {
     date: { type: String, required: true, index: true },
-    salesExecutive: { type: String, required: true, enum: ["Thangadurai", "Vignesh"], index: true },
+    salesExecutive: { type: String, required: true, enum: ["Thanga Durai", "Thangadurai", "Vignesh"], index: true },
     clientName: { type: String, required: true, trim: true },
     contactPerson: { type: String, default: "", trim: true },
     contactNumber: { type: String, default: "", trim: true },

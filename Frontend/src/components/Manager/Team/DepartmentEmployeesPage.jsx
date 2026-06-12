@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { PROFILE_PHOTOS } from "../../Shared/Data/profilePhotos";
+import { resolveAssetUrl } from "../../Shared/Data/assetUrl";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
@@ -10,6 +11,17 @@ function canSeeAll(user) {
 function isSalesManager(user = {}) {
   const text = `${user.employeeId || user.userId || ""} ${user.position || ""} ${user.department || ""} ${user.team || ""}`.toLowerCase();
   return user.adminType === "manager" && (text.includes("sales001") || text.includes("sales manager") || text.includes("sales team"));
+}
+
+function managerDepartment(user = {}) {
+  if (String(user.department || "").trim()) return String(user.department).trim();
+  const identity = `${user.employeeId || user.userId || ""} ${user.name || ""} ${user.position || ""} ${user.team || ""}`.toLowerCase();
+  if (identity.includes("dm001") || (identity.includes("digital") && identity.includes("market"))) return "Digital Marketing Team";
+  if (identity.includes("it001") || /(^|\s)it(\s|$)/.test(identity) || identity.includes("information technology")) return "IT Team";
+  if (identity.includes("cre001") || identity.includes("creative")) return "Creative Team";
+  if (identity.includes("sales001") || identity.includes("sales")) return "Sales Team";
+  if (identity.includes("crm001") || identity.includes("crm")) return "CRM Team";
+  return "";
 }
 
 function roleLabel(person) {
@@ -33,23 +45,32 @@ export default function DepartmentEmployeesPage({ managersOnly = false }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${API}/employees/users/all`, { signal: controller.signal })
+    const viewerId = user.employeeId || user.userId || "";
+    const params = new URLSearchParams();
+    if (viewerId) params.set("viewerId", viewerId);
+    fetch(`${API}/employees/users/all?${params}`, { signal: controller.signal })
       .then((response) => response.json())
       .then((data) => setPeople(data.users || []))
       .catch(() => setPeople([]))
       .finally(() => setLoading(false));
     return () => controller.abort();
-  }, []);
+  }, [user.employeeId, user.userId]);
 
   const visiblePeople = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
+    const department = managerDepartment(user);
     return people
       .filter((person) => person.status !== "inactive" && person.role !== "super_admin")
       .filter((person) => {
         if (managersOnly) return person.adminType === "manager";
         if (canSeeAll(user)) return !["admin", "administrative"].includes(person.adminType || "");
         if (isSalesManager(user)) return ["GB2026001", "GB2026002"].includes(person.employeeId) || person.department === "Sales Team";
-        return person.role === "employee" && person.department === user.department;
+        return person.role === "employee" && (
+          !department
+          || person.department === department
+          || person.team === department
+          || person.reportsTo === (user.employeeId || user.userId)
+        );
       })
       .filter((person) => (
         !normalizedQuery
@@ -64,7 +85,7 @@ export default function DepartmentEmployeesPage({ managersOnly = false }) {
       <header className="mb-5">
         <p className="text-xs font-black uppercase tracking-[0.16em] text-[#e32028]">People</p>
         <h1 className="mt-1 text-2xl font-black text-[#171717] sm:text-3xl">
-          {managersOnly ? "Manager Details" : canSeeAll(user) ? "All Employee List" : `${user.department || "Department"} Employees`}
+          {managersOnly ? "Manager Details" : canSeeAll(user) ? "All Employee List" : `${managerDepartment(user) || "Department"} Employees`}
         </h1>
         <p className="mt-1 text-sm font-medium text-[#777]">
           {managersOnly ? "Active managers and their departments." : "Responsive employee list with role and department details."}
@@ -85,7 +106,7 @@ export default function DepartmentEmployeesPage({ managersOnly = false }) {
       ) : (
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {visiblePeople.map((person) => {
-            const photo = person.profileImage || PROFILE_PHOTOS[person.employeeId];
+            const photo = resolveAssetUrl(person.profileImage || PROFILE_PHOTOS[person.employeeId]);
             return (
               <article key={person.employeeId} className="rounded-2xl border border-[#e8e8e8] bg-white p-4 shadow-sm">
                 <div className="flex items-start gap-3">

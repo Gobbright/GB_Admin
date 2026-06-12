@@ -1,19 +1,29 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { PROFILE_PHOTOS as PHOTOS } from "../../Shared/Data/profilePhotos";
+import { resolveAssetUrl } from "../../Shared/Data/assetUrl";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 const DEFAULT_SALARY = 20000;
 
-function downloadExcel(rows, month) {
-  const headers = ["Employee ID", "Name", "Present", "Absent", "Leave", "Basic Salary", "Deduction", "Net Salary"];
-  const tableRows = rows.map(({ emp, present, absent, leave, base, deduct, net }) => [emp.employeeId, emp.name, present, absent, leave, base, deduct, net]);
-  const html = `<table><thead><tr>${headers.map((header) => `<th>${header}</th>`).join("")}</tr></thead><tbody>${tableRows.map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-  const blob = new Blob([html], { type: "application/vnd.ms-excel" });
-  const url = URL.createObjectURL(blob);
+function authHeaders(extra = {}) {
+  return {
+    ...extra,
+    Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+  };
+}
+
+async function downloadExcel(rows, month) {
+  const response = await fetch(`${API}/attendance/payroll-export`, {
+    method: "POST",
+    headers: authHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ month, employeeIds: rows.map(({ emp }) => emp.employeeId) }),
+  });
+  if (!response.ok) return;
+  const url = URL.createObjectURL(await response.blob());
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `payslips-${month}.xls`;
+  anchor.download = `payslips-${month}.xlsx`;
   anchor.click();
   URL.revokeObjectURL(url);
 }
@@ -89,7 +99,7 @@ export default function SuperAdminPayslipsPage() {
         {slips.map(({ emp, present, absent, leave, base, deduct, net }) => (
           <article key={emp.employeeId} className="rounded-3xl border border-[#f3d9d9] bg-white p-4 shadow-sm">
             <div className="flex items-start gap-3 border-b border-[#f3d9d9] pb-4">
-              <img src={PHOTOS[emp.employeeId]} alt="" className="h-14 w-14 rounded-2xl border border-[#f3d9d9] object-cover object-top" />
+              <img src={resolveAssetUrl(emp.profileImage || PHOTOS[emp.employeeId])} alt="" className="h-14 w-14 rounded-2xl border border-[#f3d9d9] object-cover object-top" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-black text-[#1a1a1a]">{emp.name}</p>
                 <p className="mt-1 font-mono text-[11px] text-[#e32028]">{emp.employeeId}</p>

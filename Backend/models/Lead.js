@@ -1,5 +1,16 @@
 const mongoose = require("mongoose");
 
+const followUpSchema = new mongoose.Schema(
+  {
+    stage: { type: Number, required: true, min: 1, max: 5 },
+    note: { type: String, default: "", trim: true },
+    nextDate: Date,
+    updatedBy: { type: String, default: "", trim: true, uppercase: true },
+    updatedAt: { type: Date, default: Date.now },
+  },
+  { _id: false },
+);
+
 const leadSchema = new mongoose.Schema({
   leadId: { type: String, unique: true, required: true },
   leadName: { type: String, required: true },
@@ -20,9 +31,26 @@ const leadSchema = new mongoose.Schema({
   nextMeetingDate: Date,
   requirementDetails: String,
   sourceBy: String,
+  leadCategory: {
+    type: String,
+    enum: ["digital", "website", "google_ads", "other_employee", "add_more", "general"],
+    default: "general",
+    index: true,
+  },
   meetingNotes: String,
+  customFields: [{
+    title: { type: String, trim: true },
+    value: { type: String, trim: true },
+  }],
+  meetings: [{
+    title: { type: String, trim: true },
+    date: Date,
+    notes: { type: String, trim: true },
+  }],
   status: { type: String, enum: ["new", "contacted", "qualified", "negotiation", "closed", "lost"], default: "new" },
-  workStatus: { type: String, enum: ["ready", "assigned", "in_process", "pending", "report", "completed"], default: "ready" },
+  workStatus: { type: String, enum: ["ready", "assigned", "in_process", "follow_up", "pending", "report", "completed"], default: "ready", index: true },
+  followUpStage: { type: Number, default: 0, min: 0, max: 5, index: true },
+  followUps: { type: [followUpSchema], default: [] },
   lastFollowUpNote: String,
   lastFollowUpAt: Date,
   completedAt: Date,
@@ -36,6 +64,7 @@ const leadSchema = new mongoose.Schema({
   files: [{ type: mongoose.Schema.Types.ObjectId, ref: "FileUpload" }],
   notes: String,
   value: Number,
+  profilePhoto: String,
   createdAt: { type: Date, default: () => new Date(Date.now() + 5.5 * 60 * 60 * 1000) },
   updatedAt: { type: Date, default: () => new Date(Date.now() + 5.5 * 60 * 60 * 1000) },
 });

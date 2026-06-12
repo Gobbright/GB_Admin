@@ -36,3 +36,7 @@ The live server does not overwrite this file during startup.
 ## Production
 
 See `DEPLOYMENT.md`.
+
+Live frontend: `https://goadmin.gobrightglobal.com`
+
+Live backend health: `https://api-goadmin.gobrightglobal.com/api/health`

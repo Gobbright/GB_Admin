@@ -63,7 +63,7 @@ export default function ReportsTargetsPage({ type = "daily" }) {
           ? `${API}/resources/reports`
           : `${API}/resources/reports?type=${encodeURIComponent(reportType)}`
         : `${API}/resources/reports?employeeId=${encodeURIComponent(user.employeeId || user.userId || "")}&type=${encodeURIComponent(reportType)}`;
-      const requests = [fetch(url).then((response) => response.json())];
+      const requests = [fetch(url, { headers: authHeaders() }).then((response) => response.json())];
       if (reviewer) requests.push(fetch(`${API}/attendance/employees-list?includeAll=true`).then((response) => response.json()));
       if (user.role === "admin" && user.adminType === "manager") {
         requests.push(fetch(`${API}/resources/work?assignmentType=work`, { headers: authHeaders() }).then((response) => response.json()));

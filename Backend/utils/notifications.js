@@ -1,0 +1,70 @@
+const SalesNotification = require("../models/SalesNotification");
+const UserAccount = require("../models/UserAccount");
+
+function accountId(account = {}) {
+  return String(account.employeeId || account.userId || "").trim().toUpperCase();
+}
+
+async function createNotification({
+  recipientId = "",
+  recipientRole = "",
+  senderId = "",
+  type = "general",
+  title,
+  message = "",
+  clientName = "",
+  areaLocality = "",
+  visitId = "",
+  link = "",
+  executive = "",
+}) {
+  if (!title || (!recipientId && !recipientRole && !executive)) return null;
+  return SalesNotification.create({
+    recipientId: String(recipientId).trim().toUpperCase(),
+    recipientRole,
+    senderId: String(senderId).trim().toUpperCase(),
+    type,
+    title,
+    message,
+    clientName,
+    areaLocality,
+    visitId,
+    link,
+    executive,
+    date: new Date().toISOString().slice(0, 10),
+    read: false,
+  });
+}
+
+async function notifyRole(role, notification) {
+  const accounts = await UserAccount.find({ role, status: "active" })
+    .select("employeeId userId")
+    .lean();
+  return Promise.all(accounts.map((account) => createNotification({
+    ...notification,
+    recipientId: accountId(account),
+    recipientRole: role,
+  })));
+}
+
+async function findReportingManager(employeeId) {
+  const employee = await UserAccount.findOne({
+    $or: [{ employeeId }, { userId: employeeId }],
+  }).select("reportsTo department").lean();
+  if (employee?.reportsTo) return String(employee.reportsTo).toUpperCase();
+  if (!employee?.department) return "";
+  const manager = await UserAccount.findOne({
+    role: "admin",
+    adminType: "manager",
+    department: employee.department,
+    status: "active",
+  }).select("employeeId userId").lean();
+  return accountId(manager);
+}
+
+module.exports = {
+  accountId,
+  createNotification,
+  findReportingManager,
+  notifyRole,
+};

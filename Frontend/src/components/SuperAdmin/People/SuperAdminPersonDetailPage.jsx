@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { PROFILE_PHOTOS } from "../../Shared/Data/profilePhotos";
+import { resolveAssetUrl } from "../../Shared/Data/assetUrl";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
@@ -93,7 +94,7 @@ export default function SuperAdminPersonDetailPage() {
             <div className="flex items-start gap-3">
               {person.profileImage || PROFILE_PHOTOS[person.employeeId] ? (
                 <img
-                  src={person.profileImage || PROFILE_PHOTOS[person.employeeId]}
+                  src={resolveAssetUrl(person.profileImage || PROFILE_PHOTOS[person.employeeId])}
                   alt=""
                   className="h-16 w-16 rounded-2xl border border-[#f3d9d9] object-cover object-top"
                 />

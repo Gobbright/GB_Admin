@@ -1,49 +1,71 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { showErrorToast, showSuccessToast } from "../../../Shared/UI/Toast";
+import { remainingLeadImportRows, validateLeadImportRows } from "../../../Shared/Features/Sales/leadImportValidation";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 const EMPTY_FORM = {
-  leadName: "",
-  companyName: "",
-  contactPerson: "",
-  email: "",
-  phone: "",
-  contactNumber2: "",
-  businessType: "",
-  address: "",
-  city: "",
-  state: "",
   leadDate: new Date().toISOString().slice(0, 10),
-  googleMapUrl: "",
+  assignedToName: "",
+  leadName: "",
+  contactPerson: "",
+  phone: "",
+  businessType: "",
+  companyName: "",
+  city: "",
+  address: "",
   requirementDetails: "",
-  sourceBy: "",
-  assignedTo: "",
+  nextMeetingDate: "",
+  meetingNotes: "",
+  lastFollowUpNote: "",
   status: "new",
+  sourceBy: "",
+  email: "",
+  googleMapUrl: "",
+  profilePhoto: "",
+  state: "",
+  contactNumber2: "",
+  googleMapUrl2: "",
+  areaLocality: "",
   value: "",
+  customFields: [],
+  meetings: [],
 };
 const STATUS_OPTIONS = ["new", "contacted", "qualified", "negotiation", "closed", "lost"];
 const WORK_STATUS_LABELS = {
   ready: "Ready",
   assigned: "Assigned",
   in_process: "Start Process",
+  follow_up: "Follow-up",
   pending: "Pending",
   report: "Report",
   completed: "Completed",
 };
-const SALES_EMPLOYEES = [
+const DEFAULT_SALES_EMPLOYEES = [
   { id: "GB2026001", name: "Thanga Durai" },
   { id: "GB2026002", name: "Vignesh" },
 ];
 const IMPORT_COLUMNS = [
+  ["rowNumber", "S.No"],
+  ["leadDate", "Date"],
+  ["assignedToName", "Sales Executive"],
   ["leadName", "Client Name"],
-  ["companyName", "Company"],
   ["contactPerson", "Contact Person"],
-  ["phone", "Phone"],
-  ["email", "Mail ID"],
-  ["address", "Address"],
+  ["phone", "Contact Number"],
+  ["businessType", "Business Type"],
+  ["companyName", "Business Name"],
   ["city", "City"],
-  ["googleMapUrl", "Google Map URL"],
-  ["status", "Status"],
+  ["address", "Address"],
+  ["requirementDetails", "Requirement"],
+  ["nextMeetingDate", "Meeting Date"],
+  ["meetingNotes", "Meeting Notes"],
+  ["nextMeetingDate", "Next Meeting Date"],
+  ["lastFollowUpNote", "Next Meeting Notes"],
+  ["status", "Lead Status"],
+  ["sourceBy", "Source By"],
+  ["email", "Mail"],
+  ["googleMapUrl", "Google Map"],
+  ["profilePhoto", "Photo"],
 ];
 
 function getActorId() {
@@ -69,12 +91,17 @@ function authHeaders(extra = {}) {
     "x-user-name": (() => {
       try { return JSON.parse(sessionStorage.getItem("gb_user"))?.name || ""; } catch { return ""; }
     })(),
+    Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
   };
 }
 
 async function readResponse(response) {
   const data = await response.json();
-  if (!response.ok || !data.success) throw new Error(data.message || "Request failed.");
+  if (!response.ok || !data.success) {
+    const error = new Error(data.message || "Request failed.");
+    error.data = data;
+    throw error;
+  }
   return data;
 }
 
@@ -89,7 +116,12 @@ export default function AllLeads({
   pageTitle = "Leads & Clients",
   pageDescription,
 } = {}) {
+  const navigate = useNavigate();
+  const location = useLocation();
   const fileInputRef = useRef(null);
+  const workBasePath = location.pathname.includes("/work/")
+    ? location.pathname.split("/work/")[0] + "/work"
+    : location.pathname.replace(/\/$/, "");
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -98,8 +130,8 @@ export default function AllLeads({
   const [showImport, setShowImport] = useState(false);
   const [importFileName, setImportFileName] = useState("");
   const [importRows, setImportRows] = useState([]);
-  const [savedRows, setSavedRows] = useState(() => new Set());
   const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState(null);
   const [query, setQuery] = useState("");
   const [assignmentMode, setAssignmentMode] = useState(false);
   const [selectedLeadIds, setSelectedLeadIds] = useState(() => new Set());
@@ -107,11 +139,22 @@ export default function AllLeads({
   const [assigning, setAssigning] = useState(false);
   const [savingLead, setSavingLead] = useState(false);
   const [deletingLeadId, setDeletingLeadId] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exportDropdownOpen, setExportDropdownOpen] = useState(false);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [salesEmployees, setSalesEmployees] = useState(DEFAULT_SALES_EMPLOYEES);
 
   useEffect(() => {
-    fetchLeads();
+    Promise.all([
+      fetchLeads(),
+      fetch(`${API}/leads/assignees/list`, { headers: authHeaders() })
+        .then((response) => response.json())
+        .then((data) => {
+          if (data.success && data.employees?.length) setSalesEmployees(data.employees);
+        })
+        .catch(() => {}),
+    ]);
   }, []);
 
   async function fetchLeads() {
@@ -135,23 +178,38 @@ export default function AllLeads({
   function startEditLead(lead) {
     setEditingLead(lead);
     setFormData({
-      leadName: lead.leadName || "",
-      companyName: lead.companyName || "",
-      contactPerson: lead.contactPerson || "",
-      email: lead.email || "",
-      phone: lead.phone || "",
-      contactNumber2: lead.contactNumber2 || "",
-      businessType: lead.businessType || "",
-      address: lead.address || "",
-      city: lead.city || "",
-      state: lead.state || "",
       leadDate: lead.leadDate ? String(lead.leadDate).slice(0, 10) : new Date().toISOString().slice(0, 10),
-      googleMapUrl: lead.googleMapUrl || "",
+      assignedToName: lead.assignedToName || "",
+      leadName: lead.leadName || "",
+      contactPerson: lead.contactPerson || "",
+      phone: lead.phone || "",
+      businessType: lead.businessType || "",
+      companyName: lead.companyName || "",
+      city: lead.city || "",
+      address: lead.address || "",
       requirementDetails: lead.requirementDetails || "",
-      sourceBy: lead.sourceBy || "",
-      assignedTo: lead.assignedTo || "",
+      nextMeetingDate: lead.nextMeetingDate ? String(lead.nextMeetingDate).slice(0, 10) : "",
+      meetingNotes: lead.meetingNotes || "",
+      lastFollowUpNote: lead.lastFollowUpNote || "",
       status: lead.status || "new",
+      sourceBy: lead.sourceBy || "",
+      email: lead.email || "",
+      googleMapUrl: lead.googleMapUrl || "",
+      profilePhoto: lead.profilePhoto || "",
+      state: lead.state || "",
+      contactNumber2: lead.contactNumber2 || "",
+      googleMapUrl2: lead.googleMapUrl2 || "",
+      areaLocality: lead.areaLocality || "",
+      assignedTo: lead.assignedTo || "",
       value: lead.value || "",
+      customFields: Array.isArray(lead.customFields) ? lead.customFields : [],
+      meetings: Array.isArray(lead.meetings)
+        ? lead.meetings.map((meeting, index) => ({
+          title: meeting.title || `Meeting ${index + 1}`,
+          date: meeting.date ? String(meeting.date).slice(0, 10) : "",
+          notes: meeting.notes || "",
+        }))
+        : [],
     });
     setShowForm(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -204,8 +262,7 @@ export default function AllLeads({
       }));
       setImportFileName(data.fileName);
       setImportRows(data.rows || []);
-      setSavedRows(new Set());
-      showSuccessToast(`${data.rows.length} Excel rows ready to review.`);
+      showSuccessToast(`${data.readyCount} new row(s) ready. ${data.duplicateCount} duplicate(s) found.`);
     } catch (error) {
       showErrorToast(error.message);
     } finally {
@@ -216,35 +273,56 @@ export default function AllLeads({
 
   function updateImportRow(index, field, value) {
     setImportRows((current) => current.map((row, rowIndex) => (
-      rowIndex === index ? { ...row, [field]: value } : row
+      rowIndex === index ? { ...row, [field]: value, validationErrors: [], duplicateMessages: [], importStatus: "ready" } : row
     )));
   }
 
-  async function saveImportRows(indexes) {
-    const pendingIndexes = indexes.filter((index) => !savedRows.has(index));
-    if (!pendingIndexes.length) return;
+  function deleteAllImportRows() {
+    setImportRows([]);
+    setImportFileName("");
+  }
+
+  async function saveImportRows() {
+    if (!importRows.length) return;
     try {
       setImporting(true);
+      setImportProgress({ stage: "Checking", current: 0, total: importRows.length });
+      const localErrors = await validateLeadImportRows(importRows, (current, total) => {
+        setImportProgress({ stage: "Checking", current, total });
+      });
+      if (localErrors.length) {
+        const errorsByRow = new Map(localErrors.map((item) => [item.rowNumber, item.messages]));
+        setImportRows((current) => current.map((row) => ({
+          ...row,
+          validationErrors: errorsByRow.get(row.importRowNumber) || [],
+        })));
+        showErrorToast(`${localErrors.length} row(s) have invalid or duplicate phone numbers; valid rows will continue.`);
+      }
+      setImportProgress({ stage: "Saving", current: importRows.length, total: importRows.length });
       const data = await readResponse(await fetch(`${API}/leads/import`, {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify({
           fileName: importFileName,
-          rows: pendingIndexes.map((index) => importRows[index]),
+          rows: importRows,
         }),
       }));
-      const failedRowNumbers = new Set((data.failed || []).map((item) => item.rowNumber));
-      const successfulIndexes = pendingIndexes.filter(
-        (index) => !failedRowNumbers.has(importRows[index].importRowNumber),
-      );
-      setSavedRows((current) => new Set([...current, ...successfulIndexes]));
       setLeads((current) => [...data.imported, ...current]);
+      setImportRows(remainingLeadImportRows(importRows, data));
+      if (!(data.failed?.length || data.duplicates?.length)) setImportFileName("");
       showSuccessToast(data.message);
-      if (data.failed?.length) showErrorToast(`${data.failed.length} row(s) could not be saved.`);
     } catch (error) {
+      const errorsByRow = new Map((error.data?.failed || []).map((item) => [item.rowNumber, item.messages || [item.message]]));
+      if (errorsByRow.size) {
+        setImportRows((current) => current.map((row) => ({
+          ...row,
+          validationErrors: errorsByRow.get(row.importRowNumber) || [],
+        })));
+      }
       showErrorToast(error.message);
     } finally {
       setImporting(false);
+      setImportProgress(null);
     }
   }
 
@@ -265,6 +343,86 @@ export default function AllLeads({
       showErrorToast(error.message);
     } finally {
       setDeletingLeadId("");
+    }
+  }
+
+  async function exportToExcel() {
+    try {
+      setExporting(true);
+      const response = await fetch(`${API}/leads/export`, { headers: authHeaders() });
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || `Excel export failed with status ${response.status}`);
+      }
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("spreadsheet")) {
+        throw new Error("Invalid response format - expected Excel file");
+      }
+      const blob = await response.blob();
+      if (blob.size === 0) {
+        throw new Error("Generated Excel file is empty");
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `leads-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showSuccessToast("Leads exported to Excel successfully.");
+      setExportDropdownOpen(false);
+    } catch (error) {
+      showErrorToast(error.message || "Excel export failed");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function exportToPDF() {
+    try {
+      setExporting(true);
+      const response = await fetch(`${API}/leads/export-pdf`, { headers: authHeaders() });
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || `PDF export failed with status ${response.status}`);
+      }
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/pdf")) {
+        throw new Error("Invalid response format - expected PDF file");
+      }
+      const blob = await response.blob();
+      if (blob.size === 0) {
+        throw new Error("Generated PDF is empty");
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `leads-report-${new Date().toISOString().slice(0, 10)}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showSuccessToast("Leads exported to PDF successfully.");
+      setExportDropdownOpen(false);
+    } catch (error) {
+      showErrorToast(error.message || "PDF export failed");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function deleteLead(id) {
+    if (!window.confirm("Delete this lead?")) return;
+    try {
+      const response = await fetch(`${API}/leads/${id}`, { method: "DELETE", headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || "Failed to delete lead");
+      setLeads((current) => current.filter((lead) => lead._id !== id));
+      showSuccessToast("Lead deleted successfully.");
+      window.dispatchEvent(new Event("gb-sales-work-updated"));
+    } catch (error) {
+      showErrorToast(error.message);
     }
   }
 
@@ -309,6 +467,24 @@ export default function AllLeads({
     }
   }
 
+  function updateCustomField(index, key, value) {
+    setFormData((current) => ({
+      ...current,
+      customFields: current.customFields.map((field, fieldIndex) => (
+        fieldIndex === index ? { ...field, [key]: value } : field
+      )),
+    }));
+  }
+
+  function updateMeeting(index, key, value) {
+    setFormData((current) => ({
+      ...current,
+      meetings: current.meetings.map((meeting, meetingIndex) => (
+        meetingIndex === index ? { ...meeting, [key]: value } : meeting
+      )),
+    }));
+  }
+
   const filteredLeads = useMemo(() => {
     const term = query.trim().toLowerCase();
     return leads.filter((lead) => {
@@ -335,27 +511,53 @@ export default function AllLeads({
           <div>
             <h1 className="text-2xl font-bold">{pageTitle}</h1>
             <p className="mt-1 text-sm text-[#666]">
-              {pageDescription || `${leads.length} leads stored in the database`}
+              {pageDescription || `${leads.length} total leads (CRM + Employee + Manager created)`}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setShowImport((value) => !value)}
+              onClick={() => navigate(`${workBasePath}/import-lead`)}
               className="rounded-md border border-[#19864a] bg-white px-4 py-2 text-sm font-bold text-[#12693a] hover:bg-emerald-50"
             >
               Import Excel
             </button>
             <button
               type="button"
-              onClick={() => {
-                if (showForm) resetForm();
-                else setShowForm(true);
-              }}
+              onClick={() => navigate(`${workBasePath}/new-lead`)}
               className="rounded-md bg-[#e50914] px-4 py-2 text-sm font-bold text-white hover:bg-[#c80811]"
             >
-              {showForm ? "Close Form" : "New Lead"}
+              New Lead
             </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setExportDropdownOpen(!exportDropdownOpen)}
+                disabled={exporting || leads.length === 0}
+                className="rounded-md bg-[#19864a] px-4 py-2 text-sm font-bold text-white hover:bg-[#12693a] disabled:opacity-50 flex items-center gap-2"
+              >
+                {exporting ? "Exporting..." : "📊 Export"}
+                <span className="text-xs">▼</span>
+              </button>
+              {exportDropdownOpen && !exporting && leads.length > 0 && (
+                <div className="absolute right-0 mt-1 w-48 rounded-md border border-[#ddd] bg-white shadow-lg z-10">
+                  <button
+                    type="button"
+                    onClick={exportToExcel}
+                    className="w-full px-4 py-3 text-left text-sm font-bold text-[#171717] hover:bg-[#f2f2f2] border-b border-[#eee] flex items-center gap-2"
+                  >
+                    📑 Export to Excel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exportToPDF}
+                    className="w-full px-4 py-3 text-left text-sm font-bold text-[#171717] hover:bg-[#f2f2f2] flex items-center gap-2"
+                  >
+                    📄 Export to PDF
+                  </button>
+                </div>
+              )}
+            </div>
             <button
               type="button"
               onClick={toggleAssignmentMode}
@@ -375,7 +577,7 @@ export default function AllLeads({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-bold text-[#12693a]">Import leads from Excel</h2>
-                <p className="mt-1 text-xs text-[#666]">Upload an .xlsx file, review the mapped client data, then save rows individually or all together.</p>
+                <p className="mt-1 text-xs text-[#666]">Only a valid 10-digit phone number is required. New numbers import; duplicate numbers stay visible and are skipped.</p>
               </div>
               <div className="flex gap-2">
                 <input
@@ -394,17 +596,29 @@ export default function AllLeads({
                   {importing && !importRows.length ? "Reading..." : "Choose Excel"}
                 </button>
                 {importRows.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => saveImportRows(importRows.map((_row, index) => index))}
-                    disabled={importing || savedRows.size === importRows.length}
-                    className="rounded-md bg-[#171717] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
-                  >
-                    Save All
-                  </button>
+                  <>
+                    <button type="button" onClick={deleteAllImportRows} disabled={importing} className="rounded-md border border-[#e32028] bg-white px-4 py-2 text-sm font-bold text-[#e32028] disabled:opacity-50">
+                      Delete All
+                    </button>
+                    <button type="button" onClick={saveImportRows} disabled={importing} className="rounded-md bg-[#171717] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                      {importProgress ? `${importProgress.stage} ${importProgress.current}/${importProgress.total}` : "Save All"}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
+
+            {importProgress && (
+              <div className="mt-4">
+                <div className="mb-1 flex justify-between text-xs font-bold text-[#555]">
+                  <span>{importProgress.stage} all leads</span>
+                  <span>{importProgress.current}/{importProgress.total}</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-[#e5e5e5]">
+                  <div className="h-full bg-[#19864a] transition-all" style={{ width: `${Math.round((importProgress.current / Math.max(importProgress.total, 1)) * 100)}%` }} />
+                </div>
+              </div>
+            )}
 
             {importRows.length > 0 && (
               <div className="mt-4 overflow-x-auto border border-[#e8e8e8]">
@@ -413,14 +627,15 @@ export default function AllLeads({
                     <tr>
                       <th className="px-3 py-3">Excel Row</th>
                       {IMPORT_COLUMNS.map(([, label]) => <th key={label} className="px-3 py-3">{label}</th>)}
-                      <th className="px-3 py-3">Action</th>
+                      <th className="px-3 py-3">Validation</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#ececec]">
                     {importRows.map((row, index) => {
-                      const saved = savedRows.has(index);
+                      const hasErrors = row.validationErrors?.length > 0;
+                      const isDuplicate = row.duplicateMessages?.length > 0;
                       return (
-                        <tr key={`${row.importRowNumber}-${index}`} className={saved ? "bg-emerald-50" : "bg-white"}>
+                        <tr key={`${row.importRowNumber}-${index}`} className={hasErrors ? "bg-red-50" : isDuplicate ? "bg-amber-50" : "bg-white"}>
                           <td className="px-3 py-2 font-mono">{row.importRowNumber}</td>
                           {IMPORT_COLUMNS.map(([field]) => (
                             <td key={field} className="px-2 py-2">
@@ -428,30 +643,51 @@ export default function AllLeads({
                                 <select
                                   value={row[field] || "new"}
                                   onChange={(event) => updateImportRow(index, field, event.target.value)}
-                                  disabled={saved}
                                   className="w-full min-w-28 border border-[#ddd] bg-white px-2 py-2"
                                 >
                                   {STATUS_OPTIONS.map((status) => <option key={status}>{status}</option>)}
+                                </select>
+                              ) : field === "assignedTo" ? (
+                                <select
+                                  value={row.assignedTo || ""}
+                                  onChange={(event) => {
+                                    const employee = salesEmployees.find((item) => item.id === event.target.value);
+                                    updateImportRow(index, "assignedTo", event.target.value);
+                                    updateImportRow(index, "assignedToName", employee?.name || "");
+                                  }}
+                                  className="w-full min-w-40 border border-[#ddd] bg-white px-2 py-2"
+                                >
+                                  <option value="">Unassigned</option>
+                                  {salesEmployees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
+                                </select>
+                              ) : field === "workStatus" ? (
+                                <select
+                                  value={row.workStatus || (row.assignedTo ? "assigned" : "ready")}
+                                  onChange={(event) => updateImportRow(index, "workStatus", event.target.value)}
+                                  className="w-full min-w-32 border border-[#ddd] bg-white px-2 py-2"
+                                >
+                                  <option value="ready">Ready</option>
+                                  <option value="assigned">Assigned</option>
+                                  <option value="in_process">Progress</option>
+                                  <option value="follow_up">Follow-up</option>
+                                  <option value="pending">Pending</option>
+                                  <option value="completed">Completed</option>
                                 </select>
                               ) : (
                                 <input
                                   value={row[field] || ""}
                                   onChange={(event) => updateImportRow(index, field, event.target.value)}
-                                  disabled={saved}
-                                  className="w-full min-w-32 border border-[#ddd] px-2 py-2 disabled:border-transparent disabled:bg-transparent"
+                                  className="w-full min-w-32 border border-[#ddd] px-2 py-2"
                                 />
                               )}
                             </td>
                           ))}
                           <td className="px-3 py-2">
-                            <button
-                              type="button"
-                              onClick={() => saveImportRows([index])}
-                              disabled={saved || importing || !row.leadName}
-                              className="rounded bg-[#19864a] px-3 py-2 font-bold text-white disabled:bg-[#aaa]"
-                            >
-                              {saved ? "Saved" : "Save"}
-                            </button>
+                            {hasErrors
+                              ? <span className="font-bold text-red-600">{row.validationErrors.join(" ")}</span>
+                              : isDuplicate
+                                ? <span className="font-bold text-amber-700">{row.duplicateMessages.join(" ")}</span>
+                              : <span className="font-bold text-emerald-700">Ready</span>}
                           </td>
                         </tr>
                       );
@@ -473,49 +709,189 @@ export default function AllLeads({
               </div>
               <button type="button" onClick={resetForm} className="rounded bg-[#f2f2f2] px-3 py-1.5 text-xs font-bold text-[#555]">Close</button>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                ["companyName", "Client Company Name", "text"],
-                ["leadName", "Client Name", "text"],
-                ["phone", "Client Phone Number 1", "tel"],
-                ["contactNumber2", "Client Phone Number 2", "tel"],
-                ["businessType", "Business Type", "text"],
-                ["email", "Mail ID", "email"],
-                ["address", "Full Address", "text"],
-                ["city", "City", "text"],
-                ["state", "State", "text"],
-                ["leadDate", "Date", "date"],
-                ["requirementDetails", "Requirements", "text"],
-                ["sourceBy", "Source By", "text"],
-                ["googleMapUrl", "Google Map URL", "url"],
-                ["value", "Lead Value", "number"],
-              ].map(([field, placeholder, type]) => (
-                <input
-                  key={field}
-                  type={type}
-                  placeholder={placeholder}
-                  value={formData[field]}
-                  onChange={(event) => setFormData((current) => ({ ...current, [field]: event.target.value }))}
-                  className="rounded border border-[#ddd] px-3 py-2.5 text-sm"
-                />
-              ))}
-              <select
-                value={formData.status}
-                onChange={(event) => setFormData((current) => ({ ...current, status: event.target.value }))}
-                className="rounded border border-[#ddd] px-3 py-2.5 text-sm"
-              >
-                {STATUS_OPTIONS.map((status) => <option key={status}>{status}</option>)}
-              </select>
-              <select
-                value={formData.assignedTo}
-                onChange={(event) => setFormData((current) => ({ ...current, assignedTo: event.target.value }))}
-                className="rounded border border-[#ddd] px-3 py-2.5 text-sm"
-              >
-                <option value="">Assign Employee</option>
-                {SALES_EMPLOYEES.map((employee) => (
-                  <option key={employee.id} value={employee.id}>{employee.name}</option>
+            <div className="space-y-4">
+              <h3 className="text-sm font-bold text-[#171717]">Lead Information (20 Fields)</h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                {[
+                  ["leadDate", "Date", "date"],
+                  ["assignedToName", "Sales Executive", "text"],
+                  ["leadName", "Client Name", "text"],
+                  ["contactPerson", "Contact Person", "text"],
+                  ["phone", "Contact Number", "tel"],
+                  ["businessType", "Business Type", "text"],
+                  ["companyName", "Business Name", "text"],
+                  ["city", "City", "text"],
+                  ["address", "Address", "text"],
+                  ["requirementDetails", "Requirement", "text"],
+                  ["nextMeetingDate", "Meeting Date", "date"],
+                  ["meetingNotes", "Meeting Notes", "text"],
+                  ["nextMeetingDate", "Next Meeting Date", "date"],
+                  ["lastFollowUpNote", "Next Meeting Notes", "text"],
+                  ["status", "Lead Status", "select"],
+                  ["sourceBy", "Source By", "text"],
+                  ["email", "Mail", "email"],
+                  ["googleMapUrl", "Google Map", "url"],
+                  ["profilePhoto", "Photo", "url"],
+                ].map(([field, placeholder, type]) => (
+                  type === "select" ? (
+                    <select
+                      key={field}
+                      value={formData[field] || "new"}
+                      onChange={(event) => setFormData((current) => ({ ...current, [field]: event.target.value }))}
+                      className="rounded border border-[#ddd] px-3 py-2.5 text-sm"
+                    >
+                      <option value="">-- {placeholder} --</option>
+                      {STATUS_OPTIONS.map((status) => <option key={status}>{status}</option>)}
+                    </select>
+                  ) : (
+                    <input
+                      key={field}
+                      type={type}
+                      placeholder={placeholder}
+                      value={formData[field] || ""}
+                      onChange={(event) => setFormData((current) => ({ ...current, [field]: event.target.value }))}
+                      className="rounded border border-[#ddd] px-3 py-2.5 text-sm"
+                    />
+                  )
                 ))}
-              </select>
+              </div>
+
+              <h3 className="mt-4 text-sm font-bold text-[#171717]">Additional Fields (Optional)</h3>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  ["state", "State", "text"],
+                  ["areaLocality", "Area/Locality", "text"],
+                  ["contactNumber2", "Contact Number 2", "tel"],
+                  ["googleMapUrl2", "Google Map URL 2", "url"],
+                  ["value", "Lead Value", "number"],
+                ].map(([field, placeholder, type]) => (
+                  <input
+                    key={field}
+                    type={type}
+                    placeholder={placeholder}
+                    value={formData[field] || ""}
+                    onChange={(event) => setFormData((current) => ({ ...current, [field]: event.target.value }))}
+                    className="rounded border border-[#ddd] px-3 py-2.5 text-sm"
+                  />
+                ))}
+                <select
+                  value={formData.assignedTo || ""}
+                  onChange={(event) => setFormData((current) => ({ ...current, assignedTo: event.target.value }))}
+                  className="rounded border border-[#ddd] px-3 py-2.5 text-sm"
+                >
+                  <option value="">-- Assign Employee --</option>
+                  {SALES_EMPLOYEES.map((employee) => (
+                    <option key={employee.id} value={employee.id}>{employee.name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="mt-4 rounded-lg border border-[#e8e8e8] bg-[#fafafa] p-3">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#171717]">Custom Input</h3>
+                  <p className="text-xs text-[#777]">Title and value you need will be saved with this lead.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFormData((current) => ({
+                    ...current,
+                    customFields: [...current.customFields, { title: "", value: "" }],
+                  }))}
+                  className="rounded border border-[#19864a] bg-white px-3 py-1.5 text-xs font-bold text-[#12693a]"
+                >
+                  Add Input
+                </button>
+              </div>
+              {formData.customFields.length === 0 ? (
+                <p className="text-xs text-[#777]">No custom input added.</p>
+              ) : (
+                <div className="grid gap-2">
+                  {formData.customFields.map((field, index) => (
+                    <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                      <input
+                        value={field.title || ""}
+                        onChange={(event) => updateCustomField(index, "title", event.target.value)}
+                        placeholder="Input title"
+                        className="rounded border border-[#ddd] px-3 py-2 text-sm"
+                      />
+                      <input
+                        value={field.value || ""}
+                        onChange={(event) => updateCustomField(index, "value", event.target.value)}
+                        placeholder="Input value"
+                        className="rounded border border-[#ddd] px-3 py-2 text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setFormData((current) => ({
+                          ...current,
+                          customFields: current.customFields.filter((_field, fieldIndex) => fieldIndex !== index),
+                        }))}
+                        className="rounded bg-red-100 px-3 py-2 text-xs font-bold text-red-700"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="mt-4 rounded-lg border border-[#e8e8e8] bg-white p-3">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-[#171717]">Meetings</h3>
+                  <p className="text-xs text-[#777]">Click Add Meeting. Maximum 5 meetings can be stored.</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={formData.meetings.length >= 5}
+                  onClick={() => setFormData((current) => ({
+                    ...current,
+                    meetings: [...current.meetings, { title: `Meeting ${current.meetings.length + 1}`, date: "", notes: "" }],
+                  }))}
+                  className="rounded bg-[#171717] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                >
+                  Add Meeting
+                </button>
+              </div>
+              {formData.meetings.length === 0 ? (
+                <p className="text-xs text-[#777]">No meeting added.</p>
+              ) : (
+                <div className="grid gap-3">
+                  {formData.meetings.map((meeting, index) => (
+                    <div key={index} className="grid gap-2 rounded border border-[#eee] p-2 sm:grid-cols-[1fr_160px_2fr_auto]">
+                      <input
+                        value={meeting.title || ""}
+                        onChange={(event) => updateMeeting(index, "title", event.target.value)}
+                        placeholder={`Meeting ${index + 1}`}
+                        className="rounded border border-[#ddd] px-3 py-2 text-sm"
+                      />
+                      <input
+                        type="date"
+                        value={meeting.date || ""}
+                        onChange={(event) => updateMeeting(index, "date", event.target.value)}
+                        className="rounded border border-[#ddd] px-3 py-2 text-sm"
+                      />
+                      <input
+                        value={meeting.notes || ""}
+                        onChange={(event) => updateMeeting(index, "notes", event.target.value)}
+                        placeholder="Meeting notes"
+                        className="rounded border border-[#ddd] px-3 py-2 text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setFormData((current) => ({
+                          ...current,
+                          meetings: current.meetings.filter((_meeting, meetingIndex) => meetingIndex !== index),
+                        }))}
+                        className="rounded bg-red-100 px-3 py-2 text-xs font-bold text-red-700"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="mt-3 flex gap-2">
               <button type="button" onClick={saveLead} disabled={!formData.leadName.trim() || savingLead} className="rounded bg-[#19864a] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
@@ -581,7 +957,7 @@ export default function AllLeads({
                 className="min-h-9 rounded border border-blue-200 bg-white px-3 text-sm font-semibold"
               >
                 <option value="">Select employee</option>
-                {SALES_EMPLOYEES.map((employee) => (
+                {salesEmployees.map((employee) => (
                   <option key={employee.id} value={employee.id}>{employee.name}</option>
                 ))}
               </select>
@@ -615,6 +991,7 @@ export default function AllLeads({
                       <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3">Work Status</th>
                       <th className="px-4 py-3">Assigned To</th>
+                      <th className="px-4 py-3">Created By</th>
                       <th className="px-4 py-3">Source</th>
                       <th className="px-4 py-3">Action</th>
                     </tr>
@@ -637,6 +1014,9 @@ export default function AllLeads({
                         <td className="px-4 py-4">
                           <p className="font-bold">{lead.leadName}</p>
                           <p className="mt-1 text-xs text-[#777]">{lead.companyName || "-"}</p>
+                          <span className="mt-2 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            Added by {lead.createdByName || lead.createdBy || "Unknown"}
+                          </span>
                         </td>
                         <td className="px-4 py-4">
                           <p>{lead.contactPerson || "-"}</p>
@@ -660,13 +1040,19 @@ export default function AllLeads({
                             </div>
                           ) : <span className="text-xs text-[#999]">Unassigned</span>}
                         </td>
+                        <td className="px-4 py-4">
+                          <div>
+                            <p className="text-xs font-bold text-[#333]">{lead.createdByName || lead.createdBy || "-"}</p>
+                            <p className="font-mono text-[10px] text-[#777]">{lead.createdBy || "-"}</p>
+                            <p className="text-[10px] text-[#999]">{lead.createdAt ? String(lead.createdAt).slice(0, 10) : "-"}</p>
+                          </div>
+                        </td>
                         <td className="px-4 py-4 text-xs text-[#777]">{lead.importSource || "Manual entry"}</td>
                         <td className="px-4 py-4">
                           <div className="flex flex-wrap gap-2">
                             <button
                               type="button"
                               onClick={() => startEditLead(lead)}
-                              disabled={deletingLeadId === lead._id}
                               className="rounded bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-200"
                             >
                               Edit
@@ -674,10 +1060,9 @@ export default function AllLeads({
                             <button
                               type="button"
                               onClick={() => deleteLead(lead._id)}
-                              disabled={deletingLeadId === lead._id}
-                              className="rounded bg-red-100 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-200 disabled:opacity-50"
+                              className="rounded bg-red-100 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-200"
                             >
-                              {deletingLeadId === lead._id ? "Deleting..." : "Delete"}
+                              Delete
                             </button>
                           </div>
                         </td>

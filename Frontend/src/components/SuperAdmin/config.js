@@ -88,6 +88,13 @@ export const superAdminConfig = {
       ],
     },
     {
+      id: "videos", label: "Videos", icon: "reports", description: "Upload and view company videos.",
+      page: "videos",
+      items: [
+        { label: "Videos", page: "videos" },
+      ],
+    },
+    {
       id: "crm-data",
       label: "CRM / Sales Data",
       icon: "reports",

@@ -2,6 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
+function authHeaders(extra = {}) {
+  return {
+    ...extra,
+    Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+  };
+}
+
 function formatDate(value) {
   if (!value) return "--";
   return new Date(value).toLocaleDateString("en-IN", {
@@ -41,7 +48,9 @@ export default function EmployeeLeavePage({ mode }) {
   const fetchRecords = useCallback(async () => {
     if (!employeeId) return;
     try {
-      const response = await fetch(`${API}/resources/leaves?employeeId=${encodeURIComponent(employeeId)}`);
+      const response = await fetch(`${API}/resources/leaves?employeeId=${encodeURIComponent(employeeId)}`, {
+        headers: authHeaders(),
+      });
       const data = await response.json();
       setRecords(data.records || []);
     } finally {
@@ -72,7 +81,7 @@ export default function EmployeeLeavePage({ mode }) {
       };
       const response = await fetch(`${API}/resources/leaves`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(payload),
       });
       const data = await response.json();

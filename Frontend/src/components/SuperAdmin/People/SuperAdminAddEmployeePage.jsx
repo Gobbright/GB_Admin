@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { resolveAssetUrl } from "../../Shared/Data/assetUrl";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
@@ -73,6 +74,8 @@ export default function SuperAdminAddEmployeePage({ accountType = "employee", mo
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(isEdit);
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState("");
   const [activeUser] = useState(() => {
     try {
       return JSON.parse(sessionStorage.getItem("gb_user")) || {};
@@ -122,21 +125,23 @@ export default function SuperAdminAddEmployeePage({ accountType = "employee", mo
   function changePhoto(event) {
     const file = event.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      setForm((current) => ({ ...current, profileImage: reader.result }));
-    };
-    reader.readAsDataURL(file);
+    if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) {
+      setMessage("Profile image must be an image file under 10MB.");
+      return;
+    }
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+    setPhotoFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
   }
 
-  function refreshActiveUser(savedPerson) {
+  function refreshActiveUser(savedPerson, profileImage) {
     const activeId = activeUser.employeeId || activeUser.userId;
     if (!savedPerson || !activeId || savedPerson.employeeId !== activeId) return;
     const nextUser = {
       ...activeUser,
       ...savedPerson,
       ...payloadForAccessRole(form.accessRole),
-      profileImage: form.profileImage || "",
+      profileImage: savedPerson.profileImage || profileImage || form.profileImage || "",
     };
     sessionStorage.setItem("gb_user", JSON.stringify(nextUser));
   }
@@ -145,7 +150,29 @@ export default function SuperAdminAddEmployeePage({ accountType = "employee", mo
     event.preventDefault();
     setSaving(true);
     setMessage("");
+    let uploadedProfile = null;
     try {
+      let profileImage = form.profileImage || "";
+      if (photoFile) {
+        const uploadForm = new FormData();
+        uploadForm.append("category", "profile");
+        uploadForm.append("relatedTo", isEdit ? employeeId : form.employeeId);
+        uploadForm.append("file", photoFile);
+        const uploadResponse = await fetch(`${API}/uploads`, {
+          method: "POST",
+          headers: {
+            "x-user-id": activeUser.employeeId || activeUser.userId || "",
+            "x-user-role": activeUser.role || "",
+            "x-admin-type": activeUser.adminType || "",
+            "x-department": activeUser.department || "",
+            Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+          },
+          body: uploadForm,
+        });
+        const uploadData = await readResponse(uploadResponse);
+        uploadedProfile = uploadData.file;
+        profileImage = uploadData.file.fileUrl;
+      }
       const response = await fetch(isEdit ? `${API}/employees/${employeeId}` : `${API}/employees`, {
         method: isEdit ? "PUT" : "POST",
         headers: {
@@ -154,6 +181,7 @@ export default function SuperAdminAddEmployeePage({ accountType = "employee", mo
         },
         body: JSON.stringify({
           ...form,
+          profileImage,
           employeeId: isEdit ? employeeId : form.employeeId,
           ...payloadForAccessRole(form.accessRole),
           status: "active",
@@ -165,17 +193,31 @@ export default function SuperAdminAddEmployeePage({ accountType = "employee", mo
       });
       const data = await response.json();
       if (!data.success) throw new Error(data.message || "Save failed.");
+      setForm((current) => ({ ...current, profileImage }));
+      setPhotoFile(null);
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+      setPhotoPreview("");
       if (data.pendingApproval) {
         setMessage(`${isEdit ? "Update" : "Add"} request sent to Super Admin for approval.`);
         setTimeout(() => navigate(`${basePath}/hr-administrative-approval`), 700);
         return;
       }
-      refreshActiveUser(data.employee);
+      refreshActiveUser(data.employee, profileImage);
       const savedAccessLabel = ACCESS_ROLES.find((role) => role.value === form.accessRole)?.label || "Employee";
       setMessage(`${savedAccessLabel} access ${isEdit ? "updated" : "added"} successfully.`);
       const managerListPath = basePath === "/manager/workspace" ? `${basePath}/employees/manager-details` : `${basePath}/admins/manager-details`;
       setTimeout(() => navigate(isManager ? managerListPath : `${basePath}/employees/employee-list`), 700);
     } catch (error) {
+      if (uploadedProfile?._id) {
+        fetch(`${API}/uploads/${uploadedProfile._id}`, {
+          method: "DELETE",
+          headers: {
+            "x-user-id": activeUser.employeeId || activeUser.userId || "",
+            "x-user-role": activeUser.role || "",
+            Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+          },
+        }).catch(() => {});
+      }
       setMessage(error.message);
     } finally {
       setSaving(false);
@@ -202,14 +244,14 @@ export default function SuperAdminAddEmployeePage({ accountType = "employee", mo
         {canEditImage ? (
           <div className="mb-5 flex flex-wrap items-center gap-4 rounded-2xl border border-[#eeeeee] bg-[#fbfbfb] p-4">
             <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border border-red-100 bg-white text-xl font-black text-[#e32028]">
-              {form.profileImage ? <img src={form.profileImage} alt="" className="h-full w-full object-cover" /> : (form.name?.[0] || "U")}
+              {photoPreview || form.profileImage ? <img src={photoPreview || resolveAssetUrl(form.profileImage)} alt="" className="h-full w-full object-cover" /> : (form.name?.[0] || "U")}
             </div>
             <label className="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-[#171717] px-4 text-sm font-black text-white hover:bg-[#333] transition-colors">
-              {form.profileImage && isEdit ? "Change Photo" : "Add Photo"}
+              {(photoPreview || form.profileImage) && isEdit ? "Change Photo" : "Add Photo"}
               <input type="file" accept="image/*" onChange={changePhoto} className="hidden" />
             </label>
             <p className="text-xs font-bold text-[#777]">
-              {isEdit ? (form.profileImage ? "Old image will be removed when saved." : "No image uploaded yet.") : "Profile image is optional."}
+              {isEdit ? (photoPreview || form.profileImage ? "New image will be stored securely when saved." : "No image uploaded yet.") : "Profile image is optional."}
             </p>
           </div>
         ) : null}

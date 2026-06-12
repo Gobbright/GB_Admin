@@ -33,6 +33,15 @@ export default function SalesEmployeeNewClient() {
     contactPerson: "",
     email: "",
     phone: "",
+    contactNumber2: "",
+    businessType: "",
+    address: "",
+    city: "",
+    state: "",
+    leadDate: new Date().toISOString().slice(0, 10),
+    googleMapUrl: "",
+    requirementDetails: "",
+    sourceBy: "",
     value: "",
     status: "new",
     description: "",
@@ -57,10 +66,21 @@ export default function SalesEmployeeNewClient() {
           contactPerson: formData.contactPerson,
           email: formData.email,
           phone: formData.phone,
+          contactNumber2: formData.contactNumber2,
+          businessType: formData.businessType,
+          address: formData.address,
+          city: formData.city,
+          state: formData.state,
+          leadDate: formData.leadDate,
+          googleMapUrl: formData.googleMapUrl,
+          requirementDetails: formData.requirementDetails,
+          sourceBy: formData.sourceBy,
           value: formData.value,
           status: formData.status,
           description: formData.description,
+          notes: formData.description,
           assignedTo: userInfo.employeeId || userInfo.userId,
+          assignedToName: userInfo.name || "",
           createdBy: userInfo.employeeId || userInfo.userId,
           leadId: `LEAD-${Date.now()}`,
         }),
@@ -84,125 +104,53 @@ export default function SalesEmployeeNewClient() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-2xl">
-        {/* Header */}
+    <div className="min-h-screen bg-[#f7f7f7] px-4 py-6 text-[#171717] sm:px-6 sm:py-8 lg:px-8">
+      <div className="mx-auto max-w-5xl">
         <div className="mb-8">
-          <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">Add New Lead</h1>
-          <p className="mt-2 text-sm sm:text-base text-gray-600">
+          <p className="text-xs font-black uppercase tracking-[0.16em] text-[#e32028]">Sales Work</p>
+          <h1 className="mt-1 text-2xl font-black text-[#171717] sm:text-3xl">Add New Lead</h1>
+          <p className="mt-2 text-sm font-semibold text-[#666] sm:text-base">
             Create a new lead and start tracking the sales opportunity
           </p>
         </div>
 
-        {/* Form Card */}
-        <div className="rounded-xl bg-white p-6 sm:p-8 shadow-md border border-gray-200">
+        <div className="rounded-2xl border border-[#eeeeee] bg-white p-5 shadow-sm sm:p-8">
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Lead Name */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Lead Name *
-              </label>
-              <input
-                type="text"
-                value={formData.leadName}
-                onChange={(e) =>
-                  setFormData({ ...formData, leadName: e.target.value })
-                }
-                placeholder="Enter lead name"
-                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
-              />
-            </div>
-
-            {/* Company Name */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Company Name
-              </label>
-              <input
-                type="text"
-                value={formData.companyName}
-                onChange={(e) =>
-                  setFormData({ ...formData, companyName: e.target.value })
-                }
-                placeholder="Enter company name"
-                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
-              />
-            </div>
-
-            {/* Contact Person */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Contact Person
-              </label>
-              <input
-                type="text"
-                value={formData.contactPerson}
-                onChange={(e) =>
-                  setFormData({ ...formData, contactPerson: e.target.value })
-                }
-                placeholder="Enter contact person name"
-                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
-              />
-            </div>
-
-            {/* Email and Phone */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Email
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[
+                ["companyName", "Client Company Name", "text"],
+                ["leadName", "Client Name *", "text"],
+                ["contactPerson", "Contact Person", "text"],
+                ["phone", "Client Phone Number 1", "tel"],
+                ["contactNumber2", "Client Phone Number 2", "tel"],
+                ["businessType", "Business Type", "text"],
+                ["email", "Mail ID", "email"],
+                ["address", "Full Address", "text"],
+                ["city", "City", "text"],
+                ["state", "State", "text"],
+                ["leadDate", "Date", "date"],
+                ["requirementDetails", "Requirements", "text"],
+                ["sourceBy", "Source By", "text"],
+                ["googleMapUrl", "Google Map URL", "url"],
+                ["value", "Lead Value", "number"],
+              ].map(([field, label, type]) => (
+                <label key={field} className="block text-sm font-black text-[#555]">
+                  {label}
+                  <input
+                    type={type}
+                    value={formData[field]}
+                    onChange={(event) => setFormData({ ...formData, [field]: event.target.value })}
+                    placeholder={label}
+                    className="mt-2 h-11 w-full rounded-xl border border-[#dddddd] px-3 text-sm font-semibold outline-none transition-colors focus:border-[#e32028]"
+                  />
                 </label>
-                <input
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
-                  }
-                  placeholder="email@example.com"
-                  className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Phone
-                </label>
-                <input
-                  type="tel"
-                  value={formData.phone}
-                  onChange={(e) =>
-                    setFormData({ ...formData, phone: e.target.value })
-                  }
-                  placeholder="+91 98765 43210"
-                  className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
-                />
-              </div>
-            </div>
-
-            {/* Value and Status */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Deal Value
-                </label>
-                <input
-                  type="number"
-                  value={formData.value}
-                  onChange={(e) =>
-                    setFormData({ ...formData, value: e.target.value })
-                  }
-                  placeholder="0"
-                  className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Status
-                </label>
+              ))}
+              <label className="block text-sm font-black text-[#555]">
+                Status
                 <select
                   value={formData.status}
-                  onChange={(e) =>
-                    setFormData({ ...formData, status: e.target.value })
-                  }
-                  className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
+                  onChange={(event) => setFormData({ ...formData, status: event.target.value })}
+                  className="mt-2 h-11 w-full rounded-xl border border-[#dddddd] px-3 text-sm font-semibold outline-none focus:border-[#e32028]"
                 >
                   <option value="new">New</option>
                   <option value="contacted">Contacted</option>
@@ -211,12 +159,11 @@ export default function SalesEmployeeNewClient() {
                   <option value="closed">Closed</option>
                   <option value="lost">Lost</option>
                 </select>
-              </div>
+              </label>
             </div>
 
-            {/* Description */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
+              <label className="mb-2 block text-sm font-black text-[#555]">
                 Description
               </label>
               <textarea
@@ -226,23 +173,23 @@ export default function SalesEmployeeNewClient() {
                 }
                 placeholder="Add any notes about this lead..."
                 rows={4}
-                className="w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors resize-none"
+                className="w-full resize-none rounded-xl border border-[#dddddd] px-4 py-2.5 text-sm font-semibold outline-none transition-colors focus:border-[#e32028]"
               />
             </div>
 
-            {/* Buttons */}
-            <div className="flex gap-3 pt-4">
+            <div className="flex flex-col gap-3 pt-2 sm:flex-row">
               <button
                 type="submit"
                 disabled={loading}
-                className="flex-1 rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-700 transition-colors duration-200 disabled:opacity-50"
+                className="min-h-11 flex-1 rounded-xl bg-[#e32028] px-4 py-2.5 font-black text-white transition-colors hover:bg-[#c9151d] disabled:opacity-50"
               >
-                {loading ? "Creating..." : "Create Lead"}
+                {loading ? "Submitting..." : "Create Lead"}
               </button>
               <button
                 type="button"
                 onClick={() => navigate("/employee/workspace/my-work/sales-employee-leads")}
-                className="flex-1 rounded-lg bg-gray-200 px-4 py-2.5 font-semibold text-gray-700 hover:bg-gray-300 transition-colors duration-200"
+                disabled={loading}
+                className="min-h-11 flex-1 rounded-xl border border-[#dddddd] bg-white px-4 py-2.5 font-black text-[#555] transition-colors hover:bg-[#f2f2f2] disabled:opacity-50"
               >
                 Cancel
               </button>

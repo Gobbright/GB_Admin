@@ -2,10 +2,26 @@ const router = require("express").Router();
 const SalesNotification = require("../models/SalesNotification");
 const SalesTarget = require("../models/SalesTarget");
 const SalesVisit = require("../models/SalesVisit");
+const UserAccount = require("../models/UserAccount");
 const { readAuthToken } = require("../utils/authToken");
 
 const SALES_MANAGER_ID = "SALES001";
-const SALES_EXECUTIVES = ["Thangadurai", "Vignesh"];
+const SALES_EXECUTIVES = [
+  { id: "GB2026001", name: "Thanga Durai", aliases: ["thanga", "thangadurai", "thanga durai", "gb2026001"] },
+  { id: "GB2026002", name: "Vignesh", aliases: ["vignesh", "gb2026002"] },
+];
+const SALES_EXECUTIVE_NAMES = SALES_EXECUTIVES.map((employee) => employee.name);
+const COMPLETED_TARGET_TYPE = "Converted";
+
+function monthRange(monthValue = "") {
+  const month = /^\d{4}-\d{2}$/.test(String(monthValue)) ? String(monthValue) : new Date().toISOString().slice(0, 7);
+  const [yearText, monthText] = month.split("-");
+  const year = Number(yearText);
+  const monthIndex = Number(monthText) - 1;
+  const fromDate = new Date(Date.UTC(year, monthIndex, 1)).toISOString().slice(0, 10);
+  const toDate = new Date(Date.UTC(year, monthIndex + 1, 0)).toISOString().slice(0, 10);
+  return { month, year, fromDate, toDate };
+}
 
 function actorId(actor = {}) {
   return String(actor.employeeId || actor.userId || "").toUpperCase();
@@ -13,9 +29,30 @@ function actorId(actor = {}) {
 
 function canonicalExecutive(value = "") {
   const text = String(value).toLowerCase();
-  if (text.includes("gb2026001") || text.includes("thanga")) return "Thangadurai";
-  if (text.includes("gb2026002") || text.includes("vignesh")) return "Vignesh";
-  return "";
+  return SALES_EXECUTIVES.find((employee) => employee.aliases.some((alias) => text.includes(alias)))?.name || "";
+}
+
+function executiveAliases(executive = "") {
+  if (executive === "Thanga Durai") return ["Thanga Durai", "Thangadurai"];
+  return executive ? [executive] : [];
+}
+
+function salesExecutiveByName(value = "") {
+  const executive = canonicalExecutive(value);
+  return SALES_EXECUTIVES.find((employee) => employee.name === executive) || null;
+}
+
+async function salesEmployeeById(value = "") {
+  const id = String(value || "").trim().toUpperCase();
+  const account = await UserAccount.findOne({
+    role: "employee",
+    status: "active",
+    $or: [{ employeeId: id }, { userId: id }],
+  }).select("employeeId userId name department team position").lean();
+  if (account && /sales/i.test([account.department, account.team, account.position].join(" "))) {
+    return { id: String(account.employeeId || account.userId).toUpperCase(), name: account.name };
+  }
+  return SALES_EXECUTIVES.find((employee) => employee.id === id) || null;
 }
 
 function getActor(req, res) {
@@ -57,7 +94,7 @@ function scopedExecutive(req, actor) {
 function normalizeVisitBody(body = {}, actor = {}) {
   const requestedExecutive = canonicalExecutive(body.salesExecutive);
   const salesExecutive = isSalesManager(actor) ? requestedExecutive : actorExecutive(actor);
-  if (!SALES_EXECUTIVES.includes(salesExecutive)) return null;
+  if (!SALES_EXECUTIVE_NAMES.includes(salesExecutive)) return null;
   return {
     date: body.date,
     salesExecutive,
@@ -93,7 +130,7 @@ router.get("/visits", async (req, res) => {
     if (!isSalesManager(actor) && !executive) {
       return res.status(403).json({ success: false, message: "Sales work access denied." });
     }
-    const filter = executive ? { salesExecutive: executive } : {};
+    const filter = executive ? { salesExecutive: { $in: executiveAliases(executive) } } : {};
     const records = await SalesVisit.find(filter).sort({ date: -1, createdAt: -1 }).limit(1000).lean();
     return res.json({ success: true, records });
   } catch (error) {
@@ -152,11 +189,10 @@ router.get("/targets", async (req, res) => {
   try {
     const actor = getActor(req, res);
     if (!actor) return;
-    const executive = scopedExecutive(req, actor);
-    if (!isSalesManager(actor) && !executive) {
-      return res.status(403).json({ success: false, message: "Sales target access denied." });
-    }
-    const records = await SalesTarget.find(executive ? { executive } : {}).sort({ createdAt: -1 }).limit(500).lean();
+    const filter = isSalesManager(actor)
+      ? {}
+      : { $or: [{ employeeId: actorId(actor) }, { assigneeId: actorId(actor) }] };
+    const records = await SalesTarget.find(filter).sort({ createdAt: -1 }).limit(500).lean();
     return res.json({ success: true, records });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -167,9 +203,33 @@ router.post("/targets", async (req, res) => {
   try {
     const actor = getActor(req, res);
     if (!actor || !isSalesManager(actor)) return res.status(403).json({ success: false, message: "Only Sales Manager can assign targets." });
-    const executive = canonicalExecutive(req.body.executive);
-    if (!SALES_EXECUTIVES.includes(executive)) return res.status(400).json({ success: false, message: "Select Vignesh or Thangadurai only." });
-    const record = await SalesTarget.create({ ...req.body, executive });
+    const employee = await salesEmployeeById(req.body.assigneeId || req.body.employeeId)
+      || salesExecutiveByName(req.body.executive);
+    if (!employee) return res.status(400).json({ success: false, message: "Select an active sales employee." });
+    const targetValue = Number(req.body.targetValue || req.body.targetAmount) || 0;
+    const range = monthRange(req.body.month);
+    const record = await SalesTarget.findOneAndUpdate(
+      { employeeId: employee.id, targetType: COMPLETED_TARGET_TYPE, month: range.month },
+      {
+        $set: {
+          assigneeId: employee.id,
+          employeeId: employee.id,
+          employeeName: employee.name,
+          executive: employee.name,
+          targetType: COMPLETED_TARGET_TYPE,
+          targetValue,
+          targetAmount: targetValue,
+          fromDate: req.body.fromDate || range.fromDate,
+          toDate: req.body.toDate || range.toDate,
+          month: range.month,
+          year: range.year,
+          notes: req.body.notes || "",
+          assignedBy: actorId(actor),
+          assignedAt: new Date(),
+        },
+      },
+      { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true },
+    );
     return res.status(201).json({ success: true, record });
   } catch (error) {
     return res.status(400).json({ success: false, message: error.message });
@@ -180,16 +240,25 @@ router.put("/targets/:id", async (req, res) => {
   try {
     const actor = getActor(req, res);
     if (!actor || !isSalesManager(actor)) return res.status(403).json({ success: false, message: "Only Sales Manager can update targets." });
-    const executive = canonicalExecutive(req.body.executive);
-    if (!SALES_EXECUTIVES.includes(executive)) return res.status(400).json({ success: false, message: "Select Vignesh or Thangadurai only." });
+    const employee = await salesEmployeeById(req.body.assigneeId || req.body.employeeId)
+      || salesExecutiveByName(req.body.executive);
+    if (!employee) return res.status(400).json({ success: false, message: "Select an active sales employee." });
+    const targetValue = Number(req.body.targetValue || req.body.targetAmount) || 0;
+    const range = monthRange(req.body.month);
     const record = await SalesTarget.findByIdAndUpdate(
       req.params.id,
       {
-        executive,
-        targetType: req.body.targetType,
-        targetValue: req.body.targetValue,
-        fromDate: req.body.fromDate,
-        toDate: req.body.toDate,
+        assigneeId: employee.id,
+        employeeId: employee.id,
+        employeeName: employee.name,
+        executive: employee.name,
+        targetType: COMPLETED_TARGET_TYPE,
+        targetValue,
+        targetAmount: targetValue,
+        fromDate: req.body.fromDate || range.fromDate,
+        toDate: req.body.toDate || range.toDate,
+        month: range.month,
+        year: range.year,
         notes: req.body.notes,
       },
       { new: true, runValidators: true },
@@ -220,7 +289,7 @@ router.get("/notifications", async (req, res) => {
     if (!isSalesManager(actor) && !executive) {
       return res.status(403).json({ success: false, message: "Sales notification access denied." });
     }
-    const records = await SalesNotification.find(executive ? { executive } : {}).sort({ createdAt: -1 }).limit(500).lean();
+    const records = await SalesNotification.find(executive ? { executive: { $in: executiveAliases(executive) } } : {}).sort({ createdAt: -1 }).limit(500).lean();
     return res.json({ success: true, records });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -232,7 +301,7 @@ router.post("/notifications", async (req, res) => {
     const actor = getActor(req, res);
     if (!actor || !isSalesManager(actor)) return res.status(403).json({ success: false, message: "Only Sales Manager can assign notifications." });
     const executive = canonicalExecutive(req.body.executive);
-    if (!SALES_EXECUTIVES.includes(executive)) return res.status(400).json({ success: false, message: "Select Vignesh or Thangadurai only." });
+    if (!SALES_EXECUTIVE_NAMES.includes(executive)) return res.status(400).json({ success: false, message: "Select Vignesh or Thanga Durai only." });
     const record = await SalesNotification.create({ ...req.body, executive, read: false });
     return res.status(201).json({ success: true, record });
   } catch (error) {

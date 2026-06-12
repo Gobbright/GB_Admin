@@ -1,8 +1,38 @@
 import { useEffect, useState, useRef } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import Avatar3D from "../../Shared/UI/Avatar3D";
 import { showSuccessToast, showErrorToast } from "../../Shared/UI/Toast";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
+
+const EMPTY_FORM = {
+  leadDate: new Date().toISOString().slice(0, 10),
+  leadName: "",
+  contactPerson: "",
+  phone: "",
+  businessType: "",
+  companyName: "",
+  city: "",
+  address: "",
+  requirementDetails: "",
+  nextMeetingDate: "",
+  meetingNotes: "",
+  lastFollowUpNote: "",
+  status: "new",
+  sourceBy: "",
+  email: "",
+  googleMapUrl: "",
+  profilePhoto: "",
+  state: "",
+  contactNumber2: "",
+  googleMapUrl2: "",
+  areaLocality: "",
+  value: "",
+  customFields: [],
+  meetings: [],
+};
+
+const STATUS_OPTIONS = ["new", "contacted", "qualified", "negotiation", "closed", "lost"];
 
 function authHeaders(extra = {}) {
   let user = {};
@@ -22,25 +52,12 @@ function authHeaders(extra = {}) {
   };
 }
 
-function formatDate(date) {
-  if (!date) return "--";
-  return new Date(date).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-function formatTime(date) {
-  if (!date) return "--";
-  return new Date(date).toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
-}
-
 export default function SalesEmployeeLeads() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const workBasePath = location.pathname.includes("/work/")
+    ? location.pathname.split("/work/")[0] + "/work"
+    : location.pathname.replace(/\/$/, "");
   const [userInfo] = useState(() => {
     try {
       return JSON.parse(sessionStorage.getItem("gb_user")) || {};
@@ -50,21 +67,12 @@ export default function SalesEmployeeLeads() {
   });
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("leads");
   const [showForm, setShowForm] = useState(false);
   const [editingLead, setEditingLead] = useState(null);
-  const [formData, setFormData] = useState({
-    leadName: "",
-    companyName: "",
-    contactPerson: "",
-    email: "",
-    phone: "",
-    value: "",
-    status: "new",
-  });
-  const [uploading, setUploading] = useState(false);
+  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const fileInputRef = useRef(null);
+  const [exportDropdownOpen, setExportDropdownOpen] = useState(false);
 
   useEffect(() => {
     fetchLeads();
@@ -73,165 +81,195 @@ export default function SalesEmployeeLeads() {
   async function fetchLeads() {
     try {
       setLoading(true);
-      const userId = userInfo.employeeId || userInfo.userId;
-      const res = await fetch(`${API}/leads?employeeId=${userId}&ownOnly=true`, {
-        headers: authHeaders(),
-      });
-      const data = await res.json();
+      const userId = userInfo.employeeId || userInfo.userId || "";
+      const response = await fetch(`${API}/leads?employeeId=${userId}&ownOnly=true`, { headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || "Failed to load leads");
       setLeads(data.leads || []);
-    } catch (e) {
-      console.error("Failed to fetch leads:", e);
-      showErrorToast("✕ Failed to load leads");
+    } catch (error) {
+      showErrorToast(error.message);
     } finally {
       setLoading(false);
     }
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    if (!formData.leadName.trim()) {
-      showErrorToast("✕ Please enter lead name");
+  function resetForm() {
+    setEditingLead(null);
+    setFormData(EMPTY_FORM);
+    setShowForm(false);
+  }
+
+  function openCreateForm() {
+    if (showForm && !editingLead) {
+      resetForm();
       return;
     }
+    setEditingLead(null);
+    setFormData(EMPTY_FORM);
+    setShowForm(true);
+  }
 
+  function openEditForm(lead) {
+    setEditingLead(lead);
+    setFormData({
+      ...EMPTY_FORM,
+      leadDate: lead.leadDate ? String(lead.leadDate).slice(0, 10) : EMPTY_FORM.leadDate,
+      leadName: lead.leadName || "",
+      contactPerson: lead.contactPerson || "",
+      phone: lead.phone || "",
+      businessType: lead.businessType || "",
+      companyName: lead.companyName || "",
+      city: lead.city || "",
+      address: lead.address || "",
+      requirementDetails: lead.requirementDetails || "",
+      nextMeetingDate: lead.nextMeetingDate ? String(lead.nextMeetingDate).slice(0, 10) : "",
+      meetingNotes: lead.meetingNotes || "",
+      lastFollowUpNote: lead.lastFollowUpNote || "",
+      status: lead.status || "new",
+      sourceBy: lead.sourceBy || "",
+      email: lead.email || "",
+      googleMapUrl: lead.googleMapUrl || "",
+      profilePhoto: lead.profilePhoto || "",
+      state: lead.state || "",
+      contactNumber2: lead.contactNumber2 || "",
+      googleMapUrl2: lead.googleMapUrl2 || "",
+      areaLocality: lead.areaLocality || "",
+      value: lead.value || "",
+      customFields: Array.isArray(lead.customFields) ? lead.customFields : [],
+      meetings: Array.isArray(lead.meetings)
+        ? lead.meetings.map((meeting, index) => ({
+          title: meeting.title || `Meeting ${index + 1}`,
+          date: meeting.date ? String(meeting.date).slice(0, 10) : "",
+          notes: meeting.notes || "",
+        }))
+        : [],
+    });
+    setShowForm(true);
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (!formData.leadName.trim()) {
+      showErrorToast("Lead name is required");
+      return;
+    }
     try {
-      const method = editingLead ? "PUT" : "POST";
-      const url = editingLead
-        ? `${API}/leads/${editingLead._id}`
-        : `${API}/leads`;
-
-      const res = await fetch(url, {
-        method,
-        headers: {
-          ...authHeaders({ "Content-Type": "application/json" }),
-        },
-        body: JSON.stringify({
-          ...formData,
-          assignedTo: userInfo.employeeId || userInfo.userId,
-          leadId: editingLead?.leadId || `LEAD-${Date.now()}`,
-        }),
+      setSaving(true);
+      const userId = userInfo.employeeId || userInfo.userId || "";
+      const response = await fetch(editingLead ? `${API}/leads/${editingLead._id}` : `${API}/leads`, {
+        method: editingLead ? "PUT" : "POST",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ ...formData, assignedTo: userId }),
       });
-
-      const data = await res.json();
-      if (data.success || data._id) {
-        showSuccessToast(editingLead ? "✓ Lead updated!" : "✓ Lead created!");
-        setFormData({
-          leadName: "",
-          companyName: "",
-          contactPerson: "",
-          email: "",
-          phone: "",
-          value: "",
-          status: "new",
-        });
-        setEditingLead(null);
-        setShowForm(false);
-        fetchLeads();
-      } else {
-        showErrorToast("✕ Failed to save lead");
-      }
-    } catch (e) {
-      console.error("Error:", e);
-      showErrorToast("✕ Error saving lead");
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || "Failed to save lead");
+      showSuccessToast(editingLead ? "Lead updated successfully." : "Lead created successfully.");
+      resetForm();
+      fetchLeads();
+    } catch (error) {
+      showErrorToast(error.message);
+    } finally {
+      setSaving(false);
     }
   }
 
   async function deleteLead(id) {
     if (!confirm("Delete this lead?")) return;
     try {
-      const res = await fetch(`${API}/leads/${id}`, {
-        method: "DELETE",
-        headers: authHeaders(),
-      });
-      const data = await res.json();
-      if (data.success) {
-        showSuccessToast("✓ Lead deleted!");
-        fetchLeads();
-      }
-    } catch (e) {
-      showErrorToast("✕ Failed to delete lead");
+      const response = await fetch(`${API}/leads/${id}`, { method: "DELETE", headers: authHeaders() });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || "Failed to delete lead");
+      setLeads((current) => current.filter((lead) => lead._id !== id));
+      showSuccessToast("Lead deleted successfully.");
+    } catch (error) {
+      showErrorToast(error.message);
     }
   }
 
-  async function handleUploadExcel(e) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      showErrorToast("✕ File size must be less than 5MB");
-      return;
-    }
-
-    const validTypes = [
-      "application/vnd.ms-excel",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "text/csv",
-    ];
-
-    if (!validTypes.includes(file.type)) {
-      showErrorToast("✕ Only Excel and CSV files allowed");
-      return;
-    }
-
-    try {
-      setUploading(true);
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const res = await fetch(`${API}/leads/import`, {
-        method: "POST",
-        headers: authHeaders(),
-        body: formData,
-      });
-
-      const data = await res.json();
-      if (data.success) {
-        showSuccessToast(`✓ ${data.count || 0} leads imported!`);
-        fileInputRef.current.value = "";
-        fetchLeads();
-      } else {
-        showErrorToast("✕ Import failed: " + data.message);
-      }
-    } catch (e) {
-      console.error("Upload error:", e);
-      showErrorToast("✕ Upload failed");
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  async function exportLeads() {
+  async function exportToExcel() {
     try {
       setExporting(true);
-      const userId = userInfo.employeeId || userInfo.userId;
-      const res = await fetch(`${API}/leads/export?employeeId=${userId}`, {
-        headers: authHeaders(),
-      });
-
-      if (res.ok) {
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `leads-${new Date().toISOString().split("T")[0]}.xlsx`;
-        a.click();
-        URL.revokeObjectURL(url);
-        showSuccessToast("✓ Leads exported!");
+      const userId = userInfo.employeeId || userInfo.userId || "";
+      const response = await fetch(`${API}/leads/export?employeeId=${userId}&ownOnly=true`, { headers: authHeaders() });
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || `Excel export failed with status ${response.status}`);
       }
-    } catch (e) {
-      console.error("Export error:", e);
-      showErrorToast("✕ Export failed");
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("spreadsheet")) {
+        throw new Error("Invalid response format - expected Excel file");
+      }
+      const blob = await response.blob();
+      if (blob.size === 0) {
+        throw new Error("Generated Excel file is empty");
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `leads-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showSuccessToast("Leads exported to Excel successfully.");
+      setExportDropdownOpen(false);
+    } catch (error) {
+      showErrorToast(error.message || "Excel export failed");
     } finally {
       setExporting(false);
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-[#f7f7f7]">
-        <p className="font-bold text-[#666]">Loading...</p>
-      </div>
-    );
+  async function exportToPDF() {
+    try {
+      setExporting(true);
+      const userId = userInfo.employeeId || userInfo.userId || "";
+      const response = await fetch(`${API}/leads/export-pdf?employeeId=${userId}&ownOnly=true`, { headers: authHeaders() });
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || `PDF export failed with status ${response.status}`);
+      }
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/pdf")) {
+        throw new Error("Invalid response format - expected PDF file");
+      }
+      const blob = await response.blob();
+      if (blob.size === 0) {
+        throw new Error("Generated PDF is empty");
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `leads-report-${new Date().toISOString().slice(0, 10)}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showSuccessToast("Leads exported to PDF successfully.");
+      setExportDropdownOpen(false);
+    } catch (error) {
+      showErrorToast(error.message || "PDF export failed");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function updateCustomField(index, key, value) {
+    setFormData((current) => ({
+      ...current,
+      customFields: current.customFields.map((field, fieldIndex) => (
+        fieldIndex === index ? { ...field, [key]: value } : field
+      )),
+    }));
+  }
+
+  function updateMeeting(index, key, value) {
+    setFormData((current) => ({
+      ...current,
+      meetings: current.meetings.map((meeting, meetingIndex) => (
+        meetingIndex === index ? { ...meeting, [key]: value } : meeting
+      )),
+    }));
   }
 
   const statusColors = {
@@ -243,297 +281,194 @@ export default function SalesEmployeeLeads() {
     lost: "bg-red-100 text-red-700",
   };
 
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f7f7f7]">
+        <p className="font-bold text-[#666]">Loading...</p>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">My Sales Leads</h1>
-          <p className="mt-2 text-sm sm:text-base text-gray-600">Create, manage, and track your sales leads with ease</p>
-        </div>
-
-        {/* Tabs */}
-        <div className="mb-6 grid grid-cols-3 sm:grid-cols-3 gap-2 sm:gap-3">
-          <button
-            onClick={() => setActiveTab("leads")}
-            className={`px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg font-semibold text-sm sm:text-base transition-all duration-200 ${
-              activeTab === "leads"
-                ? "bg-blue-600 text-white shadow-lg"
-                : "bg-white text-gray-700 border border-gray-300 hover:border-gray-400"
-            }`}
-          >
-            <span className="block sm:hidden">Leads</span>
-            <span className="hidden sm:block">My Leads ({leads.length})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("upload")}
-            className={`px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg font-semibold text-sm sm:text-base transition-all duration-200 ${
-              activeTab === "upload"
-                ? "bg-blue-600 text-white shadow-lg"
-                : "bg-white text-gray-700 border border-gray-300 hover:border-gray-400"
-            }`}
-          >
-            <span className="block sm:hidden">Upload</span>
-            <span className="hidden sm:block">Upload Leads</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("export")}
-            className={`px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg font-semibold text-sm sm:text-base transition-all duration-200 ${
-              activeTab === "export"
-                ? "bg-blue-600 text-white shadow-lg"
-                : "bg-white text-gray-700 border border-gray-300 hover:border-gray-400"
-            }`}
-          >
-            <span className="block sm:hidden">Export</span>
-            <span className="hidden sm:block">Export Leads</span>
-          </button>
-        </div>
-
-        {/* My Leads Tab */}
-        {activeTab === "leads" && (
-          <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-            {/* Lead Form */}
-            <div className="rounded-xl bg-white p-6 shadow-md h-fit border border-gray-200">
+    <div className="min-h-screen bg-[#f7f7f7] px-4 py-6 text-[#171717] sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-black sm:text-3xl">My Sales Leads</h1>
+            <p className="mt-1 text-sm text-[#666]">{leads.length} leads stored in your account</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => navigate("/employee/workspace/work/new-lead")} className="rounded-md bg-[#e50914] px-4 py-2 text-sm font-bold text-white hover:bg-[#c80811]">
+              New Lead
+            </button>
+            <button type="button" onClick={() => navigate("/employee/workspace/work/import-lead")} className="rounded-md border border-[#19864a] bg-white px-4 py-2 text-sm font-bold text-[#12693a] hover:bg-emerald-50">
+              Import Lead
+            </button>
+            <div className="relative">
               <button
-                onClick={() => {
-                  setShowForm(!showForm);
-                  setEditingLead(null);
-                  setFormData({
-                    leadName: "",
-                    companyName: "",
-                    contactPerson: "",
-                    email: "",
-                    phone: "",
-                    value: "",
-                    status: "new",
-                  });
-                }}
-                className="w-full rounded-lg bg-green-600 px-4 py-2.5 font-semibold text-white hover:bg-green-700 transition-colors duration-200"
+                type="button"
+                onClick={() => setExportDropdownOpen(!exportDropdownOpen)}
+                disabled={exporting || leads.length === 0}
+                className="rounded-md bg-[#19864a] px-4 py-2 text-sm font-bold text-white hover:bg-[#12693a] disabled:opacity-50 flex items-center gap-2"
               >
-                {showForm ? "Close Form" : "Add New Lead"}
+                {exporting ? "Exporting..." : "📊 Export"}
+                <span className="text-xs">▼</span>
               </button>
-
-              {showForm && (
-                <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">Lead Name *</label>
-                    <input
-                      type="text"
-                      value={formData.leadName}
-                      onChange={(e) => setFormData({ ...formData, leadName: e.target.value })}
-                      placeholder="Enter lead name"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">Company</label>
-                    <input
-                      type="text"
-                      value={formData.companyName}
-                      onChange={(e) => setFormData({ ...formData, companyName: e.target.value })}
-                      placeholder="Company name"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">Contact Person</label>
-                    <input
-                      type="text"
-                      value={formData.contactPerson}
-                      onChange={(e) => setFormData({ ...formData, contactPerson: e.target.value })}
-                      placeholder="Contact name"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">Email</label>
-                    <input
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      placeholder="email@example.com"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">Phone</label>
-                    <input
-                      type="tel"
-                      value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      placeholder="+91 98765 43210"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">Value</label>
-                    <input
-                      type="number"
-                      value={formData.value}
-                      onChange={(e) => setFormData({ ...formData, value: e.target.value })}
-                      placeholder="0"
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-semibold text-gray-700 mb-2">Status</label>
-                    <select
-                      value={formData.status}
-                      onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-200 focus:outline-none transition-colors"
-                    >
-                      <option value="new">New</option>
-                      <option value="contacted">Contacted</option>
-                      <option value="qualified">Qualified</option>
-                      <option value="negotiation">Negotiation</option>
-                      <option value="closed">Closed</option>
-                      <option value="lost">Lost</option>
-                    </select>
-                  </div>
-
+              {exportDropdownOpen && !exporting && leads.length > 0 && (
+                <div className="absolute right-0 mt-1 w-48 rounded-md border border-[#ddd] bg-white shadow-lg z-10">
                   <button
-                    type="submit"
-                    className="w-full rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-700 transition-colors duration-200"
+                    type="button"
+                    onClick={exportToExcel}
+                    className="w-full px-4 py-3 text-left text-sm font-bold text-[#171717] hover:bg-[#f2f2f2] border-b border-[#eee] flex items-center gap-2"
                   >
-                    {editingLead ? "Update Lead" : "Create Lead"}
+                    📑 Export to Excel
                   </button>
-                </form>
+                  <button
+                    type="button"
+                    onClick={exportToPDF}
+                    className="w-full px-4 py-3 text-left text-sm font-bold text-[#171717] hover:bg-[#f2f2f2] flex items-center gap-2"
+                  >
+                    📄 Export to PDF
+                  </button>
+                </div>
               )}
             </div>
+          </div>
+        </div>
 
-            {/* Leads List */}
-            <div className="rounded-xl bg-white shadow-md border border-gray-200 overflow-hidden">
-              <div className="border-b border-gray-200 p-4 sm:p-6 bg-gray-50">
-                <h2 className="font-semibold text-gray-900">Your Leads</h2>
+        {showForm && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center">
+            <section className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-lg border border-[#e8e8e8] bg-white p-4 shadow-2xl">
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-bold">{editingLead ? "Edit Lead" : "Add Lead"}</h2>
+                  <p className="mt-1 text-xs text-[#777]">{editingLead ? `Lead ID: ${editingLead.leadId || "-"}` : "Lead ID will be generated automatically after save."}</p>
+                </div>
+                <button type="button" onClick={resetForm} className="rounded bg-[#f2f2f2] px-3 py-1.5 text-xs font-bold text-[#555]">Close</button>
               </div>
 
-              {leads.length === 0 ? (
-                <div className="p-8 sm:p-12 text-center">
-                  <p className="font-semibold text-gray-900">No leads yet</p>
-                  <p className="text-sm text-gray-600 mt-1">Create your first lead or upload from Excel</p>
-                </div>
-              ) : (
-                <div className="divide-y divide-gray-200 max-h-96 sm:max-h-full overflow-y-auto">
-                  {leads.map((lead) => (
-                    <div key={lead._id} className="p-4 sm:p-6 hover:bg-gray-50 transition-colors">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <Avatar3D name={lead.leadName} size="sm" />
-                            <div className="min-w-0 flex-1">
-                              <h3 className="font-semibold text-gray-900 truncate">{lead.leadName}</h3>
-                              <p className="text-xs text-gray-600 truncate">{lead.companyName || "N/A"}</p>
-                            </div>
-                          </div>
-                          <p className="mt-2 text-xs text-gray-600">
-                            {lead.contactPerson || "N/A"} • {lead.email || "N/A"}
-                          </p>
-                          <p className="mt-1 text-xs text-gray-600">Value: ₹{lead.value || "0"}</p>
-                          <div className="mt-3 flex gap-2">
-                            <button
-                              onClick={() => {
-                                setEditingLead(lead);
-                                setFormData({
-                                  leadName: lead.leadName,
-                                  companyName: lead.companyName || "",
-                                  contactPerson: lead.contactPerson || "",
-                                  email: lead.email || "",
-                                  phone: lead.phone || "",
-                                  value: lead.value || "",
-                                  status: lead.status || "new",
-                                });
-                                setShowForm(true);
-                              }}
-                              className="rounded-lg bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-200 transition-colors"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              onClick={() => deleteLead(lead._id)}
-                              className="rounded-lg bg-red-100 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-200 transition-colors"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </div>
-                        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${
-                          statusColors[lead.status] || statusColors.new
-                        }`}>
-                          {lead.status}
-                        </span>
-                      </div>
-                    </div>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <h3 className="text-sm font-bold text-[#171717]">Lead Information</h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  {[
+                    ["leadDate", "Date", "date"],
+                    ["leadName", "Client Name", "text"],
+                    ["contactPerson", "Contact Person", "text"],
+                    ["phone", "Contact Number", "tel"],
+                    ["businessType", "Business Type", "text"],
+                    ["companyName", "Business Name", "text"],
+                    ["city", "City", "text"],
+                    ["address", "Address", "text"],
+                    ["requirementDetails", "Requirement", "text"],
+                    ["nextMeetingDate", "Meeting Date", "date"],
+                    ["meetingNotes", "Meeting Notes", "text"],
+                    ["lastFollowUpNote", "Next Meeting Notes", "text"],
+                    ["sourceBy", "Source By", "text"],
+                    ["email", "Mail", "email"],
+                    ["googleMapUrl", "Google Map", "url"],
+                    ["profilePhoto", "Photo", "url"],
+                    ["state", "State", "text"],
+                    ["areaLocality", "Area/Locality", "text"],
+                    ["contactNumber2", "Contact Number 2", "tel"],
+                    ["googleMapUrl2", "Google Map URL 2", "url"],
+                  ].map(([field, label, type]) => (
+                    <input
+                      key={field}
+                      type={type}
+                      placeholder={label}
+                      value={formData[field] || ""}
+                      onChange={(event) => setFormData((current) => ({ ...current, [field]: event.target.value }))}
+                      className="rounded border border-[#ddd] px-3 py-2.5 text-sm"
+                    />
                   ))}
                 </div>
-              )}
-            </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <select
+                    value={formData.status}
+                    onChange={(event) => setFormData((current) => ({ ...current, status: event.target.value }))}
+                    className="rounded border border-[#ddd] px-3 py-2.5 text-sm"
+                  >
+                    <option value="">-- Lead Status --</option>
+                    {STATUS_OPTIONS.map((status) => <option key={status} value={status}>{status}</option>)}
+                  </select>
+                  <input
+                    type="number"
+                    placeholder="Lead Value"
+                    value={formData.value || ""}
+                    onChange={(event) => setFormData((current) => ({ ...current, value: event.target.value }))}
+                    className="rounded border border-[#ddd] px-3 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div className="flex gap-2">
+                  <button type="submit" disabled={saving || !formData.leadName.trim()} className="rounded bg-[#19864a] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+                    {saving ? "Submitting..." : editingLead ? "Update" : "Create"}
+                  </button>
+                  <button type="button" onClick={resetForm} disabled={saving} className="rounded border border-[#ddd] px-4 py-2 text-sm font-bold text-[#555] disabled:opacity-50">Cancel</button>
+                </div>
+              </form>
+            </section>
           </div>
         )}
 
-        {/* Upload Leads Tab */}
-        {activeTab === "upload" && (
-          <div className="rounded-xl bg-white p-6 sm:p-8 shadow-md border border-gray-200">
-            <h2 className="mb-6 font-semibold text-gray-900 text-lg">Upload Leads from Excel</h2>
-            <div className="rounded-lg border-2 border-dashed border-gray-300 p-8 sm:p-12 text-center hover:border-blue-400 transition-colors">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                onChange={handleUploadExcel}
-                disabled={uploading}
-                className="hidden"
-              />
-              <div>
-                <div className="text-5xl mb-4 text-blue-600">▲</div>
-                <p className="font-semibold text-gray-900 text-lg">
-                  {uploading ? "Uploading..." : "Upload Excel or CSV file"}
-                </p>
-                <p className="mt-2 text-sm text-gray-600">Max 5MB • .xlsx, .xls, or .csv</p>
-                <p className="mt-3 text-sm text-gray-500">
-                  Format: Lead Name, Company, Contact Person, Email, Phone, Value, Status
-                </p>
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={uploading}
-                  className="mt-6 rounded-lg bg-blue-600 px-6 py-2.5 font-semibold text-white hover:bg-blue-700 transition-colors duration-200 disabled:opacity-50"
-                >
-                  {uploading ? "Uploading..." : "Select File"}
-                </button>
-              </div>
-            </div>
+        <section className="overflow-hidden rounded-lg border border-[#e8e8e8] bg-white shadow-sm">
+          <div className="overflow-x-auto">
+            {leads.length === 0 ? (
+              <div className="p-10 text-center text-[#666]">No leads yet.</div>
+            ) : (
+              <table className="w-full min-w-[1200px] text-left text-sm">
+                <thead className="bg-[#171717] text-white">
+                  <tr>
+                    <th className="px-4 py-3">S.No</th>
+                    <th className="px-4 py-3">Date</th>
+                    <th className="px-4 py-3">Client Name</th>
+                    <th className="px-4 py-3">Contact Person</th>
+                    <th className="px-4 py-3">Contact Number</th>
+                    <th className="px-4 py-3">Business Type</th>
+                    <th className="px-4 py-3">Business Name</th>
+                    <th className="px-4 py-3">City</th>
+                    <th className="px-4 py-3">Address</th>
+                    <th className="px-4 py-3">Requirement</th>
+                    <th className="px-4 py-3">Meeting Date</th>
+                    <th className="px-4 py-3">Meeting Notes</th>
+                    <th className="px-4 py-3">Next Meeting Date</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Source By</th>
+                    <th className="px-4 py-3">Mail</th>
+                    <th className="px-4 py-3">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#e8e8e8]">
+                  {leads.map((lead, index) => (
+                    <tr key={lead._id} className="hover:bg-[#fafafa]">
+                      <td className="px-4 py-3">{index + 1}</td>
+                      <td className="px-4 py-3 text-xs">{lead.leadDate ? String(lead.leadDate).slice(0, 10) : "-"}</td>
+                      <td className="px-4 py-3 font-bold">{lead.leadName}</td>
+                      <td className="px-4 py-3 text-xs">{lead.contactPerson || "-"}</td>
+                      <td className="px-4 py-3 text-xs">{lead.phone || "-"}</td>
+                      <td className="px-4 py-3 text-xs">{lead.businessType || "-"}</td>
+                      <td className="px-4 py-3 text-xs">{lead.companyName || "-"}</td>
+                      <td className="px-4 py-3 text-xs">{lead.city || "-"}</td>
+                      <td className="px-4 py-3 max-w-48 truncate text-xs">{lead.address || "-"}</td>
+                      <td className="px-4 py-3 max-w-48 truncate text-xs">{lead.requirementDetails || "-"}</td>
+                      <td className="px-4 py-3 text-xs">{lead.nextMeetingDate ? String(lead.nextMeetingDate).slice(0, 10) : "-"}</td>
+                      <td className="px-4 py-3 max-w-48 truncate text-xs">{lead.meetingNotes || "-"}</td>
+                      <td className="px-4 py-3 text-xs">{lead.lastFollowUpNote || "-"}</td>
+                      <td className="px-4 py-3"><span className={`rounded px-2 py-1 text-xs font-bold ${statusColors[lead.status] || statusColors.new}`}>{lead.status}</span></td>
+                      <td className="px-4 py-3 text-xs">{lead.sourceBy || "-"}</td>
+                      <td className="px-4 py-3 text-xs truncate">{lead.email || "-"}</td>
+                      <td className="px-4 py-3 space-x-1">
+                        <button type="button" onClick={() => openEditForm(lead)} className="rounded bg-blue-100 px-2 py-1 text-xs font-bold text-blue-700">Edit</button>
+                        <button type="button" onClick={() => deleteLead(lead._id)} className="rounded bg-red-100 px-2 py-1 text-xs font-bold text-red-700">Delete</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
-        )}
-
-        {/* Export Leads Tab */}
-        {activeTab === "export" && (
-          <div className="rounded-xl bg-white p-6 sm:p-8 shadow-md border border-gray-200">
-            <h2 className="mb-6 font-semibold text-gray-900 text-lg">Export Leads to Excel</h2>
-            <div className="rounded-lg border border-gray-300 p-8 sm:p-12 text-center bg-gray-50">
-              <div className="text-5xl mb-4 text-green-600">▼</div>
-              <p className="font-semibold text-gray-900 text-lg">Export your leads to Excel</p>
-              <p className="mt-2 text-sm text-gray-600">
-                Download all your leads in Excel format for backup or sharing
-              </p>
-              <p className="mt-4 text-sm text-gray-700 font-semibold">Total Leads: <span className="text-blue-600">{leads.length}</span></p>
-              <button
-                onClick={exportLeads}
-                disabled={exporting || leads.length === 0}
-                className="mt-6 rounded-lg bg-green-600 px-6 py-2.5 font-semibold text-white hover:bg-green-700 transition-colors duration-200 disabled:opacity-50"
-              >
-                {exporting ? "Exporting..." : "Export to Excel"}
-              </button>
-              {leads.length === 0 && (
-                <p className="mt-4 text-sm text-red-600 font-semibold">No leads to export</p>
-              )}
-            </div>
-          </div>
-        )}
+        </section>
       </div>
     </div>
   );

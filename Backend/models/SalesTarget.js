@@ -4,17 +4,36 @@ const SalesTargetSchema = new mongoose.Schema(
   {
     employeeId: {
       type: String,
-      required: true,
-      unique: true,
       uppercase: true,
+    },
+    assigneeId: {
+      type: String,
+      uppercase: true,
+      index: true,
     },
     employeeName: {
       type: String,
-      required: true,
+      default: "",
     },
+    executive: {
+      type: String,
+      default: "",
+      trim: true,
+      index: true,
+    },
+    targetType: {
+      type: String,
+      enum: ["Visits", "Converted", "Follow-ups", "Proposal Sent"],
+      default: "Converted",
+    },
+    targetValue: {
+      type: Number,
+      default: 0,
+    },
+    fromDate: Date,
+    toDate: Date,
     targetAmount: {
       type: Number,
-      required: true,
       default: 0,
     },
     month: {

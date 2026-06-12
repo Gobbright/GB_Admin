@@ -2,6 +2,13 @@ import { useEffect, useState, useMemo } from "react";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
+function authHeaders(extra = {}) {
+  return {
+    ...extra,
+    Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+  };
+}
+
 function getTodayIST() {
   return new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split("T")[0];
 }
@@ -43,43 +50,6 @@ function getWorkMinutes(record) {
   const end = record.outTime || new Date();
   const total = minutesBetween(record.inTime, end);
   return Math.max(0, total - Number(record.totalBreakMinutes || 0) - Number(record.totalLunchMinutes || 0));
-}
-
-function csvValue(value) {
-  return `"${String(value ?? "").replace(/"/g, '""')}"`;
-}
-
-function downloadCSV(data, filename) {
-  const headers = [
-    "Employee ID",
-    "Employee Name",
-    "Position",
-    "Total Days Worked",
-    "Total Present",
-    "Total Absent",
-    "Total Leave",
-    "Total Work Hours",
-    "Average Daily Hours",
-  ];
-
-  const body = data.map((row) => [
-    row.employeeId,
-    row.employeeName,
-    row.position,
-    row.daysWorked,
-    row.presentDays,
-    row.absentDays,
-    row.leaveDays,
-    formatDuration(row.totalWorkMinutes),
-    formatDuration(row.totalWorkMinutes / Math.max(1, row.daysWorked)),
-  ]);
-
-  const csv = [headers, ...body].map((line) => line.map(csvValue).join(",")).join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = filename;
-  link.click();
 }
 
 export default function MonthlyReportPage() {
@@ -154,9 +124,22 @@ export default function MonthlyReportPage() {
     };
   }, [monthlyData]);
 
-  const handleExport = () => {
-    const filename = `Attendance-${selectedMonth}-${new Date().getTime()}.csv`;
-    downloadCSV(monthlyData, filename);
+  const handleExport = async () => {
+    const response = await fetch(`${API}/attendance/export`, {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        month: selectedMonth,
+        employeeIds: monthlyData.map((employee) => employee.employeeId),
+      }),
+    });
+    if (!response.ok) return;
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `Attendance-${selectedMonth}.xlsx`;
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -188,7 +171,7 @@ export default function MonthlyReportPage() {
               disabled={loading || monthlyData.length === 0}
               className="px-6 py-2 bg-green-600 text-white rounded-lg font-medium hover:bg-green-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
             >
-              📥 Export to CSV
+              Export to Excel
             </button>
           </div>
         </div>

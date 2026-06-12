@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from "react";
 import { PROFILE_PHOTOS } from "../../Shared/Data/profilePhotos";
+import { resolveAssetUrl } from "../../Shared/Data/assetUrl";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
@@ -290,7 +291,7 @@ export default function TeamAttendancePage() {
                           <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-red-50 font-bold text-[#e32028]">
                             {item.profileImage || PROFILE_PHOTOS[item.employeeId] ? (
                               <img
-                                src={item.profileImage || PROFILE_PHOTOS[item.employeeId]}
+                                src={resolveAssetUrl(item.profileImage || PROFILE_PHOTOS[item.employeeId])}
                                 alt={item.name}
                                 className="h-full w-full object-cover"
                               />

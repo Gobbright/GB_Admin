@@ -26,6 +26,16 @@ function Icon({ name }) {
   );
 }
 
+function isCreativeTeam(user = {}) {
+  return [
+    user.department,
+    user.team,
+    user.position,
+    user.designation,
+    user.reportsTo,
+  ].join(" ").toLowerCase().includes("creative");
+}
+
 export default function RoleWorkspace({ config }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -42,12 +52,13 @@ export default function RoleWorkspace({ config }) {
     ? `${activeUser.adminType === "hr" ? "HR" : activeUser.adminType[0].toUpperCase() + activeUser.adminType.slice(1)} - ${activeUser.name}`
     : config.title;
   const isManager = activeUser.adminType === "manager";
-  const isSalesManager = (activeUser.employeeId || activeUser.userId) === "SALES001";
+  const isSalesManager = ["SALES001", "CRM001"].includes(activeUser.employeeId || activeUser.userId);
   const hasFullAdminAccess = activeUser.role === "admin"
     && ["admin", "hr", "administrative"].includes(activeUser.adminType || "");
   const hasSuperAdminWorkspaceAccess = activeUser.role === "super_admin" || hasFullAdminAccess;
   const isDelegatedCategoryOne = activeUser.role === "admin"
     && ["hr", "administrative"].includes(activeUser.adminType || "");
+  const canUseVideos = activeUser.role === "super_admin" || isCreativeTeam(activeUser);
   const visibleSections = config.sections.filter((section) => (
     !(section.hideForManagers && isManager)
     && !(section.fullAdminOnly && !hasFullAdminAccess)
@@ -56,6 +67,7 @@ export default function RoleWorkspace({ config }) {
     && !(section.crmSalesOnly && !["CRM001", "SALES001"].includes(activeUser.employeeId || activeUser.userId))
     && !(section.delegatedOnly && !isDelegatedCategoryOne)
     && !(section.approvalAccessOnly && activeUser.role !== "super_admin" && !isDelegatedCategoryOne)
+    && !(section.creativeOnly && !canUseVideos)
   ));
 
   useEffect(() => {
@@ -66,6 +78,10 @@ export default function RoleWorkspace({ config }) {
   }, [config.role, hasSuperAdminWorkspaceAccess, navigate]);
 
   useEffect(() => {
+    if (!config.sections.some((section) => section.id === "overview")) {
+      setSummary({});
+      return undefined;
+    }
     const controller = new AbortController();
     const employeeId = sessionStorage.getItem("gb_employee_id") || "";
     const params = new URLSearchParams({ role: config.role });

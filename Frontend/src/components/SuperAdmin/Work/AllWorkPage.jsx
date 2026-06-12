@@ -76,7 +76,7 @@ export default function AllWorkPage({ view = "all" }) {
         const [peopleData, workData, reportData] = await Promise.all([
           fetch(`${API}/employees/users/all`, { signal: controller.signal }).then((response) => response.json()),
           fetch(`${API}/resources/work`, { headers: authHeaders(), signal: controller.signal }).then((response) => response.json()),
-          fetch(`${API}/resources/reports?type=daily`, { signal: controller.signal }).then((response) => response.json()),
+          fetch(`${API}/resources/reports?type=daily`, { headers: authHeaders(), signal: controller.signal }).then((response) => response.json()),
         ]);
         if (!workData.success) throw new Error(workData.message || "Unable to load work records.");
         setPeople((peopleData.users || []).filter(isWorkPerson));
@@ -136,7 +136,7 @@ export default function AllWorkPage({ view = "all" }) {
   async function markReviewed(report) {
     await fetch(`${API}/resources/reports/${report._id}`, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
       body: JSON.stringify({
         status: "reviewed",
         reviewedBy: "SUPER_ADMIN",
