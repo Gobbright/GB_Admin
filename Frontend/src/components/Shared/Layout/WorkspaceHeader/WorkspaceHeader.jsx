@@ -98,7 +98,7 @@ export default function WorkspaceHeader({
       </div>
 
       <div ref={controlsRef} className="relative flex shrink-0 items-center gap-2">
-        <NotificationCenter />
+        {activeUser.role === "super_admin" ? <NotificationCenter /> : null}
 
         <button
           type="button"
@@ -156,7 +156,7 @@ export default function WorkspaceHeader({
         ) : null}
 
         {openPanel === "profile" ? (
-          <section className="fixed right-4 top-20 z-[9999] w-[min(19rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#e8e8e8] bg-white shadow-2xl">
+          <section className="fixed right-4 top-[4.75rem] z-[99999] w-[min(19rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#e8e8e8] bg-white shadow-2xl sm:top-20">
             <div className="flex items-center gap-3 border-b border-red-100 bg-red-50/70 p-4">
               <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#171717] text-base font-black text-white shadow-md">
                 {photo ? <img src={photo} alt={`${displayName} profile`} className="h-full w-full object-cover" /> : initials}

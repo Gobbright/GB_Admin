@@ -1,16 +1,20 @@
 const router = require("express").Router();
 const SalesNotification = require("../models/SalesNotification");
+const { readAuthToken } = require("../utils/authToken");
 
 function getEmployeeId(req) {
-  return String(req.headers["x-user-id"] || "").trim().toUpperCase();
+  const actor = readAuthToken(req);
+  return String(actor?.employeeId || actor?.userId || req.headers["x-user-id"] || "").trim().toUpperCase();
 }
 
 function getEmployeeName(req) {
-  return String(req.headers["x-user-name"] || "").trim();
+  const actor = readAuthToken(req);
+  return String(actor?.name || req.headers["x-user-name"] || "").trim();
 }
 
 function getUserRole(req) {
-  return String(req.headers["x-user-role"] || "").trim().toLowerCase();
+  const actor = readAuthToken(req);
+  return String(actor?.role || req.headers["x-user-role"] || "").trim().toLowerCase();
 }
 
 function escapeRegex(value) {

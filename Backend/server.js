@@ -3,6 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
 const cron = require("node-cron");
+const path = require("path");
 
 const authRoutes = require("./routes/auth");
 const attendanceRoutes = require("./routes/attendance");
@@ -76,6 +77,15 @@ app.get("/api/db-status", async (_, res) => {
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
+});
+
+const frontendDistPath = path.resolve(__dirname, "../Frontend/dist");
+app.use(express.static(frontendDistPath));
+app.get("*", (req, res, next) => {
+  if (req.path.startsWith("/api/")) return next();
+  return res.sendFile(path.join(frontendDistPath, "index.html"), (error) => {
+    if (error) next();
+  });
 });
 
 function startCronJobs() {

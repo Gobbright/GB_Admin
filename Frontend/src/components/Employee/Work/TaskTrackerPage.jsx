@@ -34,14 +34,17 @@ function departmentName(identity) {
 }
 
 const VIEW_TO_PAGE = {
-  notifications: "notifications",
+  notifications: "today-work",
   progress: "progress",
   "follow-up": "follow-up",
   pending: "pending",
-  "my-visits": "my-visits",
+  "my-visits": "close-won",
   "new-entry": "new-entry",
   target: "target",
   "my-leads": "my-leads",
+  "close-won": "close-won",
+  "close-lost": "close-lost",
+  reports: "reports",
 };
 
 export default function TaskTrackerPage({ view = "assigned" }) {

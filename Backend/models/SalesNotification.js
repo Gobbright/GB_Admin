@@ -7,7 +7,7 @@ const salesNotificationSchema = new mongoose.Schema(
     senderId: { type: String, default: "", trim: true, uppercase: true },
     type: {
       type: String,
-      enum: ["general", "work_assigned", "work_completed", "report_submitted", "approval_requested", "lead_assigned"],
+      enum: ["general", "work_assigned", "work_completed", "report_submitted", "approval_requested", "lead_assigned", "leave_submitted", "leave_manager_approved", "leave_approved", "leave_rejected", "follow_up_due"],
       default: "general",
       index: true,
     },

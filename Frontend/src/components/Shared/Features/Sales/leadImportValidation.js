@@ -8,11 +8,30 @@ function rowDuplicateKeys(row) {
   return phone.length === 10 ? [`phone:${phone}`] : [];
 }
 
+export const LEAD_STATUS_OPTIONS = [
+  ["follow_up_1", "Follow Up 1"],
+  ["close_won", "Close Won"],
+  ["close_lost", "Close Lost"],
+];
+
+const ALLOWED_LEAD_STATUSES = new Set(LEAD_STATUS_OPTIONS.map(([value]) => value));
+
+function normalizedLeadStatus(value) {
+  const status = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return ["follow_up", "followup", "follow_up_2", "follow_up_3", "follow_up_4"].includes(status)
+    ? "follow_up_1"
+    : status;
+}
+
 function validateRow(row) {
   const errors = [];
   const phone = normalizedPhone(row.phone);
+  const status = normalizedLeadStatus(row.status || row.statusAction);
 
   if (phone.length !== 10) errors.push("Contact number must contain exactly 10 digits.");
+  if (!ALLOWED_LEAD_STATUSES.has(status)) {
+    errors.push("Lead status must be Follow Up 1, Close Won, or Close Lost.");
+  }
   return errors;
 }
 

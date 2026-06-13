@@ -2,6 +2,7 @@ const SalesNotification = require("../models/SalesNotification");
 const UserAccount = require("../models/UserAccount");
 
 function accountId(account = {}) {
+  if (!account) return "";
   return String(account.employeeId || account.userId || "").trim().toUpperCase();
 }
 
@@ -40,7 +41,10 @@ async function notifyRole(role, notification) {
   const accounts = await UserAccount.find({ role, status: "active" })
     .select("employeeId userId")
     .lean();
-  return Promise.all(accounts.map((account) => createNotification({
+  const recipients = accounts.length || role !== "super_admin"
+    ? accounts
+    : [{ employeeId: "GB-SA-001", userId: "GB-SA-001" }];
+  return Promise.all(recipients.map((account) => createNotification({
     ...notification,
     recipientId: accountId(account),
     recipientRole: role,

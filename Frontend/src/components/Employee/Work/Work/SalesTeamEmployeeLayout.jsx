@@ -13,12 +13,13 @@ const WORK_LABELS = {
   ready: "Ready",
 };
 const TABS = [
-  { to: "notifications", path: "my-all-work", label: "Assigned", icon: "list" },
-  { to: "progress", path: "progress", label: "Progress", icon: "progress" },
-  { to: "follow-up", path: "follow-up", label: "Follow-up", icon: "follow" },
+  { to: "today-work", path: "today-works", label: "Today Works", icon: "list" },
+  { to: "follow-up", path: "follow-up", label: "Follow Ups", icon: "follow" },
   { to: "pending", path: "pending", label: "Pending", icon: "clock" },
-  { to: "my-visits", path: "report", label: "Completed", icon: "report" },
-  { to: "target", path: "target", label: "Target", icon: "target" },
+  { to: "close-won", path: "close-won", label: "Close Won", icon: "won" },
+  { to: "close-lost", path: "close-lost", label: "Close Lost", icon: "lost" },
+  { to: "target", path: "target", label: "Targets", icon: "target" },
+  { to: "reports", path: "reports", label: "Reports", icon: "report" },
 ];
 const ICONS = {
   list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
@@ -27,6 +28,9 @@ const ICONS = {
   clock: "M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z",
   report: "M4 19.5V4.5A2.5 2.5 0 016.5 2H20v20H6.5A2.5 2.5 0 014 19.5zm4-12h8M8 11h8M8 14.5h5",
   target: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 17a5 5 0 100-10 5 5 0 000 10zM12 13a1 1 0 100-2 1 1 0 000 2z",
+  won: "M5 13l4 4L19 7",
+  lost: "M6 18L18 6M6 6l12 12",
+  map: "M12 21s7-4.4 7-11a7 7 0 10-14 0c0 6.6 7 11 7 11zM12 13a3 3 0 100-6 3 3 0 000 6z",
   leads: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
 };
 
@@ -90,8 +94,92 @@ function offsetDateKey(offsetDays = 0) {
   return date.toLocaleDateString("en-CA");
 }
 
+function startOfWeek(date = new Date()) {
+  const copy = new Date(date);
+  const day = copy.getDay() || 7;
+  copy.setHours(0, 0, 0, 0);
+  copy.setDate(copy.getDate() - day + 1);
+  return copy;
+}
+
+function reportDateValue(lead) {
+  return lead.lastFollowUpAt || lead.completedAt || lead.assignedAt || lead.updatedAt || lead.createdAt || lead.leadDate;
+}
+
+function isCurrentWeek(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return false;
+  const start = startOfWeek();
+  const end = new Date(start);
+  end.setDate(start.getDate() + 7);
+  return date >= start && date < end;
+}
+
+function isCurrentMonth(value) {
+  const date = new Date(value);
+  const now = new Date();
+  return !Number.isNaN(date.getTime()) && date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+}
+
 function workDateKey(lead) {
   return dateKey(lead.assignedAt || lead.leadDate || lead.createdAt || lead.updatedAt);
+}
+
+function followUpDateKey(lead) {
+  return dateKey(lead.nextMeetingDate || lead.followUpDate || lead.updatedAt);
+}
+
+function mainDateValue(lead) {
+  return lead.nextMeetingDate || lead.assignedAt || lead.leadDate || lead.updatedAt || lead.createdAt;
+}
+
+function cityAreaText(lead) {
+  const city = String(lead.city || "").trim();
+  const area = String(lead.areaLocality || "").trim();
+  if (city && area && city.toLowerCase() !== area.toLowerCase()) return `${city} / ${area}`;
+  return city || area || "-";
+}
+
+function dateRangeText(leads) {
+  const dates = leads
+    .map((lead) => mainDateValue(lead))
+    .filter(Boolean)
+    .map((value) => new Date(value))
+    .filter((date) => !Number.isNaN(date.getTime()))
+    .sort((a, b) => a - b);
+  if (!dates.length) return "No date range";
+  return `${formatDate(dates[0])} to ${formatDate(dates[dates.length - 1])}`;
+}
+
+function isIncompleteWork(lead) {
+  return lead.status !== "closed" && lead.status !== "lost" && lead.workStatus !== "completed";
+}
+
+function uniqueLeads(leads) {
+  return [...new Map(leads.map((lead) => [lead._id, lead])).values()];
+}
+
+function isAdminOrCrmAssignedLead(lead, employeeId = "") {
+  const assignedBy = String(lead.assignedBy || "").trim().toUpperCase();
+  const currentEmployee = String(employeeId || "").trim().toUpperCase();
+  const source = `${lead.assignedBy || ""} ${lead.createdBy || ""} ${lead.createdByName || ""} ${lead.assignedByName || ""}`.toLowerCase();
+  return source.includes("super") || source.includes("crm") || source.includes("manager") || (assignedBy && assignedBy !== currentEmployee);
+}
+
+function assignedSourceText(lead) {
+  return `${lead.assignedBy || ""} ${lead.createdBy || ""} ${lead.createdByName || ""} ${lead.assignedByName || ""}`.toLowerCase();
+}
+
+function isSuperAdminOrCrmAssignedLead(lead, employeeId = "") {
+  const assignedBy = String(lead.assignedBy || "").trim().toUpperCase();
+  const currentEmployee = String(employeeId || "").trim().toUpperCase();
+  const source = assignedSourceText(lead);
+  return source.includes("super") || source.includes("crm") || ["SUPER_ADMIN", "CRM001", "SALES001"].includes(assignedBy) || (assignedBy && assignedBy !== currentEmployee && assignedBy.includes("CRM"));
+}
+
+function isManagerAssignedLead(lead, employeeId = "") {
+  const source = assignedSourceText(lead);
+  return source.includes("manager") && !isSuperAdminOrCrmAssignedLead(lead, employeeId);
 }
 
 async function exportLeadsExcel(leads, filename) {
@@ -116,33 +204,164 @@ async function exportLeadsExcel(leads, filename) {
   }
 }
 
-function exportLeadsPdf(leads, title) {
-  const rows = leads.map((lead) => `
+function escapeHtml(value) {
+  return String(value || "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+function sectionRowsHtml(leads) {
+  return leads.map((lead) => `
     <tr>
-      <td>${lead.leadName || "-"}</td>
-      <td>${lead.phone || "-"}</td>
-      <td>${lead.contactNumber2 || "-"}</td>
-      <td>${lead.address || "-"}</td>
-      <td>${lead.requirementDetails || "-"}</td>
-      <td>${lead.status || "-"}</td>
-      <td>${WORK_LABELS[lead.workStatus] || lead.workStatus || "-"}</td>
+      <td><strong>${escapeHtml(lead.leadName || "-")}</strong><small>${escapeHtml(lead.companyName || lead.city || "")}</small></td>
+      <td>${escapeHtml(lead.phone || "-")}<small>${escapeHtml(lead.contactNumber2 || "")}</small></td>
+      <td>${escapeHtml(cityAreaText(lead))}<small>${escapeHtml(lead.address || lead.googleMapUrl || "")}</small></td>
+      <td>${escapeHtml(lead.requirementDetails || "-")}</td>
+      <td>${escapeHtml(lead.meetingNotes || lead.lastFollowUpNote || "-")}</td>
+      <td>${escapeHtml(formatDate(mainDateValue(lead)))}</td>
+      <td>${escapeHtml(lead.workStatus || lead.status || "-")}</td>
     </tr>
+  `).join("");
+}
+
+function exportLeadSectionsExcel(sections, filename) {
+  const html = `
+    <html><head><meta charset="UTF-8"></head><body>
+      <table border="1">
+        <tr><th colspan="7" style="background:#e32028;color:#fff;font-size:18px;">Today Works</th></tr>
+        ${sections.map((section) => `
+          <tr><th colspan="7" style="background:#171717;color:#fff;">${escapeHtml(section.title)} - ${section.leads.length} work</th></tr>
+          <tr style="background:#f2f2f2;font-weight:bold;">
+            <th>Lead</th><th>Phone</th><th>City / Address</th><th>Requirement</th><th>Notes</th><th>Date</th><th>Status</th>
+          </tr>
+          ${section.leads.length ? sectionRowsHtml(section.leads) : "<tr><td colspan='7'>No data</td></tr>"}
+        `).join("")}
+      </table>
+    </body></html>
+  `;
+  const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename.replace(/\.xlsx$/i, ".xls");
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportLeadsPdf(leads, title) {
+  const statusCounts = leads.reduce((counts, lead) => {
+    const key = lead.status || "new";
+    counts[key] = (counts[key] || 0) + 1;
+    return counts;
+  }, {});
+  const statusTone = (status) => {
+    if (status === "closed") return "won";
+    if (status === "lost") return "lost";
+    if (status === "negotiation" || status === "qualified") return "warm";
+    return "cool";
+  };
+  const rows = leads.map((lead) => `
+    <tr class="${statusTone(lead.status)}">
+      <td><strong>${escapeHtml(lead.leadName || "-")}</strong><small>${escapeHtml(lead.companyName || lead.city || "")}</small></td>
+      <td>${escapeHtml(lead.phone || "-")}<small>${escapeHtml(lead.contactNumber2 || "")}</small></td>
+      <td>${escapeHtml(cityAreaText(lead))}<small>${escapeHtml(lead.address || lead.googleMapUrl || "")}</small></td>
+      <td>${escapeHtml(lead.requirementDetails || "-")}</td>
+      <td>${escapeHtml(lead.meetingNotes || lead.lastFollowUpNote || "-")}</td>
+      <td><span class="pill ${statusTone(lead.status)}">${escapeHtml(lead.status || "-")}</span></td>
+    </tr>
+  `).join("");
+  const summary = Object.entries(statusCounts).map(([status, count]) => `
+    <div class="card ${statusTone(status)}">
+      <span>${escapeHtml(status)}</span>
+      <strong>${count}</strong>
+    </div>
   `).join("");
   const win = window.open("", "_blank", "width=1200,height=800");
   if (!win) return;
   win.document.write(`
     <html><head><title>${title}</title><style>
-    @page{size:A4 landscape;margin:10mm}
+    @page{size:A4 landscape;margin:9mm}
     *{box-sizing:border-box}
-    body{font-family:Arial,sans-serif;color:#171717;margin:0;padding:12px}
-    h1{font-size:18px;margin:0 0 12px}
-    table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:10px}
-    th,td{border:1px solid #ddd;padding:6px;text-align:left;vertical-align:top;word-break:break-word;overflow-wrap:anywhere}
-    th{background:#f5f5f5}
-    @media(max-width:700px){body{padding:8px}table{font-size:9px}th,td{padding:4px}}
-    </style></head><body><h1>${title}</h1><table><thead><tr>
-    <th>Lead</th><th>Phone</th><th>Contact 2</th><th>Address</th><th>Requirement</th><th>Lead Status</th><th>Client Status</th>
-    </tr></thead><tbody>${rows || "<tr><td colspan='7'>No data</td></tr>"}</tbody></table></body></html>
+    body{font-family:Arial,sans-serif;color:#171717;margin:0;background:#f7f7f7;padding:14px}
+    .report{background:#fff;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden}
+    header{background:linear-gradient(135deg,#e32028,#171717);color:#fff;padding:18px 20px}
+    h1{font-size:22px;margin:0;font-weight:900}
+    .meta{margin-top:6px;font-size:11px;opacity:.9}
+    .cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:14px;background:#fff}
+    .card{border-radius:8px;padding:10px;border:1px solid #e5e7eb}
+    .card span{display:block;text-transform:uppercase;font-size:9px;font-weight:900;color:#555}
+    .card strong{display:block;margin-top:4px;font-size:20px}
+    .card.cool{background:#eff6ff}.card.warm{background:#fffbeb}.card.won{background:#ecfdf5}.card.lost{background:#fef2f2}
+    .table-wrap{padding:0 14px 14px;overflow-x:auto}
+    table{border-collapse:separate;border-spacing:0;width:100%;min-width:980px;table-layout:fixed;font-size:10px}
+    th{background:#171717;color:#fff;padding:9px 7px;text-align:left;vertical-align:middle;border-right:1px solid #333}
+    td{border-right:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;padding:8px 7px;text-align:left;vertical-align:top;word-break:break-word;overflow-wrap:anywhere;background:#fff}
+    tr:nth-child(even) td{background:#fff7ed}
+    tr.won td{background:#f0fdf4}
+    tr.lost td{background:#fff1f2}
+    small{display:block;margin-top:3px;color:#666;font-size:9px;line-height:1.3}
+    .pill{display:inline-block;border-radius:999px;padding:4px 8px;font-size:9px;font-weight:900;text-transform:uppercase}
+    .pill.cool{background:#dbeafe;color:#1d4ed8}.pill.warm{background:#fef3c7;color:#b45309}.pill.won{background:#d1fae5;color:#047857}.pill.lost{background:#fee2e2;color:#b91c1c}
+    .empty{padding:30px;text-align:center;color:#777;font-weight:700}
+    @media(max-width:700px){body{padding:8px}.cards{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px}header{padding:14px}h1{font-size:18px}.table-wrap{padding:0 8px 8px}table{font-size:9px;min-width:820px}th,td{padding:6px 5px}}
+    @media print{body{background:#fff;padding:0}.report{border:0;border-radius:0}.table-wrap{overflow:visible}.cards{grid-template-columns:repeat(5,minmax(0,1fr))}}
+    </style></head><body>
+      <section class="report">
+        <header>
+          <h1>${escapeHtml(title)}</h1>
+          <div class="meta">Generated ${new Date().toLocaleString("en-IN")} | Total records: ${leads.length}</div>
+        </header>
+        <div class="cards">
+          <div class="card cool"><span>Total</span><strong>${leads.length}</strong></div>
+          ${summary}
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr>
+            <th>Lead</th><th>Phone</th><th>City / Address</th><th>Requirement</th><th>Notes</th><th>Status</th>
+          </tr></thead><tbody>${rows || "<tr><td colspan='6' class='empty'>No data</td></tr>"}</tbody></table>
+        </div>
+      </section>
+    </body></html>
+  `);
+  win.document.close();
+  win.focus();
+  win.print();
+}
+
+function exportLeadSectionsPdf(sections, title) {
+  const total = sections.reduce((sum, section) => sum + section.leads.length, 0);
+  const body = sections.map((section) => `
+    <section class="block">
+      <h2>${escapeHtml(section.title)} <span>${section.leads.length} work</span></h2>
+      <table><thead><tr>
+        <th>Lead</th><th>Phone</th><th>City / Address</th><th>Requirement</th><th>Notes</th><th>Date</th><th>Status</th>
+      </tr></thead><tbody>${section.leads.length ? sectionRowsHtml(section.leads) : "<tr><td colspan='7' class='empty'>No data</td></tr>"}</tbody></table>
+    </section>
+  `).join("");
+  const win = window.open("", "_blank", "width=1200,height=800");
+  if (!win) return;
+  win.document.write(`
+    <html><head><title>${escapeHtml(title)}</title><style>
+    @page{size:A4 landscape;margin:9mm}
+    *{box-sizing:border-box}
+    body{font-family:Arial,sans-serif;color:#171717;margin:0;background:#f7f7f7;padding:14px}
+    header{background:linear-gradient(135deg,#e32028,#171717);color:#fff;padding:18px 20px;border-radius:10px 10px 0 0}
+    h1{font-size:22px;margin:0;font-weight:900}.meta{margin-top:6px;font-size:11px;opacity:.9}
+    .block{background:#fff;border:1px solid #e5e7eb;margin-top:12px;padding:12px;border-radius:10px;break-inside:avoid}
+    h2{margin:0 0 10px;font-size:15px;font-weight:900;color:#171717}h2 span{float:right;border-radius:999px;background:#fee2e2;color:#b91c1c;padding:4px 8px;font-size:10px}
+    table{border-collapse:separate;border-spacing:0;width:100%;min-width:980px;table-layout:fixed;font-size:10px}
+    th{background:#171717;color:#fff;padding:8px 6px;text-align:left;border-right:1px solid #333}
+    td{border-right:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;padding:7px 6px;vertical-align:top;word-break:break-word;overflow-wrap:anywhere;background:#fff}
+    tr:nth-child(even) td{background:#fff7ed}small{display:block;margin-top:3px;color:#666;font-size:9px}.empty{text-align:center;color:#777;font-weight:700}
+    @media(max-width:700px){body{padding:8px}table{font-size:9px;min-width:820px}th,td{padding:6px 5px}h1{font-size:18px}}
+    @media print{body{background:#fff;padding:0}.block{break-inside:avoid}}
+    </style></head><body>
+      <header><h1>${escapeHtml(title)}</h1><div class="meta">Generated ${new Date().toLocaleString("en-IN")} | Total records: ${total}</div></header>
+      ${body}
+    </body></html>
   `);
   win.document.close();
   win.focus();
@@ -178,7 +397,13 @@ function currentMonthTarget() {
   };
 }
 
-function LeadRows({ leads, emptyText, onEdit, onMove, onFollowUp, movingLeadAction }) {
+function outcomeNoteLabel(lead) {
+  if (lead?.status === "closed") return "Close Won Notes";
+  if (lead?.status === "lost") return "Close Lost Notes";
+  return "Follow-up Notes";
+}
+
+function LeadRows({ leads, emptyText, onEdit, onView, onMove, onFollowUp, movingLeadAction, readOnlyActions = false }) {
   if (!leads.length) {
     return <div className="rounded-md border border-gray-200 bg-white p-10 text-center text-sm font-semibold text-gray-500">{emptyText}</div>;
   }
@@ -186,7 +411,7 @@ function LeadRows({ leads, emptyText, onEdit, onMove, onFollowUp, movingLeadActi
     <div className="border border-gray-200 bg-white shadow-sm">
       <div className="grid gap-3 p-3 md:hidden">
         {leads.map((lead) => (
-          <article key={`mobile-${lead._id}`} className="rounded-lg border border-gray-200 p-3">
+          <article key={`mobile-${lead._id}`} className="animate-scale-in rounded-lg border border-gray-200 p-3 transition hover:-translate-y-0.5 hover:shadow-md">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate font-bold text-gray-950">{lead.leadName}</p>
@@ -202,20 +427,27 @@ function LeadRows({ leads, emptyText, onEdit, onMove, onFollowUp, movingLeadActi
                 Follow-up {lead.followUpStage || 1}/5: {lead.lastFollowUpNote || "No note"}
               </p>
             ) : null}
+            {(lead.status === "closed" || lead.status === "lost") ? (
+              <div className={`mt-2 rounded px-2 py-2 text-xs font-bold ${lead.status === "closed" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
+                <p>{outcomeNoteLabel(lead)}</p>
+                <p className="mt-1 font-semibold text-gray-700">{lead.lastFollowUpNote || lead.meetingNotes || "No notes added."}</p>
+              </div>
+            ) : null}
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => onEdit(lead)} className="rounded bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">Edit</button>
-              {lead.workStatus !== "in_process" && lead.workStatus !== "completed" ? (
+              {onView ? <button type="button" onClick={() => onView(lead)} className="rounded bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">View</button> : null}
+              {!readOnlyActions ? <button type="button" onClick={() => onEdit(lead)} className="rounded bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-700">Update</button> : null}
+              {!readOnlyActions && lead.workStatus !== "in_process" && lead.workStatus !== "completed" ? (
                 <button type="button" onClick={() => onMove(lead, "in_process")} className="rounded bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-700">Progress</button>
               ) : null}
-              {lead.workStatus !== "completed" ? (
-                <button type="button" onClick={() => onFollowUp(lead, Math.min(5, Math.max(1, Number(lead.followUpStage || 0) + 1)))} className="rounded bg-violet-100 px-3 py-1.5 text-xs font-bold text-violet-700">
-                  Follow-up {Math.min(5, Math.max(1, Number(lead.followUpStage || 0) + 1))}
+              {!readOnlyActions && lead.workStatus !== "completed" ? (
+                <button type="button" onClick={() => onFollowUp(lead, Math.min(3, Math.max(1, Number(lead.followUpStage || 0) + 1)))} className="rounded bg-violet-100 px-3 py-1.5 text-xs font-bold text-violet-700">
+                  Follow-up {Math.min(3, Math.max(1, Number(lead.followUpStage || 0) + 1))}
                 </button>
               ) : null}
-              {lead.workStatus !== "pending" && lead.workStatus !== "completed" ? (
+              {!readOnlyActions && lead.workStatus !== "pending" && lead.workStatus !== "completed" ? (
                 <button type="button" onClick={() => onMove(lead, "pending")} className="rounded bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800">Pending</button>
               ) : null}
-              {lead.workStatus !== "completed" ? (
+              {!readOnlyActions && lead.workStatus !== "completed" ? (
                 <button type="button" onClick={() => onMove(lead, "completed")} className="rounded bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-700">Complete</button>
               ) : null}
             </div>
@@ -230,14 +462,13 @@ function LeadRows({ leads, emptyText, onEdit, onMove, onFollowUp, movingLeadActi
             <th className="px-4 py-3">Contact</th>
             <th className="px-4 py-3">Address / Requirement</th>
             <th className="px-4 py-3">Lead Status</th>
-            <th className="px-4 py-3">Client Status</th>
-            <th className="px-4 py-3">Follow-up</th>
-            <th className="px-4 py-3">Action</th>
+              <th className="px-4 py-3">Notes</th>
+            <th className="px-4 py-3">{readOnlyActions ? "View" : "Action"}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-100">
           {leads.map((lead) => (
-            <tr key={lead._id} className={movingLeadAction?.startsWith(`${lead._id}:`) ? "opacity-70" : ""}>
+            <tr key={lead._id} className={`transition hover:bg-gray-50 ${movingLeadAction?.startsWith(`${lead._id}:`) ? "opacity-70" : ""}`}>
               <td className="px-4 py-3">
                 <p className="font-bold text-gray-950">{lead.leadName}</p>
                 <p className="text-xs text-gray-500">{lead.companyName || lead.city || "-"}</p>
@@ -252,15 +483,17 @@ function LeadRows({ leads, emptyText, onEdit, onMove, onFollowUp, movingLeadActi
                 {lead.googleMapUrl ? <a className="text-xs font-bold text-blue-700 underline" href={lead.googleMapUrl} target="_blank" rel="noreferrer">Google Map</a> : null}
               </td>
               <td className="px-4 py-3"><span className={`rounded px-2 py-1 text-xs font-bold ${statusClass(lead.status)}`}>{lead.status || "new"}</span></td>
-              <td className="px-4 py-3"><span className={`rounded px-2 py-1 text-xs font-bold ${statusClass(lead.workStatus)}`}>{WORK_LABELS[lead.workStatus] || "Assigned"}</span></td>
               <td className="max-w-xs px-4 py-3">
-                <p className="font-bold text-violet-700">{lead.followUpStage ? `${lead.followUpStage}/5` : "-"}</p>
+                <p className={`font-bold ${lead.status === "closed" ? "text-emerald-700" : lead.status === "lost" ? "text-red-700" : "text-violet-700"}`}>
+                  {lead.status === "closed" || lead.status === "lost" ? outcomeNoteLabel(lead) : lead.followUpStage ? `${lead.followUpStage}/5` : "-"}
+                </p>
                 <p className="truncate text-xs text-gray-500">{lead.lastFollowUpNote || "-"}</p>
               </td>
               <td className="px-4 py-3">
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => onEdit(lead)} className="rounded bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">Edit</button>
-                  {lead.workStatus !== "in_process" && lead.workStatus !== "completed" && (
+                  {onView ? <button type="button" onClick={() => onView(lead)} className="rounded bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">View</button> : null}
+                  {!readOnlyActions ? <button type="button" onClick={() => onEdit(lead)} className="rounded bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-700">Update</button> : null}
+                  {!readOnlyActions && lead.workStatus !== "in_process" && lead.workStatus !== "completed" && (
                     <button
                       type="button"
                       onClick={() => onMove(lead, "in_process")}
@@ -270,7 +503,7 @@ function LeadRows({ leads, emptyText, onEdit, onMove, onFollowUp, movingLeadActi
                       {movingLeadAction === `${lead._id}:in_process` ? "Submitting..." : "Start"}
                     </button>
                   )}
-                  {lead.workStatus !== "pending" && lead.workStatus !== "completed" && (
+                  {!readOnlyActions && lead.workStatus !== "pending" && lead.workStatus !== "completed" && (
                     <button
                       type="button"
                       onClick={() => onMove(lead, "pending")}
@@ -280,7 +513,7 @@ function LeadRows({ leads, emptyText, onEdit, onMove, onFollowUp, movingLeadActi
                       {movingLeadAction === `${lead._id}:pending` ? "Submitting..." : "Pending"}
                     </button>
                   )}
-                  {lead.workStatus !== "completed" ? [1, 2, 3, 4, 5].map((stage) => (
+                  {!readOnlyActions && lead.workStatus !== "completed" ? [1, 2, 3, 4, 5].map((stage) => (
                     <button
                       key={stage}
                       type="button"
@@ -293,7 +526,7 @@ function LeadRows({ leads, emptyText, onEdit, onMove, onFollowUp, movingLeadActi
                       F{stage}
                     </button>
                   )) : null}
-                  {lead.workStatus !== "completed" && (
+                  {!readOnlyActions && lead.workStatus !== "completed" && (
                     <button
                       type="button"
                       onClick={() => onMove(lead, "completed")}
@@ -314,9 +547,113 @@ function LeadRows({ leads, emptyText, onEdit, onMove, onFollowUp, movingLeadActi
   );
 }
 
-function WorkSection({ title, description, leads, emptyText, onEdit, onMove, onFollowUp, movingLeadAction }) {
+function TodayLeadRows({ leads, emptyText, onView, onEdit, tone = "default", showActions = true }) {
+  if (!leads.length) {
+    return <div className={`border p-10 text-center text-sm font-semibold ${tone === "danger" ? "border-red-200 bg-red-50 text-red-700" : "border-gray-200 bg-white text-gray-500"}`}>{emptyText}</div>;
+  }
   return (
-    <section className="space-y-3">
+    <div className={`overflow-hidden border bg-white shadow-sm ${tone === "danger" ? "border-red-200" : "border-gray-200"}`}>
+      <div className="grid gap-3 p-3 md:hidden">
+        {leads.map((lead) => (
+          <article key={`today-mobile-${lead._id}`} className={`animate-scale-in border p-3 transition hover:-translate-y-0.5 hover:shadow-md ${tone === "danger" ? "border-red-200 bg-red-50" : "border-gray-200 bg-white"}`}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate font-black text-gray-950">{lead.leadName || "-"}</p>
+                <p className="mt-1 truncate text-xs font-bold text-gray-700">{lead.phone || lead.contactNumber2 || "-"}</p>
+                <p className="mt-1 truncate text-xs font-semibold text-gray-600">{lead.companyName || "-"}</p>
+                <p className="mt-1 truncate text-xs text-gray-500">{cityAreaText(lead)}</p>
+                <p className="mt-1 text-xs font-black text-gray-500">Date: {formatDate(mainDateValue(lead))}</p>
+              </div>
+              {lead.googleMapUrl || lead.googleMapUrl2 ? (
+                <button
+                  type="button"
+                  aria-label="Open map"
+                  onClick={() => window.open(lead.googleMapUrl || lead.googleMapUrl2, "_blank", "noopener,noreferrer")}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 ring-1 ring-blue-100"
+                >
+                  <Icon name="map" />
+                </button>
+              ) : null}
+            </div>
+            {showActions ? (
+              <div className="mt-3 flex justify-end gap-2">
+                <button type="button" onClick={() => onView(lead)} className="rounded bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">View</button>
+                <button type="button" onClick={() => onEdit(lead)} className="rounded bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-700">Update</button>
+              </div>
+            ) : null}
+          </article>
+        ))}
+      </div>
+      <div className="hidden overflow-x-auto md:block">
+        <table className="w-full min-w-[900px] text-left text-sm">
+          <thead className={tone === "danger" ? "bg-red-700 text-white" : "bg-gray-950 text-white"}>
+            <tr>
+              <th className="px-4 py-3">Client Name</th>
+              <th className="px-4 py-3">Number</th>
+              <th className="px-4 py-3">Company Name</th>
+              <th className="px-4 py-3">City / Area</th>
+              <th className="px-4 py-3">Date</th>
+              <th className="px-4 py-3">Location</th>
+              {showActions ? <th className="px-4 py-3 text-right">Action</th> : null}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {leads.map((lead) => (
+              <tr key={`today-${lead._id}`} className={`transition hover:bg-gray-50 ${tone === "danger" ? "bg-red-50/60" : ""}`}>
+                <td className="px-4 py-3 font-black text-gray-950">{lead.leadName || "-"}</td>
+                <td className="px-4 py-3 font-semibold text-gray-800">{lead.phone || lead.contactNumber2 || "-"}</td>
+                <td className="px-4 py-3 font-semibold text-gray-700">{lead.companyName || "-"}</td>
+                <td className="px-4 py-3 text-gray-700">{cityAreaText(lead)}</td>
+                <td className="px-4 py-3 font-semibold text-gray-700">{formatDate(mainDateValue(lead))}</td>
+                <td className="px-4 py-3">
+                  {lead.googleMapUrl || lead.googleMapUrl2 ? (
+                    <button
+                      type="button"
+                      aria-label="Open map"
+                      onClick={() => window.open(lead.googleMapUrl || lead.googleMapUrl2, "_blank", "noopener,noreferrer")}
+                      className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 text-blue-700 ring-1 ring-blue-100 hover:bg-blue-100"
+                    >
+                      <Icon name="map" />
+                    </button>
+                  ) : (
+                    <span className="text-xs font-bold text-gray-400">No map</span>
+                  )}
+                </td>
+                {showActions ? (
+                  <td className="px-4 py-3">
+                    <div className="flex justify-end gap-2">
+                      <button type="button" onClick={() => onView(lead)} className="rounded bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">View</button>
+                      <button type="button" onClick={() => onEdit(lead)} className="rounded bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-700">Update</button>
+                    </div>
+                  </td>
+                ) : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function TodayWorkSection({ title, description, leads, emptyText, onView, onEdit, tone = "default", showActions = true }) {
+  return (
+    <section className="animate-fade-up space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className={`text-lg font-black ${tone === "danger" ? "text-red-700" : "text-[#171717]"}`}>{title}</h2>
+          <p className="mt-1 text-xs font-bold text-[#777]">{description}</p>
+        </div>
+        <span className={`rounded-full px-3 py-1 text-xs font-black ${tone === "danger" ? "bg-red-100 text-red-700" : "bg-[#f2f2f2] text-[#555]"}`}>{leads.length} work</span>
+      </div>
+      <TodayLeadRows leads={leads} emptyText={emptyText} onView={onView} onEdit={onEdit} tone={tone} showActions={showActions} />
+    </section>
+  );
+}
+
+function WorkSection({ title, description, leads, emptyText, onEdit, onView, onMove, onFollowUp, movingLeadAction, readOnlyActions = false }) {
+  return (
+    <section className="animate-fade-up space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="text-lg font-black text-[#171717]">{title}</h2>
@@ -324,9 +661,117 @@ function WorkSection({ title, description, leads, emptyText, onEdit, onMove, onF
         </div>
         <span className="rounded-full bg-[#f2f2f2] px-3 py-1 text-xs font-black text-[#555]">{leads.length} work</span>
       </div>
-      <LeadRows leads={leads} emptyText={emptyText} onEdit={onEdit} onMove={onMove} onFollowUp={onFollowUp} movingLeadAction={movingLeadAction} />
+      <LeadRows leads={leads} emptyText={emptyText} onEdit={onEdit} onView={onView} onMove={onMove} onFollowUp={onFollowUp} movingLeadAction={movingLeadAction} readOnlyActions={readOnlyActions} />
     </section>
   );
+}
+
+function ReportBlock({ title, description, leads, onView }) {
+  return (
+    <section className="animate-fade-up space-y-3 rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-black text-gray-950">{title}</h2>
+          <p className="mt-1 text-xs font-bold text-gray-600">{description}</p>
+        </div>
+        <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-black text-gray-700">{leads.length} records</span>
+      </div>
+      <LeadRows
+        leads={leads}
+        emptyText={`No ${title.toLowerCase()} data found.`}
+        onView={onView}
+        readOnlyActions
+      />
+    </section>
+  );
+}
+
+function SummaryCard({ label, value, tone = "slate" }) {
+  const tones = {
+    slate: "bg-slate-50 text-slate-700 border-slate-200",
+    blue: "bg-blue-50 text-blue-700 border-blue-200",
+    violet: "bg-violet-50 text-violet-700 border-violet-200",
+    amber: "bg-amber-50 text-amber-800 border-amber-200",
+    emerald: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    red: "bg-red-50 text-red-700 border-red-200",
+  };
+  return (
+    <div className={`border p-4 ${tones[tone] || tones.slate}`}>
+      <p className="text-xs font-black uppercase">{label}</p>
+      <p className="mt-2 text-2xl font-black">{value}</p>
+    </div>
+  );
+}
+
+function DetailRow({ label, value }) {
+  return (
+    <div className="border-b border-gray-100 py-2">
+      <p className="text-[11px] font-black uppercase text-gray-400">{label}</p>
+      <p className="mt-1 break-words text-sm font-semibold text-gray-800">{value || "-"}</p>
+    </div>
+  );
+}
+
+const editFieldClass = "mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm font-semibold text-gray-900 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-100 disabled:text-gray-500";
+const editTextAreaClass = `${editFieldClass} min-h-24 resize-y`;
+const LOCATION_FIELDS = [
+  ["googleMapUrl", "Live Location / Google Map 1"],
+  ["googleMapUrl2", "Live Location / Google Map 2"],
+  ["googleMapUrl3", "Live Location / Google Map 3"],
+  ["googleMapUrl4", "Live Location / Google Map 4"],
+];
+
+function EditField({ label, children, className = "" }) {
+  return (
+    <label className={`block text-xs font-black uppercase tracking-wide text-gray-600 ${className}`}>
+      {label}
+      {children}
+    </label>
+  );
+}
+
+function nextFollowUpStage(lead = {}) {
+  if (lead.status === "closed" || lead.status === "lost") return 0;
+  return Math.min(3, Math.max(1, Number(lead.followUpStage || 0) + 1));
+}
+
+function statusActionFromLead(lead) {
+  if (lead.status === "closed") return "close_won";
+  if (lead.status === "lost") return "close_lost";
+  const stage = nextFollowUpStage(lead);
+  return stage ? `follow_up_${stage}` : "close_won";
+}
+
+function statusActionOptions(lead = {}) {
+  const stage = nextFollowUpStage(lead);
+  return [
+    ...(stage ? [{ value: `follow_up_${stage}`, label: `Follow Up ${stage}` }] : []),
+    { value: "close_won", label: "Close Won" },
+    { value: "close_lost", label: "Close Lost" },
+  ];
+}
+
+function statusActionNoteLabel(action) {
+  if (action === "close_won") return "Close Won Notes";
+  if (action === "close_lost") return "Close Lost Notes";
+  const stage = String(action || "").match(/[1-3]/)?.[0] || "1";
+  return `Follow-up ${stage} note`;
+}
+
+function autoStatusNote(action, lead = {}) {
+  if (action === "close_won") {
+    return `${lead.leadName || "Lead"} marked Close Won. Next move notification sent automatically.`;
+  }
+  if (action === "close_lost") {
+    return `${lead.leadName || "Lead"} marked Close Lost. Customer response sent automatically.`;
+  }
+  return "";
+}
+
+function statusActionHelp(action) {
+  if (action === "close_won") return "This will move the lead to Close Won and notify Manager plus Super Admin.";
+  if (action === "close_lost") return "This will move the lead to Close Lost and notify Manager plus Super Admin with the response.";
+  return "Meeting date and notes are required for the next follow-up.";
 }
 
 export default function SalesTeamEmployeeLayout({ activePage = "notifications" }) {
@@ -335,18 +780,26 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
   const [leads, setLeads] = useState([]);
   const [targets, setTargets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [viewingLead, setViewingLead] = useState(null);
   const [editingLead, setEditingLead] = useState(null);
+  const [showAdditionalDetails, setShowAdditionalDetails] = useState(false);
   const [editForm, setEditForm] = useState({
+    contactPerson: "",
     phone: "",
     contactNumber2: "",
+    additionalContactName: "",
+    additionalContactNumber: "",
     address: "",
     requirementDetails: "",
     googleMapUrl: "",
     googleMapUrl2: "",
+    googleMapUrl3: "",
+    googleMapUrl4: "",
     leadDate: "",
     nextMeetingDate: "",
     meetingNotes: "",
     lastFollowUpNote: "",
+    statusAction: "follow_up_1",
     status: "new",
     workStatus: "assigned",
     followUpStage: 0,
@@ -354,6 +807,7 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
   const [movingLeadAction, setMovingLeadAction] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [activeReportView, setActiveReportView] = useState("daily");
   const workBasePath = location.pathname.includes("/work/")
     ? location.pathname.split("/work/")[0] + "/work"
     : location.pathname.replace(/\/$/, "");
@@ -362,7 +816,7 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
 
   async function loadData() {
     try {
-      setLoading(true);
+      if (!leads.length && !targets.length) setLoading(true);
       const leadData = await readResponse(await fetch(`${API}/leads?employeeId=${employeeId}`, { headers: authHeaders() }));
       setLeads(leadData.leads || []);
       const targetData = await readResponse(await fetch(`${API}/sales-work/targets`, { headers: authHeaders() }));
@@ -430,17 +884,24 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
 
   function openEdit(lead) {
     setEditingLead(lead);
+    setShowAdditionalDetails(false);
     setEditForm({
+      contactPerson: "",
       phone: lead.phone || "",
       contactNumber2: lead.contactNumber2 || "",
+      additionalContactName: lead.additionalContactName || "",
+      additionalContactNumber: lead.additionalContactNumber || "",
       address: lead.address || "",
       requirementDetails: lead.requirementDetails || "",
       googleMapUrl: lead.googleMapUrl || "",
       googleMapUrl2: lead.googleMapUrl2 || "",
+      googleMapUrl3: lead.googleMapUrl3 || "",
+      googleMapUrl4: lead.googleMapUrl4 || "",
       leadDate: lead.leadDate ? String(lead.leadDate).slice(0, 10) : "",
-      nextMeetingDate: lead.nextMeetingDate ? String(lead.nextMeetingDate).slice(0, 10) : "",
+      nextMeetingDate: "",
       meetingNotes: lead.meetingNotes || "",
-      lastFollowUpNote: lead.lastFollowUpNote || "",
+      lastFollowUpNote: "",
+      statusAction: statusActionFromLead(lead),
       status: lead.status || "new",
       workStatus: lead.workStatus || "assigned",
       followUpStage: lead.followUpStage || 0,
@@ -451,12 +912,39 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
     event.preventDefault();
     if (!editingLead) return;
     if (savingEdit) return;
+    const action = editForm.statusAction || "follow_up_1";
+    const note = action.startsWith("follow_up_")
+      ? String(editForm.lastFollowUpNote || "").trim()
+      : autoStatusNote(action, editingLead);
+    if (action.startsWith("follow_up_") && !note) {
+      showErrorToast(`${statusActionNoteLabel(action)} is required.`);
+      return;
+    }
+    if (action.startsWith("follow_up_") && !editForm.nextMeetingDate) {
+      showErrorToast("Next follow-up date is required.");
+      return;
+    }
+    const followUpStage = Number(action.match(/[1-3]/)?.[0] || editForm.followUpStage || 1);
+    const actionPayload = action === "close_won"
+      ? { status: "closed", workStatus: "completed", followUpStage: 0 }
+      : action === "close_lost"
+        ? { status: "lost", workStatus: editForm.workStatus || "follow_up", followUpStage: 0 }
+        : { status: "contacted", workStatus: "follow_up", followUpStage };
     try {
       setSavingEdit(true);
+      const payload = {
+        ...editForm,
+        ...actionPayload,
+        lastFollowUpNote: note,
+        statusAction: action,
+      };
+      ["contactPerson", "additionalContactName", "additionalContactNumber", "googleMapUrl", "googleMapUrl2", "googleMapUrl3", "googleMapUrl4"].forEach((key) => {
+        if (!String(payload[key] || "").trim()) delete payload[key];
+      });
       const data = await readResponse(await fetch(`${API}/leads/${editingLead._id}`, {
         method: "PATCH",
         headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify(editForm),
+        body: JSON.stringify(payload),
       }));
       setLeads((current) => current.map((item) => item._id === data.lead._id ? data.lead : item));
       setEditingLead(null);
@@ -515,15 +1003,78 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
   const todayKey = offsetDateKey(0);
   const yesterdayKey = offsetDateKey(-1);
   const todayWork = allWork.filter((lead) => workDateKey(lead) === todayKey);
-  const yesterdayWork = allWork.filter((lead) => workDateKey(lead) === yesterdayKey);
-  const balanceWork = allWork.filter((lead) => {
-    const key = workDateKey(lead);
-    return key !== todayKey && key !== yesterdayKey;
-  });
+  const managerAssignedTodayWork = todayWork.filter((lead) => isManagerAssignedLead(lead, employeeId));
+  const superCrmAssignedTodayWork = todayWork.filter((lead) => isSuperAdminOrCrmAssignedLead(lead, employeeId));
+  const adminAssignedTodayWork = uniqueLeads([...managerAssignedTodayWork, ...superCrmAssignedTodayWork]);
   const progressWork = leads.filter((lead) => lead.workStatus === "in_process");
   const followUpWork = leads.filter((lead) => lead.workStatus === "follow_up");
-  const pendingWork = leads.filter((lead) => lead.workStatus === "pending");
-  const completedWork = leads.filter((lead) => lead.workStatus === "completed");
+  const followUpTodayWork = followUpWork.filter((lead) => followUpDateKey(lead) === todayKey);
+  const followUpYesterdayWork = followUpWork.filter((lead) => followUpDateKey(lead) === yesterdayKey);
+  const overdueWork = leads.filter((lead) => {
+    const key = dateKey(mainDateValue(lead));
+    return isIncompleteWork(lead) && key && key < todayKey;
+  });
+  const pendingWork = uniqueLeads([
+    ...leads.filter((lead) => lead.workStatus === "pending" && lead.status !== "lost" && lead.status !== "closed"),
+    ...overdueWork,
+  ]).filter((lead) => lead.status !== "lost" && lead.status !== "closed");
+  const todayUpdatedWork = leads.filter((lead) => {
+    const updatedKey = dateKey(lead.lastFollowUpAt || lead.completedAt || lead.updatedAt);
+    return updatedKey === todayKey && lead.workStatus !== "assigned";
+  });
+  const reportLeads = uniqueLeads([
+    ...todayUpdatedWork,
+    ...allWork,
+    ...pendingWork,
+  ]);
+  const weeklyReportLeads = uniqueLeads([
+    ...leads.filter((lead) => isCurrentWeek(reportDateValue(lead))),
+    ...allWork,
+    ...pendingWork,
+  ]);
+  const monthlyReportLeads = uniqueLeads([
+    ...leads.filter((lead) => isCurrentMonth(reportDateValue(lead))),
+    ...allWork,
+    ...pendingWork,
+  ]);
+  const reportViews = [
+    {
+      key: "daily",
+      label: "Daily Report",
+      description: "Today's follow-up updates, assigned leads and pending work.",
+      leads: reportLeads,
+    },
+    {
+      key: "weekly",
+      label: "Weekly Report",
+      description: "This week's lead activity with assigned and pending work.",
+      leads: weeklyReportLeads,
+    },
+    {
+      key: "monthly",
+      label: "Monthly Report",
+      description: "This month's lead activity with assigned and pending work.",
+      leads: monthlyReportLeads,
+    },
+  ];
+  const activeReport = reportViews.find((item) => item.key === activeReportView) || reportViews[0];
+  const todayPageTotal = followUpTodayWork.length + adminAssignedTodayWork.length + pendingWork.length + followUpYesterdayWork.length;
+  const todaySummaryCards = [
+    { label: "Follow Up Work", value: followUpTodayWork.length, tone: "violet" },
+    { label: "Pending", value: pendingWork.length, tone: "amber" },
+    { label: "Manager Assign", value: managerAssignedTodayWork.length, tone: "blue" },
+    { label: "Super Admin / CRM Assign", value: superCrmAssignedTodayWork.length, tone: "emerald" },
+    { label: "Yesterday Follow Up", value: followUpYesterdayWork.length, tone: "red" },
+  ];
+  const todayExportSections = [
+    { title: "Follow Up Today", leads: followUpTodayWork },
+    { title: "Manager Assigned", leads: managerAssignedTodayWork },
+    { title: "Super Admin / CRM Assigned", leads: superCrmAssignedTodayWork },
+    { title: "Pending Work", leads: pendingWork },
+    { title: "Yesterday Follow Up Work", leads: followUpYesterdayWork },
+  ];
+  const closeWonWork = leads.filter((lead) => lead.status === "closed");
+  const closeLostWork = leads.filter((lead) => lead.status === "lost");
   const activeTargets = targets.filter((target) => (
     String(target.assigneeId || "").toUpperCase() === String(employeeId || "").toUpperCase()
     || String(target.employeeId || "").toUpperCase() === String(employeeId || "").toUpperCase()
@@ -540,39 +1091,51 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
       ? "Follow-up"
       : activePage === "pending"
       ? "Pending"
-      : activePage === "my-visits"
-        ? "Completed"
+      : activePage === "close-won" || activePage === "my-visits"
+        ? "Close Won"
+        : activePage === "close-lost"
+          ? "Close Lost"
         : activePage === "target"
-          ? "Target"
+          ? "Targets"
+          : activePage === "reports"
+            ? "Reports"
           : activePage === "my-leads"
             ? "My Leads"
-            : "Assigned Work";
-  const visibleExportLeads = activePage === "my-visits"
-    ? completedWork
+            : "Today Works";
+  const visibleExportLeads = activePage === "close-won" || activePage === "my-visits"
+    ? closeWonWork
+    : activePage === "close-lost"
+      ? closeLostWork
     : activePage === "pending"
       ? pendingWork
       : activePage === "progress"
         ? progressWork
         : activePage === "follow-up"
           ? followUpWork
-        : allWork;
+          : activePage === "reports"
+            ? activeReport.leads
+            : uniqueLeads([...followUpTodayWork, ...adminAssignedTodayWork, ...pendingWork, ...followUpYesterdayWork]);
+  const isTodayWorkPage = activePage === "today-work" || activePage === "notifications";
+
+  function exportCurrentExcel() {
+    const filename = `${pageTitle.toLowerCase().replace(/\s+/g, "-")}.xlsx`;
+    if (isTodayWorkPage) {
+      exportLeadSectionsExcel(todayExportSections, filename);
+      return;
+    }
+    exportLeadsExcel(visibleExportLeads, filename);
+  }
+
+  function exportCurrentPdf() {
+    if (isTodayWorkPage) {
+      exportLeadSectionsPdf(todayExportSections, pageTitle);
+      return;
+    }
+    exportLeadsPdf(visibleExportLeads, pageTitle);
+  }
 
   return (
     <div className="min-h-full bg-[#f7f7f7]">
-      <section className="border-b border-[#eeeeee] bg-white px-4 py-4 md:px-6">
-        <div className="mx-auto max-w-7xl">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex-1">
-              <p className="text-xs font-black uppercase tracking-[0.16em] text-[#e32028]">Sales Work</p>
-              <h1 className="mt-1 text-2xl font-black text-[#171717]">{pageTitle}</h1>
-              <p className="mt-1 text-sm font-semibold text-[#666]">Manager assigned work will show here for {executive || "sales employee"}.</p>
-            </div>
-            <div className="mt-1">
-            </div>
-          </div>
-        </div>
-      </section>
-
       <div className="sticky top-0 z-20 flex items-center gap-3 overflow-x-auto border-b border-[#eeeeee] bg-white px-4 md:px-6">
         {TABS.map((tab) => (
           <NavLink
@@ -588,71 +1151,95 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
               <Icon name={tab.icon} />
             </span>
             {tab.label}
-            {tab.to === "progress" && progressWork.length > 0 ? <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[10px] text-white">{progressWork.length}</span> : null}
+            {tab.to === "today-work" && todayPageTotal > 0 ? <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[10px] text-white">{todayPageTotal}</span> : null}
             {tab.to === "follow-up" && followUpWork.length > 0 ? <span className="rounded-full bg-violet-600 px-2 py-0.5 text-[10px] text-white">{followUpWork.length}</span> : null}
             {tab.to === "pending" && pendingWork.length > 0 ? <span className="rounded-full bg-amber-600 px-2 py-0.5 text-[10px] text-white">{pendingWork.length}</span> : null}
-            {tab.to === "my-visits" && completedWork.length > 0 ? <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">{completedWork.length}</span> : null}
+            {tab.to === "close-won" && closeWonWork.length > 0 ? <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">{closeWonWork.length}</span> : null}
+            {tab.to === "close-lost" && closeLostWork.length > 0 ? <span className="rounded-full bg-red-600 px-2 py-0.5 text-[10px] text-white">{closeLostWork.length}</span> : null}
           </NavLink>
         ))}
       </div>
 
       <main className="mx-auto max-w-7xl space-y-5 p-4 md:p-6">
+        {isTodayWorkPage ? (
+          <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {todaySummaryCards.map((card) => (
+              <SummaryCard key={card.label} label={card.label} value={card.value} tone={card.tone} />
+            ))}
+          </section>
+        ) : null}
         {activePage !== "target" && activePage !== "my-leads" ? (
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={() => exportLeadsExcel(visibleExportLeads, `${pageTitle.toLowerCase().replace(/\s+/g, "-")}.xlsx`)} className="rounded bg-emerald-600 px-4 py-2 text-xs font-bold text-white">
+            <button type="button" onClick={exportCurrentExcel} className="rounded bg-emerald-600 px-4 py-2 text-xs font-bold text-white">
               Excel
             </button>
-            <button type="button" onClick={() => exportLeadsPdf(visibleExportLeads, pageTitle)} className="rounded bg-red-600 px-4 py-2 text-xs font-bold text-white">
+            <button type="button" onClick={exportCurrentPdf} className="rounded bg-red-600 px-4 py-2 text-xs font-bold text-white">
               PDF
             </button>
           </div>
         ) : null}
         {loading ? <div className="p-10 text-center text-sm font-bold text-gray-500">Loading work...</div> : null}
-        {!loading && activePage === "notifications" ? (
+        {!loading && (activePage === "today-work" || activePage === "notifications") ? (
           <div className="space-y-8">
-            <WorkSection
-              title="Today Work"
-              description="Today assigned or created active work."
-              leads={todayWork}
-              emptyText="No work assigned for today."
+            <TodayWorkSection
+              title="Follow Up Today"
+              description="Clients waiting for the next follow-up update."
+              leads={followUpTodayWork}
+              emptyText="No follow-up scheduled for today."
+              onView={setViewingLead}
               onEdit={openEdit}
-              onMove={moveLead}
-              onFollowUp={moveToFollowUp}
-              movingLeadAction={movingLeadAction}
             />
-            <WorkSection
-              title="Yesterday Work"
-              description="Yesterday assigned or created active work."
-              leads={yesterdayWork}
-              emptyText="No work assigned yesterday."
+            <TodayWorkSection
+              title="Manager Assigned"
+              description="Today assigned active work from Manager."
+              leads={managerAssignedTodayWork}
+              emptyText="No Manager assigned work for today."
+              onView={setViewingLead}
               onEdit={openEdit}
-              onMove={moveLead}
-              onFollowUp={moveToFollowUp}
-              movingLeadAction={movingLeadAction}
             />
-            <WorkSection
-              title="Balance Work"
-              description="Remaining active work from older dates."
-              leads={balanceWork}
-              emptyText="No balance work pending."
+            {superCrmAssignedTodayWork.length ? (
+              <TodayWorkSection
+                title="Super Admin / CRM Assigned"
+                description="Today assigned active work from Super Admin or CRM."
+                leads={superCrmAssignedTodayWork}
+                emptyText="No Super Admin or CRM assigned work for today."
+                onView={setViewingLead}
+                onEdit={openEdit}
+              />
+            ) : null}
+            <TodayWorkSection
+              title="Pending Work"
+              description={`Pending date range: ${dateRangeText(pendingWork)}`}
+              leads={pendingWork}
+              emptyText="No pending work."
+              onView={setViewingLead}
               onEdit={openEdit}
-              onMove={moveLead}
-              onFollowUp={moveToFollowUp}
-              movingLeadAction={movingLeadAction}
+              tone="danger"
+            />
+            <TodayWorkSection
+              title="Yesterday Follow Up Work"
+              description="Follow-up work scheduled yesterday."
+              leads={followUpYesterdayWork}
+              emptyText="No follow-up work from yesterday."
+              onView={setViewingLead}
+              onEdit={openEdit}
             />
           </div>
         ) : null}
         {!loading && activePage === "progress" ? (
-          <LeadRows leads={progressWork} emptyText="No work in progress." onEdit={openEdit} onMove={moveLead} onFollowUp={moveToFollowUp} movingLeadAction={movingLeadAction} />
+          <LeadRows leads={progressWork} emptyText="No work in progress." onView={setViewingLead} onEdit={openEdit} onMove={moveLead} onFollowUp={moveToFollowUp} movingLeadAction={movingLeadAction} readOnlyActions />
         ) : null}
         {!loading && activePage === "follow-up" ? (
-          <LeadRows leads={followUpWork} emptyText="No follow-up work." onEdit={openEdit} onMove={moveLead} onFollowUp={moveToFollowUp} movingLeadAction={movingLeadAction} />
+          <LeadRows leads={followUpWork} emptyText="No follow-up work." onView={setViewingLead} onEdit={openEdit} onMove={moveLead} onFollowUp={moveToFollowUp} movingLeadAction={movingLeadAction} readOnlyActions />
         ) : null}
         {!loading && activePage === "pending" ? (
-          <LeadRows leads={pendingWork} emptyText="No pending work." onEdit={openEdit} onMove={moveLead} onFollowUp={moveToFollowUp} movingLeadAction={movingLeadAction} />
+          <LeadRows leads={pendingWork} emptyText="No pending work." onView={setViewingLead} onEdit={openEdit} onMove={moveLead} onFollowUp={moveToFollowUp} movingLeadAction={movingLeadAction} readOnlyActions />
         ) : null}
-        {!loading && activePage === "my-visits" ? (
-          <LeadRows leads={completedWork} emptyText="No completed work report yet." onEdit={openEdit} onMove={moveLead} onFollowUp={moveToFollowUp} movingLeadAction={movingLeadAction} />
+        {!loading && (activePage === "close-won" || activePage === "my-visits") ? (
+          <LeadRows leads={closeWonWork} emptyText="No close won work yet." onView={setViewingLead} onEdit={openEdit} onMove={moveLead} onFollowUp={moveToFollowUp} movingLeadAction={movingLeadAction} readOnlyActions />
+        ) : null}
+        {!loading && activePage === "close-lost" ? (
+          <LeadRows leads={closeLostWork} emptyText="No close lost work yet." onView={setViewingLead} onEdit={openEdit} onMove={moveLead} onFollowUp={moveToFollowUp} movingLeadAction={movingLeadAction} readOnlyActions />
         ) : null}
         {!loading && activePage === "target" ? (
           <section className="space-y-4">
@@ -713,76 +1300,311 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
             })}
           </section>
         ) : null}
+        {!loading && activePage === "reports" ? (
+          <section className="space-y-5">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <SummaryCard label="Report Total" value={activeReport.leads.length} />
+              <SummaryCard label="Today Updates" value={todayUpdatedWork.length} tone="blue" />
+              <SummaryCard label="Assigned Leads" value={allWork.length} tone="violet" />
+              <SummaryCard label="Pending" value={pendingWork.length} tone="amber" />
+            </div>
+            <div className="flex gap-2 overflow-x-auto rounded-lg border border-gray-200 bg-white p-2">
+              {reportViews.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setActiveReportView(item.key)}
+                  className={`whitespace-nowrap rounded-md px-4 py-2 text-sm font-black transition ${
+                    activeReport.key === item.key
+                      ? "bg-gray-950 text-white shadow-sm"
+                      : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <ReportBlock
+              title={activeReport.label}
+              description={activeReport.description}
+              leads={activeReport.leads}
+              onView={setViewingLead}
+            />
+          </section>
+        ) : null}
       </main>
 
-      {editingLead ? (
+      {viewingLead ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center">
-          <form onSubmit={saveEdit} className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-lg bg-white p-5 shadow-2xl">
+          <section className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white p-5 shadow-2xl">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold text-gray-950">Edit Lead Details</h2>
-                <p className="mt-1 text-sm text-gray-500">{editingLead.leadName}</p>
+                <h2 className="text-lg font-black text-gray-950">{viewingLead.leadName || "Client Details"}</h2>
+                <p className="mt-1 text-sm font-semibold text-gray-500">{viewingLead.companyName || "-"}</p>
               </div>
-              <button type="button" onClick={() => setEditingLead(null)} className="rounded bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700">Close</button>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => { openEdit(viewingLead); setViewingLead(null); }} className="rounded bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-700">Edit</button>
+                <button type="button" onClick={() => setViewingLead(null)} className="rounded bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-700">Close</button>
+              </div>
+            </div>
+            <div className="grid gap-x-5 md:grid-cols-2">
+              <DetailRow label="Lead ID" value={viewingLead.leadId} />
+              <DetailRow label="Client Name" value={viewingLead.leadName} />
+              <DetailRow label="Company Name" value={viewingLead.companyName} />
+              <DetailRow label="Contact Person" value={viewingLead.contactPerson} />
+              <DetailRow label="Additional Contact Name" value={viewingLead.additionalContactName} />
+              <DetailRow label="Contact Number 1" value={viewingLead.phone} />
+              <DetailRow label="Contact Number 2" value={viewingLead.contactNumber2} />
+              <DetailRow label="Additional Contact Number" value={viewingLead.additionalContactNumber} />
+              <DetailRow label="Email" value={viewingLead.email} />
+              <DetailRow label="Business Type" value={viewingLead.businessType} />
+              <DetailRow label="City / Area" value={cityAreaText(viewingLead)} />
+              <DetailRow label="State" value={viewingLead.state} />
+              <DetailRow label="Address" value={viewingLead.address} />
+              <DetailRow label="Requirement" value={viewingLead.requirementDetails} />
+              <DetailRow label="Lead Date" value={formatDate(viewingLead.leadDate)} />
+              <DetailRow label="Assigned Date" value={formatDate(viewingLead.assignedAt)} />
+              <DetailRow label="Next Follow Up" value={formatDate(viewingLead.nextMeetingDate)} />
+              <DetailRow label="Lead Status" value={viewingLead.status} />
+              <DetailRow label="Follow-up Stage" value={viewingLead.followUpStage ? `${viewingLead.followUpStage}/5` : "-"} />
+              <DetailRow label="Meeting Notes" value={viewingLead.meetingNotes} />
+              <DetailRow label={outcomeNoteLabel(viewingLead)} value={viewingLead.lastFollowUpNote || viewingLead.meetingNotes} />
+              <DetailRow label="Source By" value={viewingLead.sourceBy} />
+              <DetailRow label="Value" value={viewingLead.value ? Number(viewingLead.value).toLocaleString("en-IN") : ""} />
+              <DetailRow label="Created By" value={viewingLead.createdByName || viewingLead.createdBy} />
+              <DetailRow label="Assigned To" value={viewingLead.assignedToName || viewingLead.assignedTo} />
+            </div>
+            {Array.isArray(viewingLead.files) && viewingLead.files.length ? (
+              <div className="mt-4 rounded border border-gray-200 bg-gray-50 p-3">
+                <p className="text-sm font-black text-gray-900">Files</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {viewingLead.files.map((file) => (
+                    <a key={file._id} href={downloadAssetUrl(file.fileUrl)} target="_blank" rel="noreferrer" className="rounded bg-white px-3 py-1.5 text-xs font-bold text-blue-700 underline">
+                      {file.fileName || "File"}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {Array.isArray(viewingLead.statusHistory) && viewingLead.statusHistory.length ? (
+              <div className="mt-4 rounded border border-gray-200 bg-gray-50 p-3">
+                <p className="text-sm font-black text-gray-900">Status History</p>
+                <div className="mt-2 space-y-2">
+                  {viewingLead.statusHistory.slice().reverse().map((entry, index) => (
+                  <div key={`${entry.updateDate || index}-${entry.action || index}`} className="animate-fade-up rounded bg-white p-3 text-sm">
+                      <p className="font-black text-gray-900">{entry.action || entry.leadStatus || "-"}</p>
+                      <p className="mt-1 text-xs font-semibold text-gray-500">
+                        Old: {formatDate(entry.oldDate)} | Updated: {formatDate(entry.updateDate)} | Next: {formatDate(entry.nextMeetingDate)}
+                      </p>
+                      <p className="mt-1 text-gray-700">{entry.note || "-"}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {LOCATION_FIELDS.some(([field]) => viewingLead[field]) ? (
+              <div className="mt-5 flex flex-wrap gap-2">
+                {LOCATION_FIELDS.map(([field, label]) => viewingLead[field] ? (
+                  <button
+                    key={field}
+                    type="button"
+                    onClick={() => window.open(viewingLead[field], "_blank", "noopener,noreferrer")}
+                    className="rounded bg-blue-700 px-4 py-2 text-sm font-bold text-white"
+                  >
+                    {label.replace("Live Location / Google Map", "Open Map")}
+                  </button>
+                ) : null)}
+              </div>
+            ) : null}
+          </section>
+        </div>
+      ) : null}
+
+      {editingLead ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center">
+          <form onSubmit={saveEdit} className="animate-scale-in max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white shadow-2xl">
+            <div className="sticky top-0 z-10 border-b border-gray-200 bg-white px-4 py-4 sm:px-5">
+              <div className="flex items-start justify-between gap-3">
+              <div>
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-blue-700">Sales Employee Work</p>
+                  <h2 className="mt-1 text-xl font-black text-gray-950">Update Lead Details</h2>
+                  <p className="mt-1 text-sm font-semibold text-gray-500">{editingLead.leadName || "Selected lead"}</p>
+              </div>
+                <button type="button" onClick={() => setEditingLead(null)} className="rounded-lg bg-gray-100 px-3 py-2 text-xs font-black text-gray-700 hover:bg-gray-200">Close</button>
+              </div>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-2">
-              <input value={editForm.phone} onChange={(event) => setEditForm({ ...editForm, phone: event.target.value })} placeholder="Contact Number 1" className="rounded border border-gray-300 px-3 py-2 text-sm" />
-              <input value={editForm.contactNumber2} onChange={(event) => setEditForm({ ...editForm, contactNumber2: event.target.value })} placeholder="Contact Number 2" className="rounded border border-gray-300 px-3 py-2 text-sm" />
-              <div className="grid gap-2 md:col-span-2 md:grid-cols-[minmax(0,1fr)_170px]">
-                <input value={editForm.googleMapUrl} onChange={(event) => setEditForm({ ...editForm, googleMapUrl: event.target.value })} placeholder="Live Location / Google Map 1" className="rounded border border-gray-300 px-3 py-2 text-sm" />
-                <button type="button" onClick={() => useLiveLocation("googleMapUrl")} className="rounded bg-blue-100 px-3 py-2 text-sm font-bold text-blue-700 hover:bg-blue-200">
-                  Live Location 1
+            <div className="space-y-4 p-4 sm:p-5">
+              {Array.isArray(editingLead.followUps) && editingLead.followUps.length ? (
+                <section className="rounded-lg border border-violet-100 bg-violet-50/70 p-4">
+                  <h3 className="text-sm font-black text-gray-950">Previous Follow-up View</h3>
+                  <div className="mt-3 grid gap-2 md:grid-cols-2">
+                    {editingLead.followUps.map((entry, index) => (
+                      <div key={`${entry.stage}-${entry.updatedAt || index}`} className="rounded-lg border border-violet-100 bg-white p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="rounded bg-violet-100 px-2 py-1 text-xs font-black text-violet-700">Follow Up {entry.stage}</span>
+                          <span className="text-xs font-semibold text-gray-500">{formatDate(entry.nextDate || entry.updatedAt)}</span>
+                        </div>
+                        <p className="mt-2 text-sm font-semibold text-gray-700">{entry.note || "No note added."}</p>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+
+              <section className="rounded-lg border border-amber-100 bg-amber-50/70 p-4">
+                <div className="mb-3">
+                  <h3 className="text-sm font-black text-gray-950">Previous Requirement & Meeting Notes</h3>
+                  <p className="mt-1 text-xs font-semibold text-gray-600">Old details are shown here. Update the fields below if anything changed.</p>
+                </div>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className="rounded-lg border border-amber-100 bg-white p-3">
+                    <p className="text-xs font-black uppercase text-amber-700">Previous Requirement</p>
+                    <p className="mt-2 whitespace-pre-wrap text-sm font-semibold text-gray-700">{editingLead.requirementDetails || "No requirement added."}</p>
+                  </div>
+                  <div className="rounded-lg border border-amber-100 bg-white p-3">
+                    <p className="text-xs font-black uppercase text-amber-700">Previous Meeting Notes</p>
+                    <p className="mt-2 whitespace-pre-wrap text-sm font-semibold text-gray-700">{editingLead.meetingNotes || "No meeting notes added."}</p>
+                  </div>
+                  <EditField label="Update Requirement">
+                    <textarea
+                      value={editForm.requirementDetails}
+                      onChange={(event) => setEditForm({ ...editForm, requirementDetails: event.target.value })}
+                      placeholder="Update requirement"
+                      className={editTextAreaClass}
+                    />
+                  </EditField>
+                  <EditField label="Update Meeting Notes">
+                    <textarea
+                      value={editForm.meetingNotes}
+                      onChange={(event) => setEditForm({ ...editForm, meetingNotes: event.target.value })}
+                      placeholder="Update meeting notes"
+                      className={editTextAreaClass}
+                    />
+                  </EditField>
+                </div>
+              </section>
+
+              <section className="rounded-lg border border-blue-100 bg-blue-50/60 p-4">
+                <div className="mb-3">
+                  <h3 className="text-sm font-black text-gray-950">Status Update</h3>
+                  <p className="mt-1 text-xs font-semibold text-gray-600">{statusActionHelp(editForm.statusAction)}</p>
+                </div>
+                <div className="grid gap-3 md:grid-cols-[220px_minmax(0,1fr)_190px]">
+                  <EditField label="Action">
+                  <select
+                    value={editForm.statusAction}
+                    onChange={(event) => {
+                      const action = event.target.value;
+                      const stage = Number(action.match(/[1-3]/)?.[0] || 0);
+                      setEditForm((current) => ({
+                        ...current,
+                        statusAction: action,
+                        followUpStage: stage,
+                        status: action === "close_won" ? "closed" : action === "close_lost" ? "lost" : "contacted",
+                        workStatus: action === "close_won" ? "completed" : action === "close_lost" ? current.workStatus : "follow_up",
+                      }));
+                    }}
+                      className={editFieldClass}
+                  >
+                    {statusActionOptions(editingLead).map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                  </EditField>
+                  <EditField label={statusActionNoteLabel(editForm.statusAction)}>
+                  <textarea
+                    value={editForm.lastFollowUpNote}
+                    onChange={(event) => setEditForm({ ...editForm, lastFollowUpNote: event.target.value })}
+                      placeholder="Enter your notes"
+                      className={editTextAreaClass}
+                  />
+                  </EditField>
+                  <EditField label={editForm.statusAction.startsWith("follow_up_") ? "Next Follow-up Date" : "Next Action Date"}>
+                  <input
+                    type="date"
+                    value={editForm.nextMeetingDate}
+                    onChange={(event) => setEditForm({ ...editForm, nextMeetingDate: event.target.value })}
+                      disabled={!editForm.statusAction.startsWith("follow_up_")}
+                      className={editFieldClass}
+                  />
+                  </EditField>
+                </div>
+              </section>
+
+              <section className="rounded-lg border border-gray-200 bg-white p-4">
+                <button
+                  type="button"
+                  onClick={() => setShowAdditionalDetails((current) => !current)}
+                  className="flex w-full items-center justify-between gap-3 text-left"
+                >
+                  <span>
+                    <span className="block text-sm font-black text-gray-950">Additional Details</span>
+                    <span className="mt-1 block text-xs font-semibold text-gray-500">Contact, location and photo fields</span>
+                  </span>
+                  <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-black text-gray-700">{showAdditionalDetails ? "Hide" : "Open"}</span>
                 </button>
-              </div>
-              <div className="grid gap-2 md:col-span-2 md:grid-cols-[minmax(0,1fr)_170px]">
-                <input value={editForm.googleMapUrl2} onChange={(event) => setEditForm({ ...editForm, googleMapUrl2: event.target.value })} placeholder="Live Location / Google Map 2" className="rounded border border-gray-300 px-3 py-2 text-sm" />
-                <button type="button" onClick={() => useLiveLocation("googleMapUrl2")} className="rounded bg-blue-100 px-3 py-2 text-sm font-bold text-blue-700 hover:bg-blue-200">
-                  Live Location 2
-                </button>
-              </div>
-              <input type="date" value={editForm.leadDate} onChange={(event) => setEditForm({ ...editForm, leadDate: event.target.value })} className="rounded border border-gray-300 px-3 py-2 text-sm" />
-              <input type="date" value={editForm.nextMeetingDate} onChange={(event) => setEditForm({ ...editForm, nextMeetingDate: event.target.value })} className="rounded border border-gray-300 px-3 py-2 text-sm" />
-              <textarea value={editForm.address} onChange={(event) => setEditForm({ ...editForm, address: event.target.value })} placeholder="Address" className="min-h-20 rounded border border-gray-300 px-3 py-2 text-sm" />
-              <textarea value={editForm.requirementDetails} onChange={(event) => setEditForm({ ...editForm, requirementDetails: event.target.value })} placeholder="Requirement" className="min-h-20 rounded border border-gray-300 px-3 py-2 text-sm" />
-              <textarea value={editForm.meetingNotes} onChange={(event) => setEditForm({ ...editForm, meetingNotes: event.target.value })} placeholder="Meeting Notes" className="min-h-20 rounded border border-gray-300 px-3 py-2 text-sm md:col-span-2" />
-              <textarea value={editForm.lastFollowUpNote} onChange={(event) => setEditForm({ ...editForm, lastFollowUpNote: event.target.value })} placeholder="Follow-up Note" className="min-h-20 rounded border border-gray-300 px-3 py-2 text-sm md:col-span-2" />
-              <select value={editForm.status} onChange={(event) => setEditForm({ ...editForm, status: event.target.value })} className="rounded border border-gray-300 px-3 py-2 text-sm">
-                <option value="new">New</option>
-                <option value="contacted">Contacted</option>
-                <option value="qualified">Qualified</option>
-                <option value="negotiation">Negotiation</option>
-                <option value="closed">Closed</option>
-                <option value="lost">Lost</option>
-              </select>
-              <select value={editForm.workStatus} onChange={(event) => setEditForm({ ...editForm, workStatus: event.target.value })} className="rounded border border-gray-300 px-3 py-2 text-sm">
-                <option value="assigned">Assigned</option>
-                <option value="in_process">Progress</option>
-                <option value="follow_up">Follow-up</option>
-                <option value="pending">Pending</option>
-                <option value="completed">Completed</option>
-              </select>
-              <select value={editForm.followUpStage} onChange={(event) => setEditForm({ ...editForm, followUpStage: Number(event.target.value) })} className="rounded border border-gray-300 px-3 py-2 text-sm">
-                <option value={0}>No Follow-up</option>
-                {[1, 2, 3, 4, 5].map((stage) => <option key={stage} value={stage}>Follow-up {stage}</option>)}
-              </select>
+                {showAdditionalDetails ? (
+                <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  <EditField label="Contact Name">
+                    <input value={editForm.contactPerson} onChange={(event) => setEditForm({ ...editForm, contactPerson: event.target.value })} placeholder="Contact person name" className={editFieldClass} />
+                  </EditField>
+                  <EditField label="Contact Number 1">
+                    <input value={editForm.phone} onChange={(event) => setEditForm({ ...editForm, phone: event.target.value })} placeholder="Primary phone number" className={editFieldClass} />
+                  </EditField>
+                  <EditField label="Contact Number 2">
+                    <input value={editForm.contactNumber2} onChange={(event) => setEditForm({ ...editForm, contactNumber2: event.target.value })} placeholder="Alternate phone number" className={editFieldClass} />
+                  </EditField>
+                  <EditField label="Additional Contact Name">
+                    <input value={editForm.additionalContactName} onChange={(event) => setEditForm({ ...editForm, additionalContactName: event.target.value })} placeholder="Extra contact name" className={editFieldClass} />
+                  </EditField>
+                  <EditField label="Additional Contact Number">
+                    <input value={editForm.additionalContactNumber} onChange={(event) => setEditForm({ ...editForm, additionalContactNumber: event.target.value })} placeholder="Extra contact number" className={editFieldClass} />
+                  </EditField>
+                  {LOCATION_FIELDS.map(([field, label], index) => (
+                    <EditField key={field} label={label} className="md:col-span-2">
+                    <div className="mt-1.5 grid gap-2 md:grid-cols-[minmax(0,1fr)_170px]">
+                        <input value={editForm[field]} onChange={(event) => setEditForm({ ...editForm, [field]: event.target.value })} placeholder="Paste map link or capture location" className={editFieldClass.replace("mt-1.5 ", "")} />
+                        <button type="button" onClick={() => useLiveLocation(field)} className="rounded-lg bg-blue-100 px-3 py-2.5 text-sm font-black text-blue-700 hover:bg-blue-200">
+                          Use Location {index + 1}
+                      </button>
+                    </div>
+                  </EditField>
+                  ))}
+                </div>
+                ) : null}
+              </section>
+
+              {showAdditionalDetails ? (
+              <section className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-black text-gray-950">Photo Upload 1 - 4</h3>
+                    <p className="mt-1 text-xs font-semibold text-gray-600">Attach site or customer photos for this lead.</p>
+                  </div>
+                </div>
+                <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  {[1, 2, 3, 4].map((slot) => (
+                    <label key={slot} className="rounded-lg border border-gray-200 bg-white p-3 text-xs font-black uppercase tracking-wide text-gray-600">
+                      Photo {slot}
+                      <input type="file" accept="image/*" capture="environment" disabled={uploadingPhoto} onChange={(event) => uploadLeadPhoto(event.target.files?.[0])} className="mt-2 max-w-full text-sm font-semibold text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-gray-900 file:px-3 file:py-1.5 file:text-xs file:font-black file:text-white disabled:opacity-50" />
+                    </label>
+                  ))}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {editingLead.files?.filter((file) => file.fileType === "image").map((file) => (
+                    <a key={file._id} href={downloadAssetUrl(file.fileUrl)} target="_blank" rel="noreferrer" className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-blue-700 underline ring-1 ring-gray-200">
+                      {file.fileName}
+                    </a>
+                  ))}
+                </div>
+              </section>
+              ) : null}
             </div>
 
-            <div className="mt-4 rounded border border-gray-200 bg-gray-50 p-3">
-              <p className="mb-2 text-sm font-bold text-gray-800">Photo Upload</p>
-              <input type="file" accept="image/*" capture="environment" disabled={uploadingPhoto} onChange={(event) => uploadLeadPhoto(event.target.files?.[0])} className="text-sm" />
-              <div className="mt-3 flex flex-wrap gap-2">
-                {editingLead.files?.filter((file) => file.fileType === "image").map((file) => (
-                  <a key={file._id} href={downloadAssetUrl(file.fileUrl)} target="_blank" rel="noreferrer" className="rounded bg-white px-3 py-1.5 text-xs font-bold text-blue-700 underline">
-                    {file.fileName}
-                  </a>
-                ))}
-              </div>
-            </div>
-
-            <div className="mt-5 flex justify-end gap-2">
-              <button type="button" onClick={() => setEditingLead(null)} disabled={savingEdit} className="rounded border border-gray-300 px-4 py-2 text-sm font-bold text-gray-700 disabled:opacity-50">Cancel</button>
-              <button type="submit" disabled={savingEdit} className="rounded bg-blue-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+            <div className="sticky bottom-0 flex justify-end gap-2 border-t border-gray-200 bg-white px-4 py-3 sm:px-5">
+              <button type="button" onClick={() => setEditingLead(null)} disabled={savingEdit} className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-black text-gray-700 hover:bg-gray-50 disabled:opacity-50">Cancel</button>
+              <button type="submit" disabled={savingEdit} className="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-black text-white hover:bg-blue-800 disabled:opacity-50">
                 {savingEdit ? "Submitting..." : "Update"}
               </button>
             </div>

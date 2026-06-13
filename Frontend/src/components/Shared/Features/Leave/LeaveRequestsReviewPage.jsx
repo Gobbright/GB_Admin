@@ -3,8 +3,19 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
 function authHeaders(extra = {}) {
+  let user = {};
+  try {
+    user = JSON.parse(sessionStorage.getItem("gb_user")) || {};
+  } catch {
+    user = {};
+  }
   return {
     ...extra,
+    "x-user-id": user.employeeId || user.userId || "",
+    "x-user-role": user.role || sessionStorage.getItem("gb_role") || "",
+    "x-admin-type": user.adminType || "",
+    "x-department": user.department || "",
+    "x-user-name": user.name || "",
     Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
   };
 }
@@ -16,9 +27,15 @@ function formatDate(value) {
 
 const STATUS_STYLES = {
   approved: "bg-emerald-100 text-emerald-700",
+  manager_approved: "bg-blue-100 text-blue-700",
   pending: "bg-amber-100 text-amber-700",
   rejected: "bg-rose-100 text-rose-700",
 };
+
+function statusLabel(status) {
+  if (status === "manager_approved") return "Manager Approved";
+  return status || "pending";
+}
 
 export default function LeaveRequestsReviewPage({ scope = "manager", filterStatus = "all", filterType = "all", viewMode = "review" }) {
   const [activeUser] = useState(() => {
@@ -67,8 +84,19 @@ export default function LeaveRequestsReviewPage({ scope = "manager", filterStatu
           if (activeUser.department && department && department !== activeUser.department) return false;
         }
       }
-      if (filterStatus !== "all" && record.status !== filterStatus) return false;
+      if (filterStatus !== "all") {
+        if (scope === "super_admin" && filterStatus === "pending") {
+          if (requesterRole === "employee") {
+            if (record.status !== "manager_approved") return false;
+          } else if (record.status !== "pending") return false;
+        } else if (record.status !== filterStatus) return false;
+      }
       if (filterType !== "all" && record.type !== filterType) return false;
+      if (viewMode === "history") {
+        const cutoff = new Date();
+        cutoff.setMonth(cutoff.getMonth() - 3);
+        if (new Date(record.createdAt || record.fromDate) < cutoff) return false;
+      }
       return true;
     });
   }, [activeUser, employees, records, scope, filterStatus, filterType]);
@@ -90,18 +118,31 @@ export default function LeaveRequestsReviewPage({ scope = "manager", filterStatu
       });
       const data = await response.json();
       if (!data.success) throw new Error(data.message || "Review failed.");
-      setMessage(`Leave request ${status}. Employee notification updated in their history.`);
+      setMessage(scope === "super_admin" && status === "approved"
+        ? "Final approval completed. Employee notification sent."
+        : status === "approved"
+          ? "Manager approval completed. Sent to Super Admin."
+          : `Leave request ${status}. Employee notification updated.`);
       await fetchRecords();
     } catch (error) {
       setMessage(error.message);
     }
   }
 
+  const typeLabel = filterType === "permission" ? "Permission" : filterType === "leave" ? "Leave" : "Leave / Permission";
   const title = viewMode === "history"
-    ? "All Request History"
+    ? `${typeLabel} History`
     : scope === "super_admin"
-      ? "All Leave Requests"
-      : "Employee Leave Requests";
+      ? `All ${typeLabel} Requests`
+      : `Employee ${typeLabel} Requests`;
+
+  function canShowReviewActions(record) {
+    if (viewMode === "history") return false;
+    if (scope === "super_admin") {
+      return record.status === "manager_approved" || (record.requesterRole === "admin" && record.status === "pending");
+    }
+    return record.status === "pending";
+  }
 
   return (
     <div className="mx-auto max-w-7xl p-4 sm:p-6">
@@ -109,7 +150,7 @@ export default function LeaveRequestsReviewPage({ scope = "manager", filterStatu
         <p className="text-xs font-black uppercase tracking-[0.16em] text-[#e32028]">Leave Approval</p>
         <h1 className="mt-1 text-2xl font-black text-[#171717] sm:text-3xl">{title}</h1>
         <p className="mt-1 text-sm font-medium text-[#777]">
-          {scope === "super_admin" ? "Employee and manager requests are visible here." : "Employee request history is visible to managers."}
+          {viewMode === "history" ? "Only last 3 months request history is visible." : scope === "super_admin" ? "Manager-approved requests wait here for final approval." : "Employee requests are sent to Super Admin after manager approval."}
         </p>
       </header>
 
@@ -134,12 +175,12 @@ export default function LeaveRequestsReviewPage({ scope = "manager", filterStatu
                 {record.requesterRole === "admin" ? <p className="mt-1 text-xs font-bold capitalize text-[#777]">{record.requesterAdminType || "manager"}</p> : null}
               </div>
               <p className="font-bold capitalize text-[#555]">{record.type} / {record.leaveType}</p>
-              <p className="font-bold text-[#555]">{formatDate(record.fromDate)}{record.type === "leave" ? ` - ${formatDate(record.toDate)}` : ""}</p>
-              <span className={`w-fit rounded-full px-3 py-1 text-xs font-black capitalize ${STATUS_STYLES[record.status] || STATUS_STYLES.pending}`}>{record.status}</span>
+              <p className="font-bold text-[#555]">{formatDate(record.fromDate)}{record.type === "leave" ? ` - ${formatDate(record.toDate)}` : ""}{record.type === "permission" && record.permissionTime ? ` · ${record.permissionTime}` : ""}</p>
+              <span className={`w-fit rounded-full px-3 py-1 text-xs font-black capitalize ${STATUS_STYLES[record.status] || STATUS_STYLES.pending}`}>{statusLabel(record.status)}</span>
               <div className="flex flex-wrap gap-2">
-                {record.status === "pending" ? (
+                {canShowReviewActions(record) ? (
                   <>
-                    <button onClick={() => reviewRequest(record, "approved")} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-black text-white">Approve</button>
+                    <button onClick={() => reviewRequest(record, "approved")} className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-black text-white">{scope === "super_admin" ? "Final Approve" : "Approve"}</button>
                     <button onClick={() => reviewRequest(record, "rejected")} className="rounded-xl bg-rose-600 px-3 py-2 text-xs font-black text-white">Reject</button>
                   </>
                 ) : <p className="text-xs font-bold text-[#777]">{record.reviewNote || "Reviewed"}</p>}

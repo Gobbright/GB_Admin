@@ -18,6 +18,85 @@ function authHeaders() {
   };
 }
 
+function dateKey(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-CA");
+}
+
+function todayKey() {
+  return new Date().toLocaleDateString("en-CA");
+}
+
+function readSyntheticIds() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem("gb_read_synthetic_notifications") || "[]"));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveSyntheticRead(notificationId) {
+  const ids = readSyntheticIds();
+  ids.add(notificationId);
+  localStorage.setItem("gb_read_synthetic_notifications", JSON.stringify([...ids]));
+  window.dispatchEvent(new CustomEvent("gb-notifications-changed"));
+}
+
+function followUpDateKey(lead) {
+  return dateKey(lead.nextMeetingDate || lead.followUpDate || lead.updatedAt);
+}
+
+function workDateKey(lead) {
+  return dateKey(lead.assignedAt || lead.leadDate || lead.createdAt || lead.updatedAt);
+}
+
+function isAdminOrCrmAssignedLead(lead, employeeId = "") {
+  const assignedBy = String(lead.assignedBy || "").trim().toUpperCase();
+  const currentEmployee = String(employeeId || "").trim().toUpperCase();
+  const source = `${lead.assignedBy || ""} ${lead.createdBy || ""} ${lead.createdByName || ""} ${lead.assignedByName || ""}`.toLowerCase();
+  return source.includes("super") || source.includes("crm") || source.includes("manager") || (assignedBy && assignedBy !== currentEmployee);
+}
+
+function workNotifications(leads, employeeId) {
+  const today = todayKey();
+  const items = [];
+  const readIds = readSyntheticIds();
+  leads.forEach((lead) => {
+    if (lead.workStatus === "assigned" && workDateKey(lead) === today) {
+      if (!isAdminOrCrmAssignedLead(lead, employeeId)) return;
+      const id = `work-${lead._id}`;
+      items.push({
+        _id: id,
+        read: readIds.has(id),
+        title: "Super Admin / CRM Manager assigned work",
+        message: `${lead.leadName || "Lead"} assigned for today.`,
+        clientName: lead.leadName,
+        type: "work_assigned",
+        link: "/employee/workspace/work/today-works",
+        createdAt: lead.assignedAt || lead.createdAt || new Date().toISOString(),
+        synthetic: true,
+      });
+    }
+    if (lead.workStatus === "follow_up" && followUpDateKey(lead) === today) {
+      const id = `follow-${lead._id}`;
+      items.push({
+        _id: id,
+        read: readIds.has(id),
+        title: "Today follow-up lead",
+        message: `${lead.leadName || "Lead"} follow-up is scheduled today.`,
+        clientName: lead.leadName,
+        type: "follow_up_due",
+        link: "/employee/workspace/work/today-works",
+        createdAt: lead.nextMeetingDate || lead.updatedAt || new Date().toISOString(),
+        synthetic: true,
+      });
+    }
+  });
+  return items;
+}
+
 export default function NotificationsPage() {
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
@@ -26,9 +105,20 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${API}/notifications`, { headers: authHeaders(), signal: controller.signal })
-      .then((response) => response.json())
-      .then((data) => setNotifications(data.success ? data.notifications || [] : []))
+    const headers = authHeaders();
+    const employeeId = headers["x-user-id"];
+    const role = headers["x-user-role"];
+    Promise.all([
+      fetch(`${API}/notifications`, { headers, signal: controller.signal }).then((response) => response.json()),
+      role === "employee"
+        ? fetch(`${API}/leads?employeeId=${encodeURIComponent(employeeId)}`, { headers, signal: controller.signal }).then((response) => response.json()).catch(() => ({ success: false }))
+        : Promise.resolve({ success: false }),
+    ])
+      .then(([notificationData, leadData]) => {
+        const stored = notificationData.success ? notificationData.notifications || [] : [];
+        const synthetic = leadData.success ? workNotifications(leadData.leads || [], employeeId) : [];
+        setNotifications([...synthetic, ...stored].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
+      })
       .catch((error) => {
         if (error.name !== "AbortError") setNotifications([]);
       })
@@ -39,6 +129,11 @@ export default function NotificationsPage() {
   }, []);
 
   async function markRead(notificationId) {
+    if (String(notificationId).startsWith("work-") || String(notificationId).startsWith("follow-")) {
+      setNotifications((current) => current.map((item) => item._id === notificationId ? { ...item, read: true } : item));
+      saveSyntheticRead(notificationId);
+      return;
+    }
     const response = await fetch(`${API}/notifications/${notificationId}/read`, {
       method: "PATCH",
       headers: authHeaders(),
@@ -48,6 +143,7 @@ export default function NotificationsPage() {
       setNotifications((current) => current.map((item) => (
         item._id === notificationId ? { ...item, read: true } : item
       )));
+      window.dispatchEvent(new CustomEvent("gb-notifications-changed"));
     }
   }
 
@@ -57,16 +153,28 @@ export default function NotificationsPage() {
       headers: authHeaders(),
     });
     const data = await response.json();
-    if (data.success) setNotifications((current) => current.map((item) => ({ ...item, read: true })));
+    if (data.success) {
+      notifications.filter((item) => item.synthetic).forEach((item) => saveSyntheticRead(item._id));
+      setNotifications((current) => current.map((item) => ({ ...item, read: true })));
+      window.dispatchEvent(new CustomEvent("gb-notifications-changed"));
+    }
   }
 
   async function removeNotification(notificationId) {
+    if (String(notificationId).startsWith("work-") || String(notificationId).startsWith("follow-")) {
+      setNotifications((current) => current.filter((item) => item._id !== notificationId));
+      saveSyntheticRead(notificationId);
+      return;
+    }
     const response = await fetch(`${API}/notifications/${notificationId}`, {
       method: "DELETE",
       headers: authHeaders(),
     });
     const data = await response.json();
-    if (data.success) setNotifications((current) => current.filter((item) => item._id !== notificationId));
+    if (data.success) {
+      setNotifications((current) => current.filter((item) => item._id !== notificationId));
+      window.dispatchEvent(new CustomEvent("gb-notifications-changed"));
+    }
   }
 
   async function openNotification(notification) {
@@ -107,6 +215,7 @@ export default function NotificationsPage() {
                 <div className="min-w-0 flex-1">
                   <h2 className="text-sm font-black text-[#171717] sm:text-base">{notification.title}</h2>
                   {notification.clientName ? <p className="mt-1 text-xs font-bold text-[#444]">{notification.clientName}</p> : null}
+                  {notification.type ? <span className="mt-2 inline-flex rounded-full bg-white px-2 py-1 text-[0.65rem] font-black uppercase text-[#e32028] shadow-sm">{notification.type.replaceAll("_", " ")}</span> : null}
                   {notification.message ? <p className="mt-2 text-sm leading-6 text-[#666]">{notification.message}</p> : null}
                   <p className="mt-3 text-[0.68rem] font-semibold text-[#999]">{new Date(notification.createdAt).toLocaleString("en-IN")}</p>
                 </div>

@@ -1,56 +1,33 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { showErrorToast, showSuccessToast } from "../../Shared/UI/Toast";
-import { remainingLeadImportRows, validateLeadImportRows } from "../../Shared/Features/Sales/leadImportValidation";
+import { LEAD_STATUS_OPTIONS, remainingLeadImportRows, validateLeadImportRows } from "../../Shared/Features/Sales/leadImportValidation";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
 const IMPORT_COLUMNS = [
   ["rowNumber", "S.No"],
   ["leadDate", "Date"],
-  ["assignedToName", "Sales Executive"],
-  ["leadName", "Client Name"],
-  ["contactPerson", "Contact Person"],
-  ["phone", "Contact Number"],
+  ["leadName", "Company Name"],
+  ["contactPerson", "Client Person 1"],
+  ["additionalContactName", "Client Person 2"],
+  ["phone", "Contact Number 1"],
+  ["contactNumber2", "Contact Number 2"],
   ["businessType", "Business Type"],
-  ["companyName", "Business Name"],
   ["city", "City"],
-  ["address", "Address"],
+  ["areaLocality", "Area"],
+  ["googleMapUrl", "Address / Google Map Live Location"],
   ["requirementDetails", "Requirement"],
-  ["nextMeetingDate", "Meeting Date"],
   ["meetingNotes", "Meeting Notes"],
   ["nextMeetingDate", "Next Meeting Date"],
-  ["lastFollowUpNote", "Next Meeting Notes"],
-  ["workStatus", "Work Status"],
+  ["status", "Lead Status"],
+  ["statusReason", "Reason"],
   ["sourceBy", "Source By"],
-  ["email", "Mail"],
-  ["googleMapUrl", "Google Map"],
-  ["profilePhoto", "Photo"],
+  ["email", "Mail 1"],
+  ["email2", "Mail 2"],
+  ["profilePhoto", "Photo 1"],
+  ["profilePhoto2", "Photo 2"],
 ];
-
-const WORK_STATUS_OPTIONS = [
-  "assigned",
-  "progress",
-  "follow_up_1",
-  "follow_up_2",
-  "follow_up_3",
-  "follow_up_4",
-  "follow_up_5",
-  "pending",
-  "completed",
-];
-
-const WORK_STATUS_LABELS = {
-  assigned: "Assigned",
-  progress: "Progress",
-  follow_up_1: "Follow-up 1",
-  follow_up_2: "Follow-up 2",
-  follow_up_3: "Follow-up 3",
-  follow_up_4: "Follow-up 4",
-  follow_up_5: "Follow-up 5",
-  pending: "Pending Work",
-  completed: "Completed",
-};
 
 function getUser() {
   try {
@@ -87,6 +64,23 @@ export default function EmployeeImportLeadPage() {
   const [importFileName, setImportFileName] = useState("");
   const [importing, setImporting] = useState(false);
   const [importProgress, setImportProgress] = useState(null);
+
+  async function downloadFormat() {
+    try {
+      const response = await fetch(`${API}/leads/import/template`, { headers: authHeaders() });
+      if (!response.ok) throw new Error("Format download failed.");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "lead-import-format.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      showErrorToast(error.message);
+    }
+  }
 
   async function previewExcel(file) {
     if (!file) return;
@@ -196,6 +190,14 @@ export default function EmployeeImportLeadPage() {
               </p>
             </div>
             <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={downloadFormat}
+                disabled={importing}
+                className="rounded-lg border border-blue-600 bg-white px-4 py-2 text-sm font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+              >
+                Download Excel Format
+              </button>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -274,15 +276,15 @@ export default function EmployeeImportLeadPage() {
                         <td className="px-3 py-2 font-mono">{row.importRowNumber}</td>
                         {IMPORT_COLUMNS.map(([field]) => (
                           <td key={field} className="px-2 py-2 max-w-xs">
-                            {field === "workStatus" ? (
+                            {field === "status" ? (
                               <select
-                                value={row[field] || "assigned"}
+                                value={row[field] || "follow_up_1"}
                                 onChange={(event) => updateImportRow(index, field, event.target.value)}
                                 className="w-full border border-[#ddd] bg-white px-2 py-2 text-xs"
                               >
-                                {WORK_STATUS_OPTIONS.map((status) => (
+                                {LEAD_STATUS_OPTIONS.map(([status, label]) => (
                                   <option key={status} value={status}>
-                                    {WORK_STATUS_LABELS[status]}
+                                    {label}
                                   </option>
                                 ))}
                               </select>

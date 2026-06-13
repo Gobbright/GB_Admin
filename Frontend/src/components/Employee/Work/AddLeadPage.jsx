@@ -18,7 +18,7 @@ const EMPTY_FORM = {
   nextMeetingDate: "",
   meetingNotes: "",
   lastFollowUpNote: "",
-  workStatus: "assigned",
+  workStatus: "follow_up_1",
   sourceBy: "",
   email: "",
   googleMapUrl: "",
@@ -31,27 +31,19 @@ const EMPTY_FORM = {
 };
 
 const WORK_STATUS_OPTIONS = [
-  "assigned",
-  "progress",
   "follow_up_1",
   "follow_up_2",
   "follow_up_3",
-  "follow_up_4",
-  "follow_up_5",
-  "pending",
-  "completed",
+  "close_won",
+  "close_lost",
 ];
 
 const WORK_STATUS_LABELS = {
-  assigned: "Assigned",
-  progress: "Progress",
   follow_up_1: "Follow-up 1",
   follow_up_2: "Follow-up 2",
   follow_up_3: "Follow-up 3",
-  follow_up_4: "Follow-up 4",
-  follow_up_5: "Follow-up 5",
-  pending: "Pending Work",
-  completed: "Completed",
+  close_won: "Close Won",
+  close_lost: "Close Lost",
 };
 
 function getUser() {
@@ -97,10 +89,9 @@ export default function AddLeadPageEmployee() {
 
     try {
       setSaving(true);
-      // Ensure workStatus is set
       const leadData = { ...formData };
       if (!leadData.workStatus) {
-        leadData.workStatus = "assigned";
+        leadData.workStatus = "follow_up_1";
       }
       const data = await readResponse(
         await fetch(`${API}/leads`, {
@@ -185,10 +176,10 @@ export default function AddLeadPageEmployee() {
               </div>
             ))}
 
-            {/* Work Status Select */}
+            {/* Lead Status Select */}
             <div key="workStatus" className="flex flex-col">
               <label className="mb-1.5 text-xs font-bold uppercase text-[#666]">
-                Work Status
+                Lead Status
               </label>
               <select
                 value={formData.workStatus}

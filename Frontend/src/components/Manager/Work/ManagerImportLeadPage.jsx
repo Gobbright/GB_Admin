@@ -1,33 +1,33 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { showErrorToast, showSuccessToast } from "../../Shared/UI/Toast";
-import { remainingLeadImportRows, validateLeadImportRows } from "../../Shared/Features/Sales/leadImportValidation";
+import { LEAD_STATUS_OPTIONS, remainingLeadImportRows, validateLeadImportRows } from "../../Shared/Features/Sales/leadImportValidation";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
-
-const STATUS_OPTIONS = ["new", "contacted", "qualified", "negotiation", "closed", "lost"];
 
 const IMPORT_COLUMNS = [
   ["rowNumber", "S.No"],
   ["leadDate", "Date"],
   ["assignedToName", "Sales Executive"],
-  ["leadName", "Client Name"],
-  ["contactPerson", "Contact Person"],
-  ["phone", "Contact Number"],
+  ["leadName", "Company Name"],
+  ["contactPerson", "Client Person 1"],
+  ["additionalContactName", "Client Person 2"],
+  ["phone", "Contact Number 1"],
+  ["contactNumber2", "Contact Number 2"],
   ["businessType", "Business Type"],
-  ["companyName", "Business Name"],
   ["city", "City"],
-  ["address", "Address"],
+  ["areaLocality", "Area"],
+  ["googleMapUrl", "Address / Google Map Live Location"],
   ["requirementDetails", "Requirement"],
-  ["nextMeetingDate", "Meeting Date"],
   ["meetingNotes", "Meeting Notes"],
   ["nextMeetingDate", "Next Meeting Date"],
-  ["lastFollowUpNote", "Next Meeting Notes"],
   ["status", "Lead Status"],
+  ["statusReason", "Reason"],
   ["sourceBy", "Source By"],
-  ["email", "Mail"],
-  ["googleMapUrl", "Google Map"],
-  ["profilePhoto", "Photo"],
+  ["email", "Mail 1"],
+  ["email2", "Mail 2"],
+  ["profilePhoto", "Photo 1"],
+  ["profilePhoto2", "Photo 2"],
 ];
 
 function getActorId() {
@@ -84,6 +84,23 @@ export default function ManagerImportLeadPage() {
       })
       .catch(() => {});
   }, []);
+
+  async function downloadFormat() {
+    try {
+      const response = await fetch(`${API}/leads/import/template?manager=true`, { headers: authHeaders() });
+      if (!response.ok) throw new Error("Format download failed.");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "lead-import-format.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      showErrorToast(error.message);
+    }
+  }
 
   async function previewExcel(file) {
     if (!file) return;
@@ -189,6 +206,14 @@ export default function ManagerImportLeadPage() {
               <p className="mt-1 text-xs text-[#666]">Only a valid 10-digit phone number is required. New numbers import; duplicate numbers stay visible and are skipped.</p>
             </div>
             <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={downloadFormat}
+                disabled={importing}
+                className="rounded-md border border-blue-600 bg-white px-4 py-2 text-sm font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
+              >
+                Download Excel Format
+              </button>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -252,11 +277,13 @@ export default function ManagerImportLeadPage() {
                           <td key={field} className="px-2 py-2">
                             {field === "status" ? (
                               <select
-                                value={row[field] || "new"}
+                                value={row[field] || "follow_up_1"}
                                 onChange={(event) => updateImportRow(index, field, event.target.value)}
                                 className="w-full min-w-28 border border-[#ddd] bg-white px-2 py-2"
                               >
-                                {STATUS_OPTIONS.map((status) => <option key={status}>{status}</option>)}
+                                {LEAD_STATUS_OPTIONS.map(([status, label]) => (
+                                  <option key={status} value={status}>{label}</option>
+                                ))}
                               </select>
                             ) : field === "assignedTo" ? (
                               <select

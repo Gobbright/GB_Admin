@@ -98,11 +98,10 @@
       id: "leave", label: "Leave", icon: "leave", description: "Approve employee leave and apply for your own leave.",
       managerOnly: true,
       items: [
-        { label: "Employee Leave Requests", page: "manager-leave-requests" },
-        { label: "All Request History", page: "manager-leave-history" },
-        { label: "Apply Leave", page: "leave-apply" },
-        { label: "Leave History", page: "leave-history" },
-        { label: "Permission Request", page: "permission-request" },
+        { label: "Employee Leave & Permission Requests", page: "manager-leave-requests" },
+        { label: "Employee Leave & Permission History", page: "manager-leave-history" },
+        { label: "My Leave", page: "leave-apply" },
+        { label: "My History & Permission Request", page: "leave-history" },
       ],
     },
     {

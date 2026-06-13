@@ -2,11 +2,26 @@ const mongoose = require("mongoose");
 
 const followUpSchema = new mongoose.Schema(
   {
-    stage: { type: Number, required: true, min: 1, max: 5 },
+    stage: { type: Number, required: true, min: 1, max: 3 },
     note: { type: String, default: "", trim: true },
     nextDate: Date,
     updatedBy: { type: String, default: "", trim: true, uppercase: true },
     updatedAt: { type: Date, default: Date.now },
+  },
+  { _id: false },
+);
+
+const statusHistorySchema = new mongoose.Schema(
+  {
+    action: { type: String, default: "", trim: true },
+    note: { type: String, default: "", trim: true },
+    oldDate: Date,
+    updateDate: { type: Date, default: Date.now },
+    nextMeetingDate: Date,
+    leadStatus: { type: String, default: "", trim: true },
+    workStatus: { type: String, default: "", trim: true },
+    followUpStage: { type: Number, default: 0 },
+    updatedBy: { type: String, default: "", trim: true, uppercase: true },
   },
   { _id: false },
 );
@@ -16,7 +31,10 @@ const leadSchema = new mongoose.Schema({
   leadName: { type: String, required: true },
   companyName: String,
   contactPerson: String,
+  additionalContactName: String,
+  additionalContactNumber: String,
   email: String,
+  email2: String,
   phone: String,
   contactNumber2: String,
   address: String,
@@ -24,6 +42,8 @@ const leadSchema = new mongoose.Schema({
   state: String,
   googleMapUrl: String,
   googleMapUrl2: String,
+  googleMapUrl3: String,
+  googleMapUrl4: String,
   salesExecutive: String,
   businessType: String,
   areaLocality: String,
@@ -49,9 +69,11 @@ const leadSchema = new mongoose.Schema({
   }],
   status: { type: String, enum: ["new", "contacted", "qualified", "negotiation", "closed", "lost"], default: "new" },
   workStatus: { type: String, enum: ["ready", "assigned", "in_process", "follow_up", "pending", "report", "completed"], default: "ready", index: true },
-  followUpStage: { type: Number, default: 0, min: 0, max: 5, index: true },
+  followUpStage: { type: Number, default: 0, min: 0, max: 3, index: true },
   followUps: { type: [followUpSchema], default: [] },
+  statusHistory: { type: [statusHistorySchema], default: [] },
   lastFollowUpNote: String,
+  statusReason: String,
   lastFollowUpAt: Date,
   completedAt: Date,
   assignedTo: String,
@@ -65,6 +87,7 @@ const leadSchema = new mongoose.Schema({
   notes: String,
   value: Number,
   profilePhoto: String,
+  profilePhoto2: String,
   createdAt: { type: Date, default: () => new Date(Date.now() + 5.5 * 60 * 60 * 1000) },
   updatedAt: { type: Date, default: () => new Date(Date.now() + 5.5 * 60 * 60 * 1000) },
 });

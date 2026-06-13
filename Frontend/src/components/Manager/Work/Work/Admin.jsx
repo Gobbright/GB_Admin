@@ -13,6 +13,7 @@ const TABS = [
   { to: "follow-up", label: "Follow-up", icon: "follow", countKey: "followUp" },
   { to: "pending-work", label: "Pending Work", icon: "clock", countKey: "pending" },
   { to: "completed-work", label: "Completed", icon: "check", countKey: "completed" },
+  { to: "reports", label: "Reports", icon: "report" },
   { to: "target", label: "Targets", icon: "target" },
 ];
 
@@ -24,6 +25,7 @@ const ICONS = {
   follow: "M7 8h10M7 12h7M7 16h4M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z",
   clock: "M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z",
   check: "M9 12l2 2 4-4m7 5a9 9 0 11-18 0 9 9 0 0118 0z",
+  report: "M4 19.5V4.5A2.5 2.5 0 016.5 2H20v20H6.5A2.5 2.5 0 014 19.5zm4-12h8M8 11h8M8 14.5h5",
   target: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 17a5 5 0 100-10 5 5 0 000 10zM12 13a1 1 0 100-2 1 1 0 000 2z",
 };
 
@@ -43,6 +45,7 @@ const PAGES = {
   "follow-up": Assign,
   "pending-work": Assign,
   "completed-work": Assign,
+  reports: Assign,
   target: Target,
 };
 

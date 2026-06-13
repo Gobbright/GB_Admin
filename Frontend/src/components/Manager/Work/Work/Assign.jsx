@@ -35,6 +35,79 @@ function formatDate(date) {
   });
 }
 
+function dateKey(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-CA");
+}
+
+function startOfWeek(date = new Date()) {
+  const copy = new Date(date);
+  const day = copy.getDay() || 7;
+  copy.setHours(0, 0, 0, 0);
+  copy.setDate(copy.getDate() - day + 1);
+  return copy;
+}
+
+function reportDateValue(lead) {
+  return lead.lastFollowUpAt || lead.completedAt || lead.assignedAt || lead.updatedAt || lead.createdAt || lead.leadDate;
+}
+
+function isCurrentWeek(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return false;
+  const start = startOfWeek();
+  const end = new Date(start);
+  end.setDate(start.getDate() + 7);
+  return date >= start && date < end;
+}
+
+function isCurrentMonth(value) {
+  const date = new Date(value);
+  const now = new Date();
+  return !Number.isNaN(date.getTime()) && date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+}
+
+function uniqueLeads(leads) {
+  return [...new Map(leads.map((lead) => [lead._id, lead])).values()];
+}
+
+function SalesReportBlock({ title, description, leads }) {
+  return (
+    <section className="animate-fade-up rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h3 className="font-black text-gray-950">{title}</h3>
+          <p className="mt-1 text-sm font-semibold text-gray-600">{description}</p>
+        </div>
+        <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-black text-gray-700">{leads.length} records</span>
+      </div>
+      {leads.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-8 text-center text-sm font-semibold text-gray-500">No {title.toLowerCase()} data found.</div>
+      ) : (
+        <div className="grid gap-3 lg:grid-cols-2">
+          {leads.map((lead) => (
+            <article key={`${title}-${lead._id}`} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate font-black text-gray-950">{lead.leadName || "-"}</p>
+                  <p className="mt-1 text-xs font-semibold text-gray-500">{lead.assignedToName || lead.assignedTo || "Unassigned"} | {lead.phone || "-"}</p>
+                </div>
+                <span className={`rounded-full px-3 py-1 text-xs font-black ${workStatusColors[lead.workStatus] || "bg-gray-100 text-gray-700"}`}>
+                  {lead.workStatus || lead.status || "-"}
+                </span>
+              </div>
+              <p className="mt-2 text-sm font-semibold text-gray-700">{lead.lastFollowUpNote || lead.meetingNotes || lead.requirementDetails || "No note added."}</p>
+              <p className="mt-2 text-xs font-bold text-gray-500">Date: {formatDate(reportDateValue(lead))}</p>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 async function exportToExcelAPI(leads, fileName = "leads.xlsx") {
   try {
     const response = await fetch(`${API}/leads/export`, {
@@ -127,6 +200,7 @@ export default function Assign({ view = "assign" }) {
   const [exporting, setExporting] = useState(false);
   const [exportDropdownOpen, setExportDropdownOpen] = useState(false);
   const [salesEmployees, setSalesEmployees] = useState(DEFAULT_SALES_EMPLOYEES);
+  const [activeReportView, setActiveReportView] = useState("daily");
 
   useEffect(() => {
     fetchLeads();
@@ -254,6 +328,48 @@ export default function Assign({ view = "assign" }) {
     () => leads.filter((lead) => lead.workStatus === "assigned"),
     [leads]
   );
+  const todayKey = dateKey(new Date());
+  const pendingReportWork = useMemo(
+    () => leads.filter((lead) => lead.workStatus === "pending" && lead.status !== "lost" && lead.status !== "closed"),
+    [leads]
+  );
+  const todayUpdatedWork = useMemo(
+    () => leads.filter((lead) => dateKey(lead.lastFollowUpAt || lead.completedAt || lead.updatedAt) === todayKey && lead.workStatus !== "assigned"),
+    [leads, todayKey]
+  );
+  const dailyReportLeads = useMemo(
+    () => uniqueLeads([...todayUpdatedWork, ...assignedWork, ...pendingReportWork]),
+    [todayUpdatedWork, assignedWork, pendingReportWork]
+  );
+  const weeklyReportLeads = useMemo(
+    () => uniqueLeads([...leads.filter((lead) => isCurrentWeek(reportDateValue(lead))), ...assignedWork, ...pendingReportWork]),
+    [leads, assignedWork, pendingReportWork]
+  );
+  const monthlyReportLeads = useMemo(
+    () => uniqueLeads([...leads.filter((lead) => isCurrentMonth(reportDateValue(lead))), ...assignedWork, ...pendingReportWork]),
+    [leads, assignedWork, pendingReportWork]
+  );
+  const reportViews = useMemo(() => [
+    {
+      key: "daily",
+      label: "Daily Report",
+      description: "Today's employee updates, assigned leads and pending work.",
+      leads: dailyReportLeads,
+    },
+    {
+      key: "weekly",
+      label: "Weekly Report",
+      description: "This week's employee updates, assigned leads and pending work.",
+      leads: weeklyReportLeads,
+    },
+    {
+      key: "monthly",
+      label: "Monthly Report",
+      description: "This month's employee updates, assigned leads and pending work.",
+      leads: monthlyReportLeads,
+    },
+  ], [dailyReportLeads, weeklyReportLeads, monthlyReportLeads]);
+  const activeReport = reportViews.find((item) => item.key === activeReportView) || reportViews[0];
 
   async function handleAssignWork() {
     const assignableIds = new Set(assignableLeads.map((lead) => lead._id));
@@ -334,9 +450,10 @@ export default function Assign({ view = "assign" }) {
     "assign-work": { title: "Assign Work", desc: "Bulk assign unassigned leads to employees" },
     "assigned-work": { title: "Assigned Work", desc: "View work assigned to sales employees" },
     "process-work": { title: "Progress", desc: "View leads currently in progress" },
-    "follow-up": { title: "Follow-up", desc: "View Follow-up 1 to Follow-up 5 history" },
+    "follow-up": { title: "Follow-up", desc: "View Follow-up 1 to Follow-up 3 history" },
     "pending-work": { title: "Pending Work", desc: "View pending work items" },
     "completed-work": { title: "Completed Work", desc: "View completed and closed work" },
+    reports: { title: "Sales Reports", desc: "Daily, weekly and monthly sales work reports" },
   };
 
   const config = pageConfig[view] || pageConfig.assign;
@@ -853,7 +970,7 @@ export default function Assign({ view = "assign" }) {
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {leads.filter((lead) => lead.workStatus === "follow_up").map((lead) => (
-              <article key={lead._id} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+              <article key={lead._id} className="animate-scale-in rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-bold text-gray-950">{lead.leadName}</p>
@@ -866,11 +983,16 @@ export default function Assign({ view = "assign" }) {
                 <p className="mt-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-700">{lead.lastFollowUpNote || "No follow-up note"}</p>
                 <p className="mt-2 text-xs font-semibold text-gray-500">Next: {formatDate(lead.nextMeetingDate)} | Updated: {formatDate(lead.lastFollowUpAt || lead.updatedAt)}</p>
                 {lead.followUps?.length ? (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
+                  <div className="mt-4 space-y-2">
+                    <p className="text-xs font-black uppercase tracking-wide text-gray-500">Follow-up History</p>
                     {lead.followUps.map((entry, index) => (
-                      <span key={`${entry.stage}-${entry.updatedAt || index}`} title={entry.note || ""} className="rounded bg-violet-50 px-2 py-1 text-[10px] font-bold text-violet-700">
-                        F{entry.stage}
-                      </span>
+                      <div key={`${entry.stage}-${entry.updatedAt || index}`} className="rounded-lg border border-violet-100 bg-violet-50 px-3 py-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="rounded bg-white px-2 py-1 text-xs font-black text-violet-700">Follow Up {entry.stage}</span>
+                          <span className="text-xs font-semibold text-gray-500">{formatDate(entry.nextDate || entry.updatedAt)}</span>
+                        </div>
+                        <p className="mt-2 text-sm font-semibold text-gray-700">{entry.note || "No note added."}</p>
+                      </div>
                     ))}
                   </div>
                 ) : null}
@@ -1004,6 +1126,50 @@ export default function Assign({ view = "assign" }) {
             </table>
           </div>
           </div>
+        </div>
+      )}
+
+      {view === "reports" && (
+        <div className="space-y-5">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-lg border border-gray-200 bg-white p-4">
+              <p className="text-xs font-black uppercase text-gray-600">Daily Report</p>
+              <p className="mt-1 text-2xl font-black text-gray-950">{dailyReportLeads.length}</p>
+            </div>
+            <div className="rounded-lg border border-gray-200 bg-white p-4">
+              <p className="text-xs font-black uppercase text-gray-600">Weekly Report</p>
+              <p className="mt-1 text-2xl font-black text-gray-950">{weeklyReportLeads.length}</p>
+            </div>
+            <div className="rounded-lg border border-gray-200 bg-white p-4">
+              <p className="text-xs font-black uppercase text-gray-600">Monthly Report</p>
+              <p className="mt-1 text-2xl font-black text-gray-950">{monthlyReportLeads.length}</p>
+            </div>
+            <div className="rounded-lg border border-gray-200 bg-white p-4">
+              <p className="text-xs font-black uppercase text-gray-600">Pending</p>
+              <p className="mt-1 text-2xl font-black text-amber-700">{pendingReportWork.length}</p>
+            </div>
+          </div>
+          <div className="flex gap-2 overflow-x-auto rounded-lg border border-gray-200 bg-white p-2">
+            {reportViews.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setActiveReportView(item.key)}
+                className={`whitespace-nowrap rounded-md px-4 py-2 text-sm font-black transition ${
+                  activeReport.key === item.key
+                    ? "bg-gray-950 text-white shadow-sm"
+                    : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <SalesReportBlock
+            title={activeReport.label}
+            description={activeReport.description}
+            leads={activeReport.leads}
+          />
         </div>
       )}
     </div>

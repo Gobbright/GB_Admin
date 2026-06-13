@@ -34,7 +34,6 @@ export const employeeConfig = {
     },
     {
       id: "work", label: "My Work", icon: "work", description: "View assigned, pending and completed work.",
-      hideForSalesEmployee: true,
       page: "employee-work-notifications",
       items: [
         { label: "Assigned Work", page: "employee-assigned-work", hideForSalesEmployee: true },
@@ -45,10 +44,16 @@ export const employeeConfig = {
       ],
     },
     {
+      id: "notifications", label: "Notifications", icon: "notifications", description: "View assigned work, follow-up and leave updates.",
+      page: "notifications",
+      items: [],
+    },
+    {
       id: "leave", label: "Leave", icon: "leave", description: "Apply for leave or permission and review history.",
+      page: "leave-history",
       items: [
         { label: "Apply Leave", page: "leave-apply" },
-        { label: "Leave History", page: "leave-history" },
+        { label: "Leave / Permission History", page: "leave-history" },
         { label: "Permission Request", page: "permission-request" },
       ],
     },

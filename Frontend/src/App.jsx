@@ -204,7 +204,9 @@ function createRoleRoute({ config, Workspace }) {
     if (page === "super-admin-add-employee") return <SuperAdminAddEmployeePage />;
     if (page === "super-admin-add-manager") return <SuperAdminAddEmployeePage accountType="manager" />;
     if (page === "manager-leave-requests") return <ManagerLeaveRequestsPage />;
+    if (page === "manager-permission-requests") return <ManagerLeaveRequestsPage filterType="permission" />;
     if (page === "manager-leave-history") return <ManagerLeaveRequestsPage history />;
+    if (page === "manager-permission-history") return <ManagerLeaveRequestsPage history filterType="permission" />;
     if (page === "super-admin-all-leaves") return <LeaveRequestsReviewPage scope="super_admin" viewMode="history" />;
     if (page === "super-admin-leave-requests") return <LeaveRequestsReviewPage scope="super_admin" filterStatus="pending" />;
     if (page === "super-admin-approved-leaves") return <LeaveRequestsReviewPage scope="super_admin" filterStatus="approved" />;
@@ -247,10 +249,18 @@ function createRoleRoute({ config, Workspace }) {
       {config.role === "employee" ? (
         <>
           <Route path="work/my-all-work" element={<EmployeeTaskTrackerPage view="notifications" />} />
+          <Route path="work/assigned-work" element={<EmployeeTaskTrackerPage view="notifications" />} />
+          <Route path="work/today-works" element={<EmployeeTaskTrackerPage view="notifications" />} />
           <Route path="work/progress" element={<EmployeeTaskTrackerPage view="progress" />} />
           <Route path="work/follow-up" element={<EmployeeTaskTrackerPage view="follow-up" />} />
           <Route path="work/pending" element={<EmployeeTaskTrackerPage view="pending" />} />
           <Route path="work/report" element={<EmployeeTaskTrackerPage view="my-visits" />} />
+          <Route path="work/my-visits" element={<EmployeeTaskTrackerPage view="my-visits" />} />
+          <Route path="work/completed" element={<EmployeeTaskTrackerPage view="my-visits" />} />
+          <Route path="work/close-won" element={<EmployeeTaskTrackerPage view="close-won" />} />
+          <Route path="work/close-lost" element={<EmployeeTaskTrackerPage view="close-lost" />} />
+          <Route path="work/reports" element={<EmployeeTaskTrackerPage view="reports" />} />
+          <Route path="work/new-entry" element={<EmployeeTaskTrackerPage view="new-entry" />} />
           <Route path="work/target" element={<EmployeeTaskTrackerPage view="target" />} />
           <Route path="work/my-leads" element={<EmployeeTaskTrackerPage view="my-leads" />} />
           <Route path="work/leads-and-clients" element={<EmployeeTaskTrackerPage view="my-leads" />} />
@@ -259,6 +269,7 @@ function createRoleRoute({ config, Workspace }) {
           <Route path="work/import-lead" element={<EmployeeImportLeadPage />} />
           <Route path="work/sales-team/add-lead" element={<SalesEmployeeAddLeadPage />} />
           <Route path="work/sales-team/import-lead" element={<SalesEmployeeImportLeadPage />} />
+          <Route path="leave/leave-history" element={<EmployeeLeavePage mode="history" />} />
         </>
       ) : null}
       {config.role === "admin" ? (
@@ -274,11 +285,13 @@ function createRoleRoute({ config, Workspace }) {
           <Route path="work/follow-up" element={<ManagerWorkManagementPage view="follow-up" />} />
           <Route path="work/pending-work" element={<ManagerWorkManagementPage view="pending-work" />} />
           <Route path="work/completed-work" element={<ManagerWorkManagementPage view="completed-work" />} />
+          <Route path="work/reports" element={<ManagerWorkManagementPage view="reports" />} />
           <Route path="work/target" element={<ManagerWorkManagementPage view="target" />} />
           <Route path="work/new-lead" element={<ManagerNewLeadPage />} />
           <Route path="work/import-lead" element={<ManagerImportLeadPage />} />
           <Route path="work/sales-team/add-lead" element={<SalesManagerAddLeadPage />} />
           <Route path="work/sales-team/import-lead" element={<SalesManagerImportLeadPage />} />
+          <Route path="leave/leave-history" element={<ManagerMyLeavePage mode="history" />} />
         </>
       ) : null}
       {entries.map(({ item, key, path, section }) => (

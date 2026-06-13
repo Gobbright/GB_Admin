@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { showErrorToast, showSuccessToast } from "../../Shared/UI/Toast";
-import { remainingLeadImportRows, validateLeadImportRows } from "../../Shared/Features/Sales/leadImportValidation";
+import { LEAD_STATUS_OPTIONS, remainingLeadImportRows, validateLeadImportRows } from "../../Shared/Features/Sales/leadImportValidation";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
@@ -21,36 +21,12 @@ const IMPORT_COLUMNS = [
   ["meetingNotes", "Meeting Notes"],
   ["nextMeetingDate", "Next Meeting Date"],
   ["lastFollowUpNote", "Next Meeting Notes"],
-  ["workStatus", "Work Status"],
+  ["status", "Lead Status"],
   ["sourceBy", "Source By"],
   ["email", "Mail"],
   ["googleMapUrl", "Google Map"],
   ["profilePhoto", "Photo"],
 ];
-
-const WORK_STATUS_OPTIONS = [
-  "assigned",
-  "progress",
-  "follow_up_1",
-  "follow_up_2",
-  "follow_up_3",
-  "follow_up_4",
-  "follow_up_5",
-  "pending",
-  "completed",
-];
-
-const WORK_STATUS_LABELS = {
-  assigned: "Assigned",
-  progress: "Progress",
-  follow_up_1: "Follow-up 1",
-  follow_up_2: "Follow-up 2",
-  follow_up_3: "Follow-up 3",
-  follow_up_4: "Follow-up 4",
-  follow_up_5: "Follow-up 5",
-  pending: "Pending Work",
-  completed: "Completed",
-};
 
 function getUser() {
   try {
@@ -261,15 +237,15 @@ export default function ManagerImportLeadPage() {
                         <td className="px-3 py-2 font-mono">{row.importRowNumber}</td>
                         {IMPORT_COLUMNS.map(([field]) => (
                           <td key={field} className="px-2 py-2 max-w-xs">
-                            {field === "workStatus" ? (
+                            {field === "status" ? (
                               <select
-                                value={row[field] || "assigned"}
+                                value={row[field] || "follow_up_1"}
                                 onChange={(event) => updateImportRow(index, field, event.target.value)}
                                 className="w-full border border-[#ddd] bg-white px-2 py-2 text-xs"
                               >
-                                {WORK_STATUS_OPTIONS.map((status) => (
+                                {LEAD_STATUS_OPTIONS.map(([status, label]) => (
                                   <option key={status} value={status}>
-                                    {WORK_STATUS_LABELS[status]}
+                                    {label}
                                   </option>
                                 ))}
                               </select>

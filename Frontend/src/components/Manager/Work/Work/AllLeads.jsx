@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { showErrorToast, showSuccessToast } from "../../../Shared/UI/Toast";
-import { remainingLeadImportRows, validateLeadImportRows } from "../../../Shared/Features/Sales/leadImportValidation";
+import { LEAD_STATUS_OPTIONS, remainingLeadImportRows, validateLeadImportRows } from "../../../Shared/Features/Sales/leadImportValidation";
+import LeadEntryForm, { normalizeLeadEntryPayload } from "../../../Shared/Features/Sales/LeadEntryForm";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 const EMPTY_FORM = {
   leadDate: new Date().toISOString().slice(0, 10),
   assignedToName: "",
+  assignedTo: "",
   leadName: "",
   contactPerson: "",
+  additionalContactName: "",
   phone: "",
   businessType: "",
   companyName: "",
@@ -21,17 +24,22 @@ const EMPTY_FORM = {
   status: "new",
   sourceBy: "",
   email: "",
+  email2: "",
   googleMapUrl: "",
   profilePhoto: "",
+  profilePhoto2: "",
   state: "",
   contactNumber2: "",
   googleMapUrl2: "",
   areaLocality: "",
   value: "",
+  statusAction: "follow_up_1",
+  statusReason: "",
+  workStatus: "follow_up",
+  followUpStage: 1,
   customFields: [],
   meetings: [],
 };
-const STATUS_OPTIONS = ["new", "contacted", "qualified", "negotiation", "closed", "lost"];
 const WORK_STATUS_LABELS = {
   ready: "Ready",
   assigned: "Assigned",
@@ -180,8 +188,10 @@ export default function AllLeads({
     setFormData({
       leadDate: lead.leadDate ? String(lead.leadDate).slice(0, 10) : new Date().toISOString().slice(0, 10),
       assignedToName: lead.assignedToName || "",
+      assignedTo: lead.assignedTo || "",
       leadName: lead.leadName || "",
       contactPerson: lead.contactPerson || "",
+      additionalContactName: lead.additionalContactName || "",
       phone: lead.phone || "",
       businessType: lead.businessType || "",
       companyName: lead.companyName || "",
@@ -194,14 +204,19 @@ export default function AllLeads({
       status: lead.status || "new",
       sourceBy: lead.sourceBy || "",
       email: lead.email || "",
+      email2: lead.email2 || "",
       googleMapUrl: lead.googleMapUrl || "",
       profilePhoto: lead.profilePhoto || "",
+      profilePhoto2: lead.profilePhoto2 || "",
       state: lead.state || "",
       contactNumber2: lead.contactNumber2 || "",
       googleMapUrl2: lead.googleMapUrl2 || "",
       areaLocality: lead.areaLocality || "",
-      assignedTo: lead.assignedTo || "",
       value: lead.value || "",
+      statusAction: lead.status === "closed" ? "close_won" : lead.status === "lost" ? "close_lost" : `follow_up_${Math.min(3, Math.max(1, Number(lead.followUpStage || 1)))}`,
+      statusReason: lead.statusReason || "",
+      workStatus: lead.workStatus || "follow_up",
+      followUpStage: lead.followUpStage || 1,
       customFields: Array.isArray(lead.customFields) ? lead.customFields : [],
       meetings: Array.isArray(lead.meetings)
         ? lead.meetings.map((meeting, index) => ({
@@ -219,10 +234,11 @@ export default function AllLeads({
     if (savingLead) return;
     try {
       setSavingLead(true);
+      const payload = normalizeLeadEntryPayload(formData);
       const data = await readResponse(await fetch(editingLead ? `${API}/leads/${editingLead._id}` : `${API}/leads`, {
         method: editingLead ? "PATCH" : "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       }));
       setLeads((current) => (
         editingLead
@@ -524,7 +540,11 @@ export default function AllLeads({
             </button>
             <button
               type="button"
-              onClick={() => navigate(`${workBasePath}/new-lead`)}
+              onClick={() => {
+                setEditingLead(null);
+                setFormData({ ...EMPTY_FORM });
+                setShowForm(true);
+              }}
               className="rounded-md bg-[#e50914] px-4 py-2 text-sm font-bold text-white hover:bg-[#c80811]"
             >
               New Lead
@@ -641,11 +661,13 @@ export default function AllLeads({
                             <td key={field} className="px-2 py-2">
                               {field === "status" ? (
                                 <select
-                                  value={row[field] || "new"}
+                                  value={row[field] || "follow_up_1"}
                                   onChange={(event) => updateImportRow(index, field, event.target.value)}
                                   className="w-full min-w-28 border border-[#ddd] bg-white px-2 py-2"
                                 >
-                                  {STATUS_OPTIONS.map((status) => <option key={status}>{status}</option>)}
+                                  {LEAD_STATUS_OPTIONS.map(([status, label]) => (
+                                    <option key={status} value={status}>{label}</option>
+                                  ))}
                                 </select>
                               ) : field === "assignedTo" ? (
                                 <select
@@ -699,209 +721,33 @@ export default function AllLeads({
           </section>
         )}
 
-        {showForm && (
+        {showForm ? (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-3 sm:items-center">
-          <section className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-lg border border-[#e8e8e8] bg-white p-4 shadow-2xl">
-            <div className="mb-3 flex items-start justify-between gap-3">
-              <div>
-                <h2 className="font-bold">{editingLead ? "Edit Lead" : "Add Lead"}</h2>
-                <p className="mt-1 text-xs text-[#777]">{editingLead ? `Lead ID: ${editingLead.leadId || "-"}` : "Lead ID will be generated automatically after save."}</p>
-              </div>
-              <button type="button" onClick={resetForm} className="rounded bg-[#f2f2f2] px-3 py-1.5 text-xs font-bold text-[#555]">Close</button>
-            </div>
-            <div className="space-y-4">
-              <h3 className="text-sm font-bold text-[#171717]">Lead Information (20 Fields)</h3>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                {[
-                  ["leadDate", "Date", "date"],
-                  ["assignedToName", "Sales Executive", "text"],
-                  ["leadName", "Client Name", "text"],
-                  ["contactPerson", "Contact Person", "text"],
-                  ["phone", "Contact Number", "tel"],
-                  ["businessType", "Business Type", "text"],
-                  ["companyName", "Business Name", "text"],
-                  ["city", "City", "text"],
-                  ["address", "Address", "text"],
-                  ["requirementDetails", "Requirement", "text"],
-                  ["nextMeetingDate", "Meeting Date", "date"],
-                  ["meetingNotes", "Meeting Notes", "text"],
-                  ["nextMeetingDate", "Next Meeting Date", "date"],
-                  ["lastFollowUpNote", "Next Meeting Notes", "text"],
-                  ["status", "Lead Status", "select"],
-                  ["sourceBy", "Source By", "text"],
-                  ["email", "Mail", "email"],
-                  ["googleMapUrl", "Google Map", "url"],
-                  ["profilePhoto", "Photo", "url"],
-                ].map(([field, placeholder, type]) => (
-                  type === "select" ? (
-                    <select
-                      key={field}
-                      value={formData[field] || "new"}
-                      onChange={(event) => setFormData((current) => ({ ...current, [field]: event.target.value }))}
-                      className="rounded border border-[#ddd] px-3 py-2.5 text-sm"
-                    >
-                      <option value="">-- {placeholder} --</option>
-                      {STATUS_OPTIONS.map((status) => <option key={status}>{status}</option>)}
-                    </select>
-                  ) : (
-                    <input
-                      key={field}
-                      type={type}
-                      placeholder={placeholder}
-                      value={formData[field] || ""}
-                      onChange={(event) => setFormData((current) => ({ ...current, [field]: event.target.value }))}
-                      className="rounded border border-[#ddd] px-3 py-2.5 text-sm"
-                    />
-                  )
-                ))}
-              </div>
-
-              <h3 className="mt-4 text-sm font-bold text-[#171717]">Additional Fields (Optional)</h3>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {[
-                  ["state", "State", "text"],
-                  ["areaLocality", "Area/Locality", "text"],
-                  ["contactNumber2", "Contact Number 2", "tel"],
-                  ["googleMapUrl2", "Google Map URL 2", "url"],
-                  ["value", "Lead Value", "number"],
-                ].map(([field, placeholder, type]) => (
-                  <input
-                    key={field}
-                    type={type}
-                    placeholder={placeholder}
-                    value={formData[field] || ""}
-                    onChange={(event) => setFormData((current) => ({ ...current, [field]: event.target.value }))}
-                    className="rounded border border-[#ddd] px-3 py-2.5 text-sm"
-                  />
-                ))}
-                <select
-                  value={formData.assignedTo || ""}
-                  onChange={(event) => setFormData((current) => ({ ...current, assignedTo: event.target.value }))}
-                  className="rounded border border-[#ddd] px-3 py-2.5 text-sm"
-                >
-                  <option value="">-- Assign Employee --</option>
-                  {SALES_EMPLOYEES.map((employee) => (
-                    <option key={employee.id} value={employee.id}>{employee.name}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div className="mt-4 rounded-lg border border-[#e8e8e8] bg-[#fafafa] p-3">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <section className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-lg border border-[#e8e8e8] bg-white p-4 shadow-2xl">
+              <div className="mb-3 flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-sm font-bold text-[#171717]">Custom Input</h3>
-                  <p className="text-xs text-[#777]">Title and value you need will be saved with this lead.</p>
+                  <h2 className="font-bold">{editingLead ? "Edit Lead" : "Add Lead"}</h2>
+                  <p className="mt-1 text-xs text-[#777]">{editingLead ? `Lead ID: ${editingLead.leadId || "-"}` : "Lead ID will be generated automatically."}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setFormData((current) => ({
-                    ...current,
-                    customFields: [...current.customFields, { title: "", value: "" }],
-                  }))}
-                  className="rounded border border-[#19864a] bg-white px-3 py-1.5 text-xs font-bold text-[#12693a]"
-                >
-                  Add Input
-                </button>
+                <button type="button" onClick={resetForm} className="rounded bg-[#f2f2f2] px-3 py-1.5 text-xs font-bold text-[#555]">Close</button>
               </div>
-              {formData.customFields.length === 0 ? (
-                <p className="text-xs text-[#777]">No custom input added.</p>
-              ) : (
-                <div className="grid gap-2">
-                  {formData.customFields.map((field, index) => (
-                    <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-                      <input
-                        value={field.title || ""}
-                        onChange={(event) => updateCustomField(index, "title", event.target.value)}
-                        placeholder="Input title"
-                        className="rounded border border-[#ddd] px-3 py-2 text-sm"
-                      />
-                      <input
-                        value={field.value || ""}
-                        onChange={(event) => updateCustomField(index, "value", event.target.value)}
-                        placeholder="Input value"
-                        className="rounded border border-[#ddd] px-3 py-2 text-sm"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setFormData((current) => ({
-                          ...current,
-                          customFields: current.customFields.filter((_field, fieldIndex) => fieldIndex !== index),
-                        }))}
-                        className="rounded bg-red-100 px-3 py-2 text-xs font-bold text-red-700"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="mt-4 rounded-lg border border-[#e8e8e8] bg-white p-3">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-[#171717]">Meetings</h3>
-                  <p className="text-xs text-[#777]">Click Add Meeting. Maximum 5 meetings can be stored.</p>
-                </div>
-                <button
-                  type="button"
-                  disabled={formData.meetings.length >= 5}
-                  onClick={() => setFormData((current) => ({
-                    ...current,
-                    meetings: [...current.meetings, { title: `Meeting ${current.meetings.length + 1}`, date: "", notes: "" }],
-                  }))}
-                  className="rounded bg-[#171717] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
-                >
-                  Add Meeting
-                </button>
-              </div>
-              {formData.meetings.length === 0 ? (
-                <p className="text-xs text-[#777]">No meeting added.</p>
-              ) : (
-                <div className="grid gap-3">
-                  {formData.meetings.map((meeting, index) => (
-                    <div key={index} className="grid gap-2 rounded border border-[#eee] p-2 sm:grid-cols-[1fr_160px_2fr_auto]">
-                      <input
-                        value={meeting.title || ""}
-                        onChange={(event) => updateMeeting(index, "title", event.target.value)}
-                        placeholder={`Meeting ${index + 1}`}
-                        className="rounded border border-[#ddd] px-3 py-2 text-sm"
-                      />
-                      <input
-                        type="date"
-                        value={meeting.date || ""}
-                        onChange={(event) => updateMeeting(index, "date", event.target.value)}
-                        className="rounded border border-[#ddd] px-3 py-2 text-sm"
-                      />
-                      <input
-                        value={meeting.notes || ""}
-                        onChange={(event) => updateMeeting(index, "notes", event.target.value)}
-                        placeholder="Meeting notes"
-                        className="rounded border border-[#ddd] px-3 py-2 text-sm"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setFormData((current) => ({
-                          ...current,
-                          meetings: current.meetings.filter((_meeting, meetingIndex) => meetingIndex !== index),
-                        }))}
-                        className="rounded bg-red-100 px-3 py-2 text-xs font-bold text-red-700"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="mt-3 flex gap-2">
-              <button type="button" onClick={saveLead} disabled={!formData.leadName.trim() || savingLead} className="rounded bg-[#19864a] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
-                {savingLead ? "Submitting..." : editingLead ? "Update" : "Create"}
-              </button>
-              <button type="button" onClick={resetForm} disabled={savingLead} className="rounded border border-[#ddd] px-4 py-2 text-sm disabled:opacity-50">Cancel</button>
-            </div>
-          </section>
+              <LeadEntryForm
+                formData={formData}
+                setFormData={setFormData}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  saveLead();
+                }}
+                onClose={resetForm}
+                saving={savingLead}
+                editingLead={editingLead}
+                salesEmployees={salesEmployees}
+                showAssign
+                submitLabel={editingLead ? "Update" : "Submit"}
+              />
+            </section>
           </div>
-        )}
+        ) : null}
 
         <div className="flex flex-wrap items-center gap-3">
           <input

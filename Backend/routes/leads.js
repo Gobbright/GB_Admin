@@ -8,6 +8,7 @@ const SalesNotification = require("../models/SalesNotification");
 const SalesTarget = require("../models/SalesTarget");
 const UserAccount = require("../models/UserAccount");
 const Sequence = require("../models/Sequence");
+const { createNotification, findReportingManager } = require("../utils/notifications");
 
 const MAX_IMPORT_ROWS = 5000;
 const SALES_EMPLOYEES = {
@@ -15,6 +16,38 @@ const SALES_EMPLOYEES = {
   GB2026002: "Vignesh",
 };
 const CRM_CATEGORIES = ["digital", "website", "google_ads", "other_employee", "add_more", "general"];
+const LEAD_STATUS_OPTIONS = ["follow_up_1", "follow_up_2", "follow_up_3", "close_won", "close_lost"];
+const LEAD_STATUS_MESSAGE = "Lead status must be Follow Up 1, Follow Up 2, Follow Up 3, Close Won, or Close Lost.";
+const IMPORT_LEAD_STATUS_OPTIONS = ["follow_up_1", "close_won", "close_lost"];
+const IMPORT_LEAD_STATUS_MESSAGE = "Import lead status must be Follow Up 1, Close Won, or Close Lost. Follow Up 2, 3, or 4 in Excel will be imported as Follow Up 1.";
+const IMPORT_TEMPLATE_COLUMNS = [
+  ["S.No", "1"],
+  ["Date", new Date().toISOString().slice(0, 10)],
+  ["Company Name", "ABC Company"],
+  ["Client Person 1", "Ramesh"],
+  ["Client Person 2", ""],
+  ["Contact Number 1", "9876543210"],
+  ["Contact Number 2", ""],
+  ["Business Type", "Retail"],
+  ["City", "Tiruchirappalli"],
+  ["Area", "Thillai Nagar"],
+  ["Address / Google Map Live Location", "https://www.google.com/maps?q=10.7905,78.7047"],
+  ["Requirement", "Website and digital marketing"],
+  ["Meeting Notes", "Initial discussion completed"],
+  ["Next Meeting Date", "2026-06-15"],
+  ["Lead Status", "follow_up_1"],
+  ["Reason", ""],
+  ["Source By", "Self"],
+  ["Mail 1", "client@example.com"],
+  ["Mail 2", ""],
+  ["Photo 1", ""],
+  ["Photo 2", ""],
+];
+const MANAGER_IMPORT_TEMPLATE_COLUMNS = [
+  ...IMPORT_TEMPLATE_COLUMNS.slice(0, 2),
+  ["Sales Executive", "Thanga Durai"],
+  ...IMPORT_TEMPLATE_COLUMNS.slice(2),
+];
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
@@ -113,6 +146,8 @@ function buildLeadWorkbook(leads) {
     { header: "Sales Executive", key: "assignedToName", width: 20 },
     { header: "Client Name", key: "leadName", width: 24 },
     { header: "Contact Person", key: "contactPerson", width: 20 },
+    { header: "Additional Contact", key: "additionalContactName", width: 20 },
+    { header: "Additional Number", key: "additionalContactNumber", width: 18 },
     { header: "Contact Number", key: "phone", width: 16 },
     { header: "Business Type", key: "businessType", width: 18 },
     { header: "Business Name", key: "companyName", width: 24 },
@@ -136,6 +171,8 @@ function buildLeadWorkbook(leads) {
     assignedToName: lead.assignedToName || SALES_EMPLOYEES[lead.assignedTo] || lead.assignedTo || "",
     leadName: lead.leadName || "",
     contactPerson: lead.contactPerson || "",
+    additionalContactName: lead.additionalContactName || "",
+    additionalContactNumber: lead.additionalContactNumber || "",
     phone: lead.phone || "",
     businessType: lead.businessType || "",
     companyName: lead.companyName || "",
@@ -152,10 +189,58 @@ function buildLeadWorkbook(leads) {
     profilePhoto: lead.profilePhoto || "",
   }));
 
-  worksheet.getRow(1).font = { bold: true, color: { rgb: "FFFFFFFF" } };
-  worksheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { rgb: "FF171717" } };
-  worksheet.autoFilter = { from: "A1", to: "T1" };
+  const headerRow = worksheet.getRow(1);
+  headerRow.height = 26;
+  headerRow.font = { bold: true, color: { argb: "FFFFFFFF" } };
+  headerRow.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE32028" } };
+  headerRow.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
+  headerRow.eachCell((cell) => {
+    cell.border = {
+      top: { style: "thin", color: { argb: "FFB91C1C" } },
+      left: { style: "thin", color: { argb: "FFB91C1C" } },
+      bottom: { style: "thin", color: { argb: "FFB91C1C" } },
+      right: { style: "thin", color: { argb: "FFB91C1C" } },
+    };
+  });
+
+  worksheet.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) return;
+    row.height = 24;
+    row.eachCell((cell) => {
+      cell.alignment = { vertical: "middle", wrapText: true };
+      cell.border = {
+        top: { style: "thin", color: { argb: "FFE5E7EB" } },
+        left: { style: "thin", color: { argb: "FFE5E7EB" } },
+        bottom: { style: "thin", color: { argb: "FFE5E7EB" } },
+        right: { style: "thin", color: { argb: "FFE5E7EB" } },
+      };
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: rowNumber % 2 === 0 ? "FFFFF7ED" : "FFFFFFFF" },
+      };
+    });
+    const statusCell = row.getCell("R");
+    const status = String(statusCell.value || "").toLowerCase();
+    const colors = status === "closed"
+      ? { fill: "FFD1FAE5", font: "FF047857" }
+      : status === "lost"
+        ? { fill: "FFFEE2E2", font: "FFB91C1C" }
+        : status === "qualified" || status === "negotiation"
+          ? { fill: "FFFEF3C7", font: "FFB45309" }
+          : { fill: "FFDBEAFE", font: "FF1D4ED8" };
+    statusCell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: colors.fill } };
+    statusCell.font = { bold: true, color: { argb: colors.font } };
+    statusCell.alignment = { vertical: "middle", horizontal: "center" };
+  });
+
+  worksheet.autoFilter = {
+    from: { row: 1, column: 1 },
+    to: { row: 1, column: worksheet.columnCount },
+  };
   worksheet.views = [{ state: "frozen", ySplit: 1 }];
+  worksheet.pageSetup = { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+  worksheet.properties.defaultRowHeight = 22;
   return workbook;
 }
 
@@ -202,23 +287,136 @@ function isLeadManager(req) {
   return actor === "SALES001" || role === "super_admin";
 }
 
+async function notifyLeadOutcome({ lead, actor, action, note }) {
+  const employeeId = String(lead.assignedTo || actor || "").toUpperCase();
+  const managerId = await findReportingManager(employeeId) || "SALES001";
+  const clientName = lead.leadName || "Lead";
+  const baseNotification = {
+    senderId: actor,
+    clientName,
+    areaLocality: lead.areaLocality || lead.city || "",
+    visitId: String(lead._id),
+    link: "/manager/workspace/work/assigned-work",
+  };
+
+  if (action === "close_won") {
+    const message = `${clientName} marked Close Won.${note ? ` Next move: ${note}` : ""}`;
+    await Promise.all([
+      managerId ? createNotification({
+        ...baseNotification,
+        recipientId: managerId,
+        recipientRole: "admin",
+        type: "work_completed",
+        title: "Close Won submitted",
+        message,
+      }).catch(() => null) : null,
+      createNotification({
+        ...baseNotification,
+        recipientRole: "super_admin",
+        type: "work_completed",
+        title: "Close Won submitted",
+        message,
+        link: "/super-admin/workspace/work",
+      }).catch(() => null),
+    ]);
+  }
+
+  if (action === "close_lost") {
+    const message = `${clientName} marked Close Lost. Response: ${note || lead.meetingNotes || lead.lastFollowUpNote || "-"}`;
+    await Promise.all([
+      managerId ? createNotification({
+      ...baseNotification,
+      recipientId: managerId,
+      recipientRole: "admin",
+      type: "general",
+      title: "Close Lost reason submitted",
+        message,
+      }).catch(() => null) : null,
+      createNotification({
+        ...baseNotification,
+        recipientRole: "super_admin",
+        type: "general",
+        title: "Close Lost reason submitted",
+        message,
+        link: "/super-admin/workspace/work",
+      }).catch(() => null),
+    ]);
+  }
+}
+
 function normalizeStatus(value) {
   const status = String(value || "").trim().toLowerCase();
   const aliases = {
     "new lead": "new",
     "follow-up": "contacted",
     "follow up": "contacted",
+    follow_up: "contacted",
+    follow_up_1: "contacted",
+    follow_up_2: "contacted",
+    follow_up_3: "contacted",
     interested: "qualified",
     "proposal sent": "negotiation",
     converted: "closed",
     "closed won": "closed",
+    close_won: "closed",
+    "close won": "closed",
     rejected: "lost",
+    close_lost: "lost",
+    "close lost": "lost",
+    "closed lost": "lost",
     "not interested": "lost",
   };
   const normalized = aliases[status] || status;
   return ["new", "contacted", "qualified", "negotiation", "closed", "lost"].includes(normalized)
     ? normalized
     : "new";
+}
+
+function normalizeLeadAction(value) {
+  const action = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const aliases = {
+    follow_up: "follow_up_1",
+    followup: "follow_up_1",
+    follow_up_1: "follow_up_1",
+    follow_up_2: "follow_up_2",
+    follow_up_3: "follow_up_3",
+    closed: "close_won",
+    close_won: "close_won",
+    closed_won: "close_won",
+    converted: "close_won",
+    won: "close_won",
+    lost: "close_lost",
+    close_lost: "close_lost",
+    closed_lost: "close_lost",
+    rejected: "close_lost",
+    not_interested: "close_lost",
+  };
+  const normalized = aliases[action] || "";
+  return LEAD_STATUS_OPTIONS.includes(normalized) ? normalized : "";
+}
+
+function normalizeImportLeadAction(value) {
+  const action = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  const aliases = {
+    follow_up: "follow_up_1",
+    followup: "follow_up_1",
+    follow_up_1: "follow_up_1",
+    follow_up_2: "follow_up_1",
+    follow_up_3: "follow_up_1",
+    follow_up_4: "follow_up_1",
+    closed: "close_won",
+    close_won: "close_won",
+    closed_won: "close_won",
+    converted: "close_won",
+    won: "close_won",
+    lost: "close_lost",
+    close_lost: "close_lost",
+    closed_lost: "close_lost",
+    rejected: "close_lost",
+    not_interested: "close_lost",
+  };
+  const normalized = aliases[action] || "";
+  return IMPORT_LEAD_STATUS_OPTIONS.includes(normalized) ? normalized : "";
 }
 
 function normalizeWorkStatus(value) {
@@ -235,14 +433,17 @@ function normalizeWorkStatus(value) {
     follow_up_1: "follow_up",
     follow_up_2: "follow_up",
     follow_up_3: "follow_up",
-    follow_up_4: "follow_up",
-    follow_up_5: "follow_up",
     pending: "pending",
     pending_work: "pending",
     complete: "completed",
     completed: "completed",
     closed: "completed",
+    close_won: "completed",
+    closed_won: "completed",
     report: "completed",
+    lost: "pending",
+    close_lost: "pending",
+    closed_lost: "pending",
   };
   const normalized = aliases[status] || status;
   return ["ready", "assigned", "in_process", "follow_up", "pending", "completed"].includes(normalized)
@@ -251,8 +452,12 @@ function normalizeWorkStatus(value) {
 }
 
 function normalizeFollowUpStage(value) {
-  const match = String(value ?? "").match(/[1-5]/);
+  const match = String(value ?? "").match(/[1-3]/);
   return match ? Number(match[0]) : 0;
+}
+
+function leadActionStage(action) {
+  return action.startsWith("follow_up_") ? normalizeFollowUpStage(action) || 1 : 0;
 }
 
 function normalizeOptionalDate(value) {
@@ -282,25 +487,31 @@ const IMPORT_FIELDS = {
   sno: ["sno", "s.no", "serialnumber", "rowno"],
   leadDate: ["date", "leaddate", "createddate"],
   assignedToName: ["salesexecutive", "executive", "assignedperson", "salesperson"],
-  leadName: ["leadname", "clientname", "customername", "name", "client"],
-  contactPerson: ["contactperson", "contactname", "decisionmaker", "person"],
-  phone: ["phone", "phonenumber", "mobile", "mobilenumber", "contactnumber", "contactno"],
+  leadName: ["leadname", "clientname", "companyname", "customername", "name", "client", "company"],
+  contactPerson: ["clientperson1", "clientperson", "contactperson", "contactname", "contactname1", "decisionmaker", "person"],
+  additionalContactName: ["clientperson2", "contactname2", "additionalcontactname", "secondcontactname", "alternatecontactname"],
+  phone: ["phone", "phonenumber", "mobile", "mobilenumber", "contactnumber", "contactnumber1", "contactno"],
   businessType: ["businesstype", "industry", "category"],
   companyName: ["companyname", "businessname", "company", "organization", "organisation"],
   city: ["city", "town", "district"],
-  address: ["address", "fulladdress", "clientaddress", "streetaddress"],
+  address: ["address", "addressgooglemaplivelocation", "fulladdress", "clientaddress", "streetaddress"],
   requirementDetails: ["requirementdetails", "requirement", "requirements", "notes"],
   nextMeetingDate: ["nextmeetingdate", "meetingdate", "followupdate", "nextfollowup"],
   meetingNotes: ["meetingnotes", "meetingnote", "meetingremarks"],
   lastFollowUpNote: ["nextmeetingnotes", "lastfollowupnote", "followupremarks"],
   status: ["status", "leadstatus"],
+  statusReason: ["reason", "statusreason", "closereason"],
   sourceBy: ["sourceby", "source", "leadsource"],
-  email: ["email", "mail", "emailid", "mailid", "emailaddress"],
-  googleMapUrl: ["googlemapurl", "googlemap", "mapurl", "mapslink", "googlemaplink"],
-  profilePhoto: ["photo", "profilephoto", "image", "picture"],
+  email: ["email", "mail", "mail1", "email1", "emailid", "mailid", "emailaddress"],
+  email2: ["email2", "mail2", "secondmail", "secondemail"],
+  googleMapUrl: ["googlemapurl", "addressgooglemaplivelocation", "googlemap", "mapurl", "mapslink", "googlemaplink"],
+  profilePhoto: ["photo", "photo1", "profilephoto", "image", "picture"],
+  profilePhoto2: ["photo2", "profilephoto2", "image2", "picture2"],
   state: ["state", "province", "region"],
   contactNumber2: ["contactnumber2", "phone2", "alternatephone", "alternatenumber", "mobile2"],
   googleMapUrl2: ["googlemapurl2", "googlemapsurl2", "mapurl2", "mapslink2", "locationurl2"],
+  googleMapUrl3: ["googlemapurl3", "googlemapsurl3", "mapurl3", "mapslink3", "locationurl3"],
+  googleMapUrl4: ["googlemapurl4", "googlemapsurl4", "mapurl4", "mapslink4", "locationurl4"],
   areaLocality: ["arealocality", "area", "locality", "location"],
   workStatus: ["workstatus", "clientstatus", "assignmentstatus", "processstatus"],
   followUpStage: ["followupstage", "followupnumber", "followup", "follow"],
@@ -321,9 +532,11 @@ function mapWorksheetRow(headers, row, rowNumber) {
 
   mapped.areaLocality = mapped.areaLocality || mapped.city;
   mapped.city = mapped.city || mapped.areaLocality;
-  mapped.status = normalizeStatus(mapped.status);
-  mapped.workStatus = normalizeWorkStatus(mapped.workStatus);
-  mapped.followUpStage = normalizeFollowUpStage(mapped.followUpStage);
+  const rawStatus = mapped.status;
+  mapped.statusAction = normalizeImportLeadAction(rawStatus);
+  mapped.workStatus = normalizeWorkStatus(mapped.workStatus || rawStatus);
+  mapped.followUpStage = normalizeFollowUpStage(mapped.followUpStage || rawStatus);
+  mapped.status = mapped.statusAction || normalizeStatus(rawStatus);
   mapped.value = mapped.value ? Number(String(mapped.value).replace(/[^\d.-]/g, "")) || 0 : 0;
   return mapped;
 }
@@ -351,13 +564,16 @@ function normalizeMeetings(value) {
 }
 
 function leadPayload(body) {
-  const workStatus = normalizeWorkStatus(body.workStatus);
+  const workStatus = normalizeWorkStatus(body.workStatus || body.status);
   const leadCategory = String(body.leadCategory || "").trim().toLowerCase();
   return {
     leadName: String(body.leadName || "").trim(),
     companyName: String(body.companyName || "").trim(),
     contactPerson: String(body.contactPerson || "").trim(),
+    additionalContactName: String(body.additionalContactName || "").trim(),
+    additionalContactNumber: String(body.additionalContactNumber || "").trim(),
     email: String(body.email || "").trim(),
+    email2: String(body.email2 || "").trim(),
     phone: String(body.phone || "").trim(),
     contactNumber2: String(body.contactNumber2 || body.phone2 || "").trim(),
     address: String(body.address || "").trim(),
@@ -365,14 +581,16 @@ function leadPayload(body) {
     state: String(body.state || "").trim(),
     googleMapUrl: String(body.googleMapUrl || "").trim(),
     googleMapUrl2: String(body.googleMapUrl2 || "").trim(),
+    googleMapUrl3: String(body.googleMapUrl3 || "").trim(),
+    googleMapUrl4: String(body.googleMapUrl4 || "").trim(),
     salesExecutive: String(body.salesExecutive || body.assignedToName || "").trim(),
     assignedToName: String(body.assignedToName || body.salesExecutive || "").trim(),
     businessType: String(body.businessType || "").trim(),
     areaLocality: String(body.areaLocality || "").trim(),
     leadDate: normalizeOptionalDate(body.leadDate || body.date),
-    status: normalizeStatus(body.status),
+    status: normalizeStatus(body.statusAction || body.status || body.workStatus),
     workStatus,
-    followUpStage: body.followUpStage === undefined ? undefined : normalizeFollowUpStage(body.followUpStage),
+    followUpStage: body.followUpStage === undefined ? normalizeFollowUpStage(body.statusAction || body.status || body.workStatus) || undefined : normalizeFollowUpStage(body.followUpStage),
     nextMeetingDate: normalizeOptionalDate(body.nextMeetingDate),
     requirementDetails: String(body.requirementDetails || "").trim(),
     meetingNotes: String(body.meetingNotes || "").trim(),
@@ -382,8 +600,10 @@ function leadPayload(body) {
     meetings: normalizeMeetings(body.meetings),
     value: Number(body.value) || 0,
     notes: String(body.notes || "").trim(),
+    statusReason: String(body.statusReason || "").trim(),
     lastFollowUpNote: String(body.lastFollowUpNote || body.followUpNote || "").trim(),
     profilePhoto: String(body.profilePhoto || "").trim(),
+    profilePhoto2: String(body.profilePhoto2 || "").trim(),
     importSource: String(body.importSource || "").trim(),
     importRowNumber: Number(body.importRowNumber) || undefined,
   };
@@ -408,6 +628,18 @@ function validateImportPayload(payload) {
   const phone = normalizeDuplicatePhone(payload.phone);
   if (phone.length !== 10) errors.push("Contact number must contain exactly 10 digits.");
   return errors;
+}
+
+function validateLeadStatusInput(row, requireStatus = false) {
+  const rawStatus = row?.statusAction || row?.status || row?.workStatus || "";
+  if (!String(rawStatus || "").trim()) return requireStatus ? LEAD_STATUS_MESSAGE : "";
+  return normalizeLeadAction(rawStatus) ? "" : LEAD_STATUS_MESSAGE;
+}
+
+function validateImportLeadStatusInput(row, requireStatus = false) {
+  const rawStatus = row?.statusAction || row?.status || row?.workStatus || "";
+  if (!String(rawStatus || "").trim()) return requireStatus ? IMPORT_LEAD_STATUS_MESSAGE : "";
+  return normalizeImportLeadAction(rawStatus) ? "" : IMPORT_LEAD_STATUS_MESSAGE;
 }
 
 function missingRequiredImportHeaders(headers) {
@@ -441,6 +673,8 @@ function validateImportBatch(rows, existingLeads, requestBody = {}) {
     if (!payload.companyName) payload.companyName = payload.leadName;
 
     const rowErrors = validateImportPayload(payload);
+    const statusError = validateImportLeadStatusInput(row, true);
+    if (statusError) rowErrors.push(statusError);
     const rowKeys = duplicateKeys(payload);
     const duplicateKey = rowKeys.find((key) => knownKeys.has(key));
     payloads.push(payload);
@@ -481,6 +715,49 @@ router.get("/assignees/list", async (_req, res) => {
     return res.json({ success: true, employees: await salesAssignees() });
   } catch (e) {
     return res.status(500).json({ success: false, message: e.message });
+  }
+});
+
+router.get("/import/template", async (req, res) => {
+  try {
+    const isManagerTemplate = String(req.query.manager || "").toLowerCase() === "true";
+    const columns = isManagerTemplate ? MANAGER_IMPORT_TEMPLATE_COLUMNS : IMPORT_TEMPLATE_COLUMNS;
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "GoBright Admin";
+    const sheet = workbook.addWorksheet("Lead Import Format");
+    sheet.columns = columns.map(([header]) => ({
+      header,
+      key: header,
+      width: Math.max(16, header.length + 4),
+    }));
+    sheet.addRow(Object.fromEntries(columns));
+    sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+    sheet.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF171717" } };
+    sheet.getRow(1).alignment = { vertical: "middle", horizontal: "center" };
+    sheet.getRow(2).alignment = { vertical: "middle", wrapText: true };
+    sheet.views = [{ state: "frozen", ySplit: 1 }];
+
+    const notes = workbook.addWorksheet("How To Fill");
+    notes.columns = [{ header: "Field", key: "field", width: 24 }, { header: "Instruction", key: "instruction", width: 70 }];
+    [
+      ["Contact Number 1", "Required. Must be exactly 10 digits. Duplicate numbers are skipped."],
+      ["Company Name", "Same as New Lead form. Required company/client name."],
+      ["Client Person 1 / 2", "Contact person names from the client company."],
+      ["Sales Executive", "Manager format only. Fill team member name or employee ID."],
+      ["Lead Status", "Use only for import: follow_up_1, close_won, close_lost. If Excel has follow_up_2, follow_up_3, or follow_up_4, it will import as follow_up_1."],
+      ["Next Meeting Date", "Fill only for follow_up_1. Leave empty for close_won / close_lost."],
+      ["Reason", "Fill for close_won / close_lost if needed."],
+      ["Address / Google Map Live Location", "Paste Google Map URL or address text."],
+      ["Photo 1 / Photo 2", "Paste URL only. Direct camera/upload is available in single lead form."],
+    ].forEach(([field, instruction]) => notes.addRow({ field, instruction }));
+    notes.getRow(1).font = { bold: true };
+
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", "attachment; filename=\"lead-import-format.xlsx\"");
+    await workbook.xlsx.write(res);
+    res.end();
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message });
   }
 });
 
@@ -640,10 +917,28 @@ router.get("/export-pdf", async (req, res) => {
 router.post("/", async (req, res) => {
   try {
     const createdBy = getCreatedBy(req);
+    const statusError = validateLeadStatusInput(req.body);
+    if (statusError) return res.status(400).json({ success: false, message: statusError });
     const payload = leadPayload(req.body);
 
     if (!payload.leadName || !createdBy) {
       return res.status(400).json({ success: false, message: "Lead name and creator required" });
+    }
+    const leadAction = normalizeLeadAction(req.body.statusAction || req.body.status || req.body.workStatus);
+    if (leadAction.startsWith("follow_up_")) {
+      payload.status = "contacted";
+      payload.workStatus = "follow_up";
+      payload.followUpStage = leadActionStage(leadAction);
+    } else if (leadAction === "close_won") {
+      payload.status = "closed";
+      payload.workStatus = "completed";
+      payload.followUpStage = 0;
+      payload.lastFollowUpNote = payload.statusReason || payload.lastFollowUpNote || payload.meetingNotes || "Close won";
+    } else if (leadAction === "close_lost") {
+      payload.status = "lost";
+      payload.workStatus = "pending";
+      payload.followUpStage = 0;
+      payload.lastFollowUpNote = payload.statusReason || payload.lastFollowUpNote || payload.meetingNotes || "Close lost";
     }
 
     const selfAssigned = !isLeadManager(req)
@@ -660,6 +955,15 @@ router.post("/", async (req, res) => {
         workStatus: payload.workStatus || "assigned",
       } : {}),
     });
+    const createAction = ["close_won", "close_lost"].includes(leadAction) ? leadAction : "";
+    if (createAction) {
+      await notifyLeadOutcome({
+        lead,
+        actor: createdBy,
+        action: createAction,
+        note: req.body.statusReason || payload.lastFollowUpNote || payload.meetingNotes || "",
+      }).catch(() => null);
+    }
 
     res.status(201).json({ success: true, lead });
   } catch (e) {
@@ -751,7 +1055,7 @@ router.post("/import", async (req, res) => {
       imported: [],
       failed: validation.failed,
       duplicates: validation.duplicates,
-      message: `No new leads imported. ${validation.duplicates.length} duplicate${validation.duplicates.length === 1 ? "" : "s"} and ${validation.failed.length} invalid phone row${validation.failed.length === 1 ? "" : "s"} found.`,
+      message: `No new leads imported. ${validation.duplicates.length} duplicate${validation.duplicates.length === 1 ? "" : "s"} and ${validation.failed.length} invalid row${validation.failed.length === 1 ? "" : "s"} found.`,
     });
   }
 
@@ -769,20 +1073,50 @@ router.post("/import", async (req, res) => {
         rows[index].assignedTo || req.body.assignedTo,
         rows[index].assignedToName || rows[index].salesExecutive || req.body.assignedToName,
       );
-    const requestedStatus = normalizeWorkStatus(rows[index].workStatus || req.body.workStatus);
+    const leadAction = normalizeImportLeadAction(rows[index].statusAction || rows[index].status || payload.status) || "follow_up_1";
+    if (leadAction.startsWith("follow_up_")) {
+      payload.status = "contacted";
+      payload.workStatus = "follow_up";
+      payload.followUpStage = leadActionStage(leadAction);
+    } else if (leadAction === "close_won") {
+      payload.status = "closed";
+      payload.workStatus = "completed";
+      payload.followUpStage = 0;
+      payload.lastFollowUpNote = payload.statusReason || payload.lastFollowUpNote || "Imported close won";
+    } else if (leadAction === "close_lost") {
+      payload.status = "lost";
+      payload.workStatus = "pending";
+      payload.followUpStage = 0;
+      payload.lastFollowUpNote = payload.statusReason || payload.lastFollowUpNote || "Imported close lost";
+    }
+    const requestedStatus = normalizeWorkStatus(rows[index].workStatus || payload.workStatus || req.body.workStatus);
     const assignedStatus = rowAssignee
       ? (requestedStatus && requestedStatus !== "ready" ? requestedStatus : "assigned")
       : "ready";
-    const incomingFollowUpStage = normalizeFollowUpStage(rows[index].workStatus || req.body.workStatus);
+    const incomingFollowUpStage = normalizeFollowUpStage(rows[index].statusAction || rows[index].status || rows[index].workStatus || req.body.workStatus);
     const followUpStage = assignedStatus === "follow_up"
       ? Math.max(1, incomingFollowUpStage || payload.followUpStage || normalizeFollowUpStage(req.body.followUpStage))
       : payload.followUpStage;
+    const statusHistory = LEAD_STATUS_OPTIONS.includes(leadAction)
+      ? [{
+        action: leadAction,
+        note: payload.lastFollowUpNote || payload.statusReason || "",
+        oldDate: payload.leadDate || new Date(),
+        updateDate: new Date(),
+        nextMeetingDate: payload.nextMeetingDate,
+        leadStatus: payload.status,
+        workStatus: assignedStatus,
+        followUpStage,
+        updatedBy: createdBy,
+      }]
+      : [];
     documents.push({
       sourceIndex: index,
       ...payload,
       createdBy,
       workStatus: assignedStatus,
       followUpStage,
+      ...(statusHistory.length ? { statusHistory } : {}),
       ...(assignedStatus === "follow_up" ? {
         lastFollowUpAt: new Date(),
         followUps: [{
@@ -829,7 +1163,7 @@ router.post("/import", async (req, res) => {
       imported,
       failed: validation.failed,
       duplicates: validation.duplicates,
-      message: `${imported.length} new lead${imported.length === 1 ? "" : "s"} imported. ${validation.duplicates.length} duplicate${validation.duplicates.length === 1 ? "" : "s"} skipped. ${validation.failed.length} invalid phone row${validation.failed.length === 1 ? "" : "s"} skipped.`,
+      message: `${imported.length} new lead${imported.length === 1 ? "" : "s"} imported. ${validation.duplicates.length} duplicate${validation.duplicates.length === 1 ? "" : "s"} skipped. ${validation.failed.length} invalid row${validation.failed.length === 1 ? "" : "s"} skipped.`,
     });
   } catch (error) {
     return res.status(400).json({
@@ -958,7 +1292,10 @@ async function updateLead(req, res) {
       "leadName",
       "companyName",
       "contactPerson",
+      "additionalContactName",
+      "additionalContactNumber",
       "email",
+      "email2",
       "phone",
       "contactNumber2",
       "address",
@@ -966,6 +1303,8 @@ async function updateLead(req, res) {
       "state",
       "googleMapUrl",
       "googleMapUrl2",
+      "googleMapUrl3",
+      "googleMapUrl4",
       "salesExecutive",
       "businessType",
       "areaLocality",
@@ -975,7 +1314,10 @@ async function updateLead(req, res) {
       "customFields",
       "meetings",
       "notes",
+      "statusReason",
       "lastFollowUpNote",
+      "profilePhoto",
+      "profilePhoto2",
       "importSource",
     ].forEach((key) => {
       if (req.body[key] === undefined) delete payload[key];
@@ -986,16 +1328,33 @@ async function updateLead(req, res) {
     if (req.body.followUpStage === undefined) delete payload.followUpStage;
     if (!manager && !createdByActor) {
       Object.keys(payload).forEach((key) => {
-        if (!["status", "workStatus", "followUpStage", "lastFollowUpNote", "phone", "contactNumber2", "address", "requirementDetails", "meetingNotes", "googleMapUrl", "googleMapUrl2", "leadDate", "nextMeetingDate"].includes(key)) delete payload[key];
+        if (!["status", "workStatus", "followUpStage", "lastFollowUpNote", "phone", "contactNumber2", "contactPerson", "additionalContactName", "additionalContactNumber", "address", "requirementDetails", "meetingNotes", "googleMapUrl", "googleMapUrl2", "googleMapUrl3", "googleMapUrl4", "leadDate", "nextMeetingDate"].includes(key)) delete payload[key];
       });
     }
-    if (payload.workStatus === "follow_up" && !payload.followUpStage) {
-      payload.followUpStage = Math.min(5, Math.max(1, Number(current.followUpStage || 0) + 1));
+    if (payload.workStatus === "follow_up") {
+      const nextStage = Math.min(3, Math.max(1, Number(current.followUpStage || 0) + 1));
+      if (!payload.followUpStage || !manager) {
+        payload.followUpStage = nextStage;
+      }
     }
     const followUpChanged = payload.workStatus === "follow_up"
       && (payload.followUpStage !== current.followUpStage || payload.lastFollowUpNote);
     if (followUpChanged) payload.lastFollowUpAt = new Date();
     if (payload.workStatus === "completed") payload.completedAt = new Date();
+    const statusAction = normalizeLeadAction(req.body.statusAction || "");
+    if (req.body.statusAction && !statusAction) {
+      return res.status(400).json({ success: false, message: LEAD_STATUS_MESSAGE });
+    }
+    if (statusAction === "close_won" && !payload.lastFollowUpNote) {
+      payload.lastFollowUpNote = `${current.leadName || "Lead"} marked Close Won. Next move notification sent automatically.`;
+    }
+    if (statusAction === "close_lost" && !payload.lastFollowUpNote) {
+      payload.lastFollowUpNote = `${current.leadName || "Lead"} marked Close Lost. Customer response sent automatically.`;
+    }
+    const shouldTrackStatus = Boolean(statusAction)
+      || payload.workStatus === "follow_up"
+      || payload.status === "closed"
+      || payload.status === "lost";
     const update = {
       $set: { ...payload, updatedAt: new Date(Date.now() + 5.5 * 60 * 60 * 1000) },
     };
@@ -1010,10 +1369,42 @@ async function updateLead(req, res) {
         },
       };
     }
+    if (shouldTrackStatus) {
+      update.$push = {
+        ...(update.$push || {}),
+        statusHistory: {
+          action: statusAction || (
+            payload.status === "closed"
+              ? "close_won"
+              : payload.status === "lost"
+                ? "close_lost"
+                : payload.workStatus === "follow_up"
+                  ? `follow_up_${payload.followUpStage || current.followUpStage || 1}`
+                  : payload.status || payload.workStatus || ""
+          ),
+          note: payload.lastFollowUpNote || payload.notes || "",
+          oldDate: current.nextMeetingDate || current.updatedAt || current.createdAt,
+          updateDate: new Date(),
+          nextMeetingDate: payload.nextMeetingDate || current.nextMeetingDate,
+          leadStatus: payload.status || current.status || "",
+          workStatus: payload.workStatus || current.workStatus || "",
+          followUpStage: payload.followUpStage || current.followUpStage || 0,
+          updatedBy: actor,
+        },
+      };
+    }
     const lead = await Lead.findByIdAndUpdate(req.params.id, update, { new: true }).populate("files");
 
     if (!lead) return res.status(404).json({ success: false, message: "Lead not found" });
     if (lead.workStatus === "completed") await refreshCompletedTargetsForLead(lead);
+    if (["close_won", "close_lost"].includes(statusAction)) {
+      await notifyLeadOutcome({
+        lead,
+        actor,
+        action: statusAction,
+        note: payload.lastFollowUpNote || payload.notes || "",
+      });
+    }
     res.json({ success: true, lead });
   } catch (e) {
     res.status(500).json({ success: false, message: e.message });

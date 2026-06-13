@@ -80,11 +80,20 @@ function canManagePeopleData(actor = {}) {
 
 async function departmentEmployeeIds(actor = {}) {
   if (!actor.department) return [];
-  const accounts = await UserAccount.find({
-    department: actor.department,
-    status: "active",
-  }).select("employeeId userId").lean();
-  return accounts.map((account) => actorId(account)).filter(Boolean);
+  const [accounts, employees] = await Promise.all([
+    UserAccount.find({
+      department: actor.department,
+      status: "active",
+    }).select("employeeId userId").lean(),
+    Employee.find({
+      department: actor.department,
+      status: { $ne: "inactive" },
+    }).select("employeeId").lean(),
+  ]);
+  return [...new Set([
+    ...accounts.map((account) => actorId(account)),
+    ...employees.map((employee) => actorId(employee)),
+  ].filter(Boolean))];
 }
 
 async function scopePeopleResource(resourceName, actor, filter) {
@@ -94,7 +103,15 @@ async function scopePeopleResource(resourceName, actor, filter) {
     return;
   }
   if (isManager(actor) && ["leaves", "reports"].includes(resourceName)) {
-    filter.employeeId = { $in: await departmentEmployeeIds(actor) };
+    if (String(filter.employeeId || "").toUpperCase() === actorId(actor)) {
+      filter.employeeId = actorId(actor);
+      return;
+    }
+    const ids = await departmentEmployeeIds(actor);
+    filter.$or = [
+      { employeeId: { $in: ids } },
+      { department: actor.department },
+    ];
     return;
   }
   filter.employeeId = "__NO_ACCESS__";
@@ -300,18 +317,62 @@ router.post("/:resource", async (req, res) => {
         return res.status(403).json({ success: false, message: "You do not have permission to create this record." });
       }
       if (["leaves", "reports"].includes(req.params.resource) && !canManagePeopleData(actor)) {
-        const account = await UserAccount.findOne({
-          $or: [{ employeeId: actorId(actor) }, { userId: actorId(actor) }],
-        }).select("name role adminType department").lean();
+        const [account, employee] = await Promise.all([
+          UserAccount.findOne({
+            $or: [{ employeeId: actorId(actor) }, { userId: actorId(actor) }],
+          }).select("name role adminType department").lean(),
+          Employee.findOne({ employeeId: actorId(actor) }).select("name department").lean(),
+        ]);
         req.body.employeeId = actorId(actor);
-        req.body.employeeName = account?.name || req.body.employeeName || actorId(actor);
+        req.body.employeeName = account?.name || employee?.name || req.body.employeeName || actorId(actor);
+        req.body.department = account?.department || employee?.department || actor.department || req.body.department || "";
         if (req.params.resource === "leaves") {
           req.body.requesterRole = actor.role === "admin" ? "admin" : "employee";
           req.body.requesterAdminType = actor.adminType || account?.adminType || "";
         }
       }
     }
+    if (req.params.resource === "leaves" && req.body.type === "permission") {
+      const permissionDate = new Date(req.body.fromDate || Date.now());
+      const monthStart = new Date(permissionDate.getFullYear(), permissionDate.getMonth(), 1);
+      const nextMonthStart = new Date(permissionDate.getFullYear(), permissionDate.getMonth() + 1, 1);
+      const monthlyPermissionCount = await resource.model.countDocuments({
+        employeeId: String(req.body.employeeId || "").toUpperCase(),
+        type: "permission",
+        status: { $ne: "rejected" },
+        fromDate: { $gte: monthStart, $lt: nextMonthStart },
+      });
+      if (monthlyPermissionCount >= 4) {
+        return res.status(400).json({ success: false, message: "Monthly permission limit reached. Only 4 permission requests allowed." });
+      }
+    }
     const record = await resource.model.create(req.body);
+    if (req.params.resource === "leaves") {
+      const leaveNotification = {
+        senderId: record.employeeId,
+        type: "leave_submitted",
+        title: `${record.employeeName} submitted ${record.type} request`,
+        message: `${record.leaveType || record.type}${record.permissionTime ? ` at ${record.permissionTime}` : ""}: ${record.reason}`,
+        clientName: record.employeeName,
+        visitId: String(record._id),
+      };
+      if (record.requesterRole === "admin") {
+        await notifyRole("super_admin", {
+          ...leaveNotification,
+          link: "/super-admin/workspace/leave/leave-requests",
+        }).catch(() => null);
+      } else {
+        const managerId = await findReportingManager(record.employeeId);
+        if (managerId) {
+          await createNotification({
+            ...leaveNotification,
+            recipientId: managerId,
+            recipientRole: "admin",
+            link: "/manager/workspace/leave/employee-leave-requests",
+          }).catch(() => null);
+        }
+      }
+    }
     if (req.params.resource === "work") {
       await createNotification({
         recipientId: record.assignedTo,
@@ -429,11 +490,29 @@ router.put("/:resource/:id", async (req, res) => {
       if (!current) return res.status(404).json({ success: false, message: "Record not found." });
       const ownsRecord = String(current.employeeId || "").toUpperCase() === actorId(actor);
       if (req.params.resource === "leaves") {
+        const departmentIds = isManager(actor) ? await departmentEmployeeIds(actor) : [];
         const canReview = canManagePeopleData(actor)
-          || (isManager(actor) && (await departmentEmployeeIds(actor)).includes(String(current.employeeId).toUpperCase()));
+          || (isManager(actor) && departmentIds.includes(String(current.employeeId).toUpperCase()));
         if (!canReview) return res.status(403).json({ success: false, message: "You cannot review this request." });
+        const requestedStatus = req.body.status === "approved" ? "approved" : "rejected";
+        const managerReview = isManager(actor) && !canManagePeopleData(actor);
+        if (managerReview && (current.requesterRole || "employee") !== "employee") {
+          return res.status(400).json({ success: false, message: "Manager can review only employee requests." });
+        }
+        if (managerReview && current.status !== "pending") {
+          return res.status(400).json({ success: false, message: "Only pending requests can be reviewed by manager." });
+        }
+        if (!managerReview && (current.requesterRole || "employee") === "employee" && current.status !== "manager_approved") {
+          return res.status(400).json({ success: false, message: "Employee request must be manager approved before final review." });
+        }
+        if (!managerReview && current.requesterRole === "admin" && current.status !== "pending") {
+          return res.status(400).json({ success: false, message: "Only pending manager requests can be reviewed." });
+        }
+        const finalStatus = managerReview && requestedStatus === "approved"
+          ? "manager_approved"
+          : requestedStatus;
         req.body = {
-          status: req.body.status,
+          status: finalStatus,
           reviewedBy: actorId(actor),
           reviewedAt: new Date(),
           reviewNote: req.body.reviewNote || "",
@@ -465,7 +544,46 @@ router.put("/:resource/:id", async (req, res) => {
         link: "/manager/workspace/work/completed-work",
       }).catch(() => null);
     }
-    if (req.params.resource === "leaves") await syncApprovedLeaveAttendance(record);
+    if (req.params.resource === "leaves") {
+      await syncApprovedLeaveAttendance(record);
+      if (record.status === "manager_approved") {
+        await notifyRole("super_admin", {
+          senderId: actorId(actor),
+          type: "leave_manager_approved",
+          title: "Leave waiting for Super Admin approval",
+          message: `${record.employeeName} ${record.type} request was approved by manager.`,
+          clientName: record.employeeName,
+          visitId: String(record._id),
+          link: "/super-admin/workspace/leave/leave-requests",
+        }).catch(() => null);
+      }
+      if (record.status === "approved") {
+        await createNotification({
+          recipientId: record.employeeId,
+          recipientRole: "employee",
+          senderId: actorId(actor),
+          type: "leave_approved",
+          title: `${record.type === "permission" ? "Permission" : "Leave"} approved`,
+          message: `Your ${record.leaveType || record.type} request has been approved by Super Admin.`,
+          clientName: record.employeeName,
+          visitId: String(record._id),
+          link: "/employee/workspace/leave/leave-permission-history",
+        }).catch(() => null);
+      }
+      if (record.status === "rejected") {
+        await createNotification({
+          recipientId: record.employeeId,
+          recipientRole: "employee",
+          senderId: actorId(actor),
+          type: "leave_rejected",
+          title: `${record.type === "permission" ? "Permission" : "Leave"} rejected`,
+          message: record.reviewNote || `Your ${record.leaveType || record.type} request was rejected.`,
+          clientName: record.employeeName,
+          visitId: String(record._id),
+          link: "/employee/workspace/leave/leave-permission-history",
+        }).catch(() => null);
+      }
+    }
     return res.json({ success: true, record });
   } catch (error) {
     return res.status(400).json({ success: false, message: error.message });
