@@ -10,6 +10,7 @@ const Employee = require("../models/Employee");
 const UserAccount = require("../models/UserAccount");
 const { readAuthToken } = require("../utils/authToken");
 const { createNotification, findReportingManager, notifyRole } = require("../utils/notifications");
+const { sendLeaveApprovalEmail, sendPermissionApprovalEmail } = require("../utils/emailService");
 
 const resources = {
   activities: { model: ActivityLog, sort: { createdAt: -1 } },
@@ -496,17 +497,14 @@ router.put("/:resource/:id", async (req, res) => {
         if (!canReview) return res.status(403).json({ success: false, message: "You cannot review this request." });
         const requestedStatus = req.body.status === "approved" ? "approved" : "rejected";
         const managerReview = isManager(actor) && !canManagePeopleData(actor);
-        if (managerReview && (current.requesterRole || "employee") !== "employee") {
-          return res.status(400).json({ success: false, message: "Manager can review only employee requests." });
-        }
         if (managerReview && current.status !== "pending") {
           return res.status(400).json({ success: false, message: "Only pending requests can be reviewed by manager." });
         }
         if (!managerReview && (current.requesterRole || "employee") === "employee" && current.status !== "manager_approved") {
           return res.status(400).json({ success: false, message: "Employee request must be manager approved before final review." });
         }
-        if (!managerReview && current.requesterRole === "admin" && current.status !== "pending") {
-          return res.status(400).json({ success: false, message: "Only pending manager requests can be reviewed." });
+        if (!managerReview && (current.requesterRole === "admin" || current.requesterRole === "director") && current.status !== "manager_approved") {
+          return res.status(400).json({ success: false, message: "Admin/Director request must be manager approved before final review." });
         }
         const finalStatus = managerReview && requestedStatus === "approved"
           ? "manager_approved"
@@ -556,6 +554,18 @@ router.put("/:resource/:id", async (req, res) => {
           visitId: String(record._id),
           link: "/super-admin/workspace/leave/leave-requests",
         }).catch(() => null);
+        const employee = await Employee.findOne({ employeeId: record.employeeId }).select("name email").lean();
+        const approver = await UserAccount.findOne({
+          $or: [{ employeeId: actorId(actor) }, { userId: actorId(actor) }]
+        }).select("name").lean();
+        if (employee) {
+          const approverName = approver?.name || "Your Manager";
+          if (record.type === "permission") {
+            await sendPermissionApprovalEmail(employee, "approved", approverName);
+          } else {
+            await sendLeaveApprovalEmail(employee, "approved", approverName);
+          }
+        }
       }
       if (record.status === "approved") {
         await createNotification({
@@ -569,6 +579,14 @@ router.put("/:resource/:id", async (req, res) => {
           visitId: String(record._id),
           link: "/employee/workspace/leave/leave-permission-history",
         }).catch(() => null);
+        const employee = await Employee.findOne({ employeeId: record.employeeId }).select("name email").lean();
+        if (employee) {
+          if (record.type === "permission") {
+            await sendPermissionApprovalEmail(employee, "approved", "Super Admin");
+          } else {
+            await sendLeaveApprovalEmail(employee, "approved", "Super Admin");
+          }
+        }
       }
       if (record.status === "rejected") {
         await createNotification({
@@ -582,6 +600,14 @@ router.put("/:resource/:id", async (req, res) => {
           visitId: String(record._id),
           link: "/employee/workspace/leave/leave-permission-history",
         }).catch(() => null);
+        const employee = await Employee.findOne({ employeeId: record.employeeId }).select("name email").lean();
+        if (employee) {
+          if (record.type === "permission") {
+            await sendPermissionApprovalEmail(employee, "rejected", "Super Admin");
+          } else {
+            await sendLeaveApprovalEmail(employee, "rejected", "Super Admin");
+          }
+        }
       }
     }
     return res.json({ success: true, record });

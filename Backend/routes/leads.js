@@ -83,6 +83,12 @@ function getActorRole(req) {
   return String(req.headers["x-user-role"] || "").trim().toLowerCase();
 }
 
+function requireSuperAdminExport(req, res) {
+  if (getActorRole(req) === "super_admin") return false;
+  res.status(403).json({ success: false, message: "Only Chairman / Super Admin can export leads." });
+  return true;
+}
+
 async function salesAssignees() {
   const accounts = await UserAccount.find({
     role: "employee",
@@ -563,29 +569,81 @@ function normalizeMeetings(value) {
     .filter((meeting) => meeting.title || meeting.date || meeting.notes);
 }
 
+function normalizeContacts(value) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((contact) => ({
+      contactPersonName: String(contact?.contactPersonName || contact?.name || "").trim(),
+      designation: String(contact?.designation || "").trim(),
+      mobileNumber: String(contact?.mobileNumber || contact?.phone || "").trim(),
+      emailAddress: String(contact?.emailAddress || contact?.email || "").trim(),
+    }))
+    .filter((contact) => contact.contactPersonName || contact.designation || contact.mobileNumber || contact.emailAddress);
+}
+
+function normalizePhotos(value) {
+  if (!Array.isArray(value)) return [];
+  return value.map((photo) => String(photo || "").trim()).filter(Boolean);
+}
+
+function normalizeSystemInfo(value) {
+  const info = value && typeof value === "object" ? value : {};
+  return {
+    createdByName: String(info.createdByName || "").trim(),
+    bdeId: String(info.bdeId || "").trim().toUpperCase(),
+    bdeName: String(info.bdeName || "").trim(),
+    headOfSalesId: String(info.headOfSalesId || "").trim().toUpperCase(),
+    headOfSalesName: String(info.headOfSalesName || "").trim(),
+    crmExecutiveId: String(info.crmExecutiveId || "").trim().toUpperCase(),
+    crmExecutiveName: String(info.crmExecutiveName || "").trim(),
+    chairmanId: String(info.chairmanId || "").trim().toUpperCase(),
+    chairmanName: String(info.chairmanName || "").trim(),
+    createdDateTime: normalizeOptionalDate(info.createdDateTime) || undefined,
+  };
+}
+
 function leadPayload(body) {
   const workStatus = normalizeWorkStatus(body.workStatus || body.status);
   const leadCategory = String(body.leadCategory || "").trim().toLowerCase();
+  const contacts = normalizeContacts(body.contacts);
+  const photos = normalizePhotos(body.mediaPhotos);
+  const primaryContact = contacts[0] || {};
+  const systemInfo = normalizeSystemInfo(body.systemInfo);
+  const clientName = String(body.clientName || body.leadName || "").trim();
+  const clientNumber = String(body.clientNumber || body.phone || "").trim();
+  const companyName = String(body.companyName || body.leadName || "").trim();
+  const leadName = String(body.leadName || clientName || companyName).trim();
+  const fullAddress = String(body.fullAddress || body.address || "").trim();
+  const googleMapLocationLink = String(body.googleMapLocationLink || body.googleMapUrl || "").trim();
+  const feedbackNotes = String(body.feedbackNotes || body.meetingNotes || "").trim();
+  const followUpNotes = String(body.followUpNotes || body.lastFollowUpNote || body.followUpNote || "").trim();
   return {
-    leadName: String(body.leadName || "").trim(),
-    companyName: String(body.companyName || "").trim(),
-    contactPerson: String(body.contactPerson || "").trim(),
+    leadName,
+    clientName,
+    clientNumber,
+    companyName,
+    contactPerson: String(body.contactPerson || primaryContact.contactPersonName || "").trim(),
     additionalContactName: String(body.additionalContactName || "").trim(),
     additionalContactNumber: String(body.additionalContactNumber || "").trim(),
-    email: String(body.email || "").trim(),
+    contacts,
+    email: String(body.email || primaryContact.emailAddress || "").trim(),
     email2: String(body.email2 || "").trim(),
-    phone: String(body.phone || "").trim(),
-    contactNumber2: String(body.contactNumber2 || body.phone2 || "").trim(),
-    address: String(body.address || "").trim(),
+    phone: String(body.phone || clientNumber || primaryContact.mobileNumber || "").trim(),
+    contactNumber2: String(body.contactNumber2 || body.phone2 || contacts[1]?.mobileNumber || "").trim(),
+    address: fullAddress,
+    fullAddress,
     city: String(body.city || "").trim(),
     state: String(body.state || "").trim(),
-    googleMapUrl: String(body.googleMapUrl || "").trim(),
+    googleMapUrl: googleMapLocationLink,
+    googleMapLocationLink,
     googleMapUrl2: String(body.googleMapUrl2 || "").trim(),
     googleMapUrl3: String(body.googleMapUrl3 || "").trim(),
     googleMapUrl4: String(body.googleMapUrl4 || "").trim(),
     salesExecutive: String(body.salesExecutive || body.assignedToName || "").trim(),
     assignedToName: String(body.assignedToName || body.salesExecutive || "").trim(),
     businessType: String(body.businessType || "").trim(),
+    leadSource: String(body.leadSource || "").trim(),
+    leadType: String(body.leadType || "").trim(),
     areaLocality: String(body.areaLocality || "").trim(),
     leadDate: normalizeOptionalDate(body.leadDate || body.date),
     status: normalizeStatus(body.statusAction || body.status || body.workStatus),
@@ -593,17 +651,23 @@ function leadPayload(body) {
     followUpStage: body.followUpStage === undefined ? normalizeFollowUpStage(body.statusAction || body.status || body.workStatus) || undefined : normalizeFollowUpStage(body.followUpStage),
     nextMeetingDate: normalizeOptionalDate(body.nextMeetingDate),
     requirementDetails: String(body.requirementDetails || "").trim(),
-    meetingNotes: String(body.meetingNotes || "").trim(),
+    feedbackNotes,
+    estimatedBudget: Number(body.estimatedBudget) || undefined,
+    meetingNotes: feedbackNotes,
     sourceBy: String(body.sourceBy || "").trim(),
     leadCategory: CRM_CATEGORIES.includes(leadCategory) ? leadCategory : undefined,
+    leadStatusLabel: String(body.leadStatusLabel || "").trim(),
+    followUpNotes,
+    mediaPhotos: photos,
+    systemInfo,
     customFields: normalizeCustomFields(body.customFields),
     meetings: normalizeMeetings(body.meetings),
-    value: Number(body.value) || 0,
+    value: Number(body.value || body.estimatedBudget) || 0,
     notes: String(body.notes || "").trim(),
     statusReason: String(body.statusReason || "").trim(),
-    lastFollowUpNote: String(body.lastFollowUpNote || body.followUpNote || "").trim(),
-    profilePhoto: String(body.profilePhoto || "").trim(),
-    profilePhoto2: String(body.profilePhoto2 || "").trim(),
+    lastFollowUpNote: followUpNotes,
+    profilePhoto: String(body.profilePhoto || photos[0] || "").trim(),
+    profilePhoto2: String(body.profilePhoto2 || photos[1] || "").trim(),
     importSource: String(body.importSource || "").trim(),
     importRowNumber: Number(body.importRowNumber) || undefined,
   };
@@ -785,6 +849,7 @@ router.get("/overall", async (req, res) => {
 // Export all or employee-scoped leads to Excel
 router.get("/export", async (req, res) => {
   try {
+    if (requireSuperAdminExport(req, res)) return;
     const employeeId = String(req.query.employeeId || "").trim().toUpperCase();
     const ownOnly = String(req.query.ownOnly || "").toLowerCase() === "true";
     const crmOnly = String(req.query.crmOnly || "").toLowerCase() === "true";
@@ -805,6 +870,7 @@ router.get("/export", async (req, res) => {
 router.get("/export-pdf", async (req, res) => {
   let doc;
   try {
+    if (requireSuperAdminExport(req, res)) return;
     const employeeId = String(req.query.employeeId || "").trim().toUpperCase();
     const ownOnly = String(req.query.ownOnly || "").toLowerCase() === "true";
     const filter = employeeId
@@ -1186,6 +1252,7 @@ router.get("/", async (req, res) => {
     const ownOnly = String(req.query.ownOnly || "").toLowerCase() === "true";
     const crmOnly = String(req.query.crmOnly || "").toLowerCase() === "true";
     const leadCategory = String(req.query.leadCategory || "").trim().toLowerCase();
+    const days = Math.max(0, Number(req.query.days) || 0);
     const filter = employeeId
       ? ownOnly
         ? { createdBy: employeeId }
@@ -1193,6 +1260,11 @@ router.get("/", async (req, res) => {
       : {};
     if (crmOnly) filter.leadCategory = { $in: ["digital", "website", "google_ads", "other_employee", "add_more"] };
     if (CRM_CATEGORIES.includes(leadCategory) && leadCategory !== "general") filter.leadCategory = leadCategory;
+    if (days > 0) {
+      const since = new Date();
+      since.setDate(since.getDate() - days);
+      filter.createdAt = { $gte: since };
+    }
     const leads = await Lead.find(filter)
       .populate("files")
       .sort({ createdAt: -1 })
@@ -1206,6 +1278,7 @@ router.get("/", async (req, res) => {
 // Export the exact filtered selection shown in the UI, reloaded from MongoDB.
 router.post("/export", async (req, res) => {
   try {
+    if (requireSuperAdminExport(req, res)) return;
     const ids = Array.isArray(req.body?.ids)
       ? [...new Set(req.body.ids.map((id) => String(id || "").trim()).filter(Boolean))].slice(0, 5000)
       : [];
@@ -1227,6 +1300,12 @@ router.post("/assign", async (req, res) => {
     if (!leadIds.length) return res.status(400).json({ success: false, message: "Select at least one lead." });
     const assignee = await resolveSalesAssignee(assignedTo);
     if (!assignee) return res.status(400).json({ success: false, message: "Select an active sales employee." });
+
+    const existingLeads = await Lead.find({ _id: { $in: leadIds } }).select("createdBy _id").lean();
+    const createdByIds = new Set(existingLeads.map(l => l.createdBy));
+    if (createdByIds.size > 1 || (createdByIds.size === 1 && !createdByIds.has(assignedBy))) {
+      return res.status(403).json({ success: false, message: "You can only assign leads that you created." });
+    }
 
     const assignedAt = new Date();
     const update = {
