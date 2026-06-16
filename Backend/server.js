@@ -17,8 +17,10 @@ const uploadsRoutes = require("./routes/uploads");
 const leadsRoutes = require("./routes/leads");
 const salesTargetsRoutes = require("./routes/salesTargets");
 const notificationsRoutes = require("./routes/notifications");
+const personDetailsRoutes = require("./routes/personDetails");
 const { markAbsentIfDue, markAbsentToday } = require("./jobs/markAbsent");
 const { seedRequiredAccounts } = require("./seed");
+const { requestLogger } = require("./utils/logger");
 
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -33,7 +35,7 @@ if (IS_PRODUCTION && !process.env.OWNER_PASSWORD) {
 
 const defaultClientOrigins = IS_PRODUCTION
   ? "https://goadmin.gobrightglobal.com"
-  : "http://localhost:5174,http://127.0.0.1:5174";
+  : "http://localhost:5173,http://127.0.0.1:5173";
 const allowedOrigins = (process.env.CLIENT_ORIGINS || defaultClientOrigins)
   .split(",")
   .map((origin) => origin.trim())
@@ -47,6 +49,7 @@ app.use(cors({
 }));
 app.use(express.json({ limit: "5mb" }));
 app.use(express.static("uploads"));
+app.use(requestLogger);
 app.disable("x-powered-by");
 
 app.use("/api/auth", authRoutes);
@@ -61,6 +64,7 @@ app.use("/api/uploads", uploadsRoutes);
 app.use("/api/leads", leadsRoutes);
 app.use("/api/sales-targets", salesTargetsRoutes);
 app.use("/api/notifications", notificationsRoutes);
+app.use("/api/person-details", personDetailsRoutes);
 
 app.get("/api/health", (_, res) =>
   res.json({ status: "ok", service: "GoBright Admin API" })
@@ -77,6 +81,14 @@ app.get("/api/db-status", async (_, res) => {
   } catch (e) {
     res.status(500).json({ error: e.message });
   }
+});
+
+// Global error handler middleware
+app.use((err, req, res, next) => {
+  console.error("[Error Handler]", err.message);
+  const status = err.status || 500;
+  const message = IS_PRODUCTION ? "Internal Server Error" : err.message;
+  res.status(status).json({ success: false, error: message });
 });
 
 const frontendDistPath = path.resolve(__dirname, "../Frontend/dist");
