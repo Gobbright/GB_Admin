@@ -1,66 +1,72 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { adminConfig as managerConfig } from "./components/Manager/config";
-import { employeeConfig } from "./components/Employee/config";
+import { adminConfig as managerConfig } from "./components/Level2/HeadOfSales/Manager/config";
+import { employeeConfig } from "./components/Level3/ThangaDurai/Employee/config";
 import RoleFeaturePage from "./components/Shared/Layout/RoleFeaturePage/RoleFeaturePage";
 import { getRoleRouteEntries } from "./components/Shared/Routing/roleRoutes";
-import { superAdminConfig } from "./components/SuperAdmin/config";
+import { superAdminConfig } from "./components/Level1/Chairman/SuperAdmin/config";
 import ToastContainer from "./components/Shared/UI/Toast";
 import GlobalLoadingIndicator from "./components/Shared/UI/GlobalLoadingIndicator";
 
-const AdminPage = lazy(() => import("./components/Admin/Auth/AdminPage"));
-const AttendancePage = lazy(() => import("./components/Manager/Attendance/AttendancePage"));
+const AdminPage = lazy(() => import("./components/Level2/Administration/Admin/Auth/AdminPage"));
+const AttendancePage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Attendance/AttendancePage"));
 const WelcomePage = lazy(() => import("./components/Shared/Auth/WelcomePage/WelcomePage"));
 const RoleLogin = lazy(() => import("./components/Shared/Auth/RoleLogin/RoleLogin"));
-const EmployeeAttendancePage = lazy(() => import("./components/Employee/Attendance/PersonalAttendancePage"));
-const EmployeeTeamAttendancePage = lazy(() => import("./components/Employee/Attendance/TeamAttendancePage"));
-const EmployeeTaskTrackerPage = lazy(() => import("./components/Employee/Work/TaskTrackerPage"));
+const EmployeeAttendancePage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Attendance/PersonalAttendancePage"));
+const EmployeeTeamAttendancePage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Attendance/TeamAttendancePage"));
+const EmployeeTaskTrackerPage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Work/TaskTrackerPage"));
 const TeamAttendancePage = lazy(() => import("./components/Shared/Features/Attendance/TeamAttendancePage"));
-const SuperAdminPeoplePage = lazy(() => import("./components/SuperAdmin/People/SuperAdminPeoplePage"));
-const SuperAdminPersonDetailPage = lazy(() => import("./components/SuperAdmin/People/SuperAdminPersonDetailPage"));
-const EmployeeLeavePage = lazy(() => import("./components/Employee/Leave/EmployeeLeavePage"));
-const EmployeeProfilePage = lazy(() => import("./components/Employee/Profile/EmployeeProfilePage"));
-const DepartmentEmployeesPage = lazy(() => import("./components/Manager/Team/DepartmentEmployeesPage"));
-const ManagerAllAttendancePage = lazy(() => import("./components/Manager/Attendance/AllAttendance/AllAttendancePage"));
-const ManagerMyAttendancePage = lazy(() => import("./components/Manager/Attendance/MyAttendance/MyAttendancePage"));
-const ManagerTeamAttendancePage = lazy(() => import("./components/Manager/Attendance/TeamAttendancePage"));
-const ManagerWorkManagementPage = lazy(() => import("./components/Manager/Work/WorkManagementPage"));
-const ManagerOverallLeadsPage = lazy(() => import("./components/Manager/Work/OverallLeadsPage"));
-const ManagerReportManagementPage = lazy(() => import("./components/Manager/Reports/ReportManagementPage"));
-const ManagerLeaveRequestsPage = lazy(() => import("./components/Manager/Leave/LeaveRequests/LeaveRequestsPage"));
-const ManagerMyLeavePage = lazy(() => import("./components/Manager/Leave/MyLeave/MyLeavePage"));
+const SuperAdminPeoplePage = lazy(() => import("./components/Level1/Chairman/SuperAdmin/People/SuperAdminPeoplePage"));
+const SuperAdminPersonDetailPage = lazy(() => import("./components/Level1/Chairman/SuperAdmin/People/SuperAdminPersonDetailPage"));
+const EmployeeLeavePage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Leave/EmployeeLeavePage"));
+const EmployeeProfilePage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Profile/EmployeeProfilePage"));
+const DepartmentEmployeesPage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Team/DepartmentEmployeesPage"));
+const ManagerAllAttendancePage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Attendance/AllAttendance/AllAttendancePage"));
+const ManagerMyAttendancePage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Attendance/MyAttendance/MyAttendancePage"));
+const ManagerTeamAttendancePage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Attendance/TeamAttendancePage"));
+const ManagerWorkManagementPage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Work/WorkManagementPage"));
+const ManagerOverallLeadsPage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Work/OverallLeadsPage"));
+const ManagerReportManagementPage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Reports/ReportManagementPage"));
+const ManagerLeaveRequestsPage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Leave/LeaveRequests/LeaveRequestsPage"));
+const ManagerMyLeavePage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Leave/MyLeave/MyLeavePage"));
 const TaskTrackerPage = lazy(() => import("./components/Shared/Features/Tasks/TaskTrackerPage"));
-const SuperAdminAllWorkPage = lazy(() => import("./components/SuperAdmin/Work/AllWorkPage"));
+const SuperAdminAllWorkPage = lazy(() => import("./components/Level1/Chairman/SuperAdmin/Work/AllWorkPage"));
 const CrmDataPage = lazy(() => import("./components/Shared/Features/CRM/CrmDataPage"));
 const ReportsTargetsPage = lazy(() => import("./components/Shared/Features/Reports/ReportsTargetsPage"));
-const SuperAdminSalaryDetailsPage = lazy(() => import("./components/SuperAdmin/Payroll/SuperAdminSalaryDetailsPage"));
-const SuperAdminPayslipsPage = lazy(() => import("./components/SuperAdmin/Payroll/SuperAdminPayslipsPage"));
+const RoleDashboardPage = lazy(() => import("./components/Shared/Features/Dashboard/RoleDashboardPage"));
+const SuperAdminSalaryDetailsPage = lazy(() => import("./components/Level1/Chairman/SuperAdmin/Payroll/SuperAdminSalaryDetailsPage"));
+const SuperAdminPayslipsPage = lazy(() => import("./components/Level1/Chairman/SuperAdmin/Payroll/SuperAdminPayslipsPage"));
 const LeaveRequestsReviewPage = lazy(() => import("./components/Shared/Features/Leave/LeaveRequestsReviewPage"));
-const ApprovalRequestsPage = lazy(() => import("./components/SuperAdmin/Approvals/ApprovalRequestsPage"));
-const SuperAdminAddEmployeePage = lazy(() => import("./components/SuperAdmin/People/SuperAdminAddEmployeePage"));
-const SuperAdminWorkspace = lazy(() => import("./components/SuperAdmin/SuperAdminWorkspace"));
-const ManagerWorkspace = lazy(() => import("./components/Manager/ManagerWorkspace"));
-const EmployeeWorkspace = lazy(() => import("./components/Employee/EmployeeWorkspace"));
-const AllLeadsPage = lazy(() => import("./components/Manager/Work/Work/AllLeads"));
-const ManagerAddLeadPage = lazy(() => import("./components/Manager/Work/AddLeadPage"));
-const EmployeeAddLeadPage = lazy(() => import("./components/Employee/Work/AddLeadPage"));
-const ManagerNewLeadPage = lazy(() => import("./components/Manager/Work/ManagerNewLeadPage"));
-const ManagerImportLeadPage = lazy(() => import("./components/Manager/Work/ManagerImportLeadPage"));
-const EmployeeNewLeadPage = lazy(() => import("./components/Employee/Work/NewLeadPage"));
-const EmployeeImportLeadPage = lazy(() => import("./components/Employee/Work/ImportLeadPage"));
-const SalesManagerAddLeadPage = lazy(() => import("./components/Manager/Work/SalesTeam/AddLeadPage"));
-const SalesManagerImportLeadPage = lazy(() => import("./components/Manager/Work/SalesTeam/ImportLeadPage"));
-const SalesEmployeeAddLeadPage = lazy(() => import("./components/Employee/Work/SalesTeam/AddLeadPage"));
-const SalesEmployeeImportLeadPage = lazy(() => import("./components/Employee/Work/SalesTeam/ImportLeadPage"));
+const ApprovalRequestsPage = lazy(() => import("./components/Level1/Chairman/SuperAdmin/Approvals/ApprovalRequestsPage"));
+const SuperAdminAddEmployeePage = lazy(() => import("./components/Level1/Chairman/SuperAdmin/People/SuperAdminAddEmployeePage"));
+const SuperAdminWorkspace = lazy(() => import("./components/Level1/Chairman/SuperAdmin/SuperAdminWorkspace"));
+const ManagerWorkspace = lazy(() => import("./components/Level2/HeadOfSales/Manager/ManagerWorkspace"));
+const EmployeeWorkspace = lazy(() => import("./components/Level3/ThangaDurai/Employee/EmployeeWorkspace"));
+const AllLeadsPage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Work/Work/AllLeads"));
+const ManagerAddLeadPage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Work/AddLeadPage"));
+const EmployeeAddLeadPage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Work/AddLeadPage"));
+const ManagerNewLeadPage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Work/ManagerNewLeadPage"));
+const ManagerImportLeadPage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Work/ManagerImportLeadPage"));
+const EmployeeNewLeadPage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Work/NewLeadPage"));
+const EmployeeImportLeadPage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Work/ImportLeadPage"));
+const SalesManagerAddLeadPage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Work/SalesTeam/AddLeadPage"));
+const SalesManagerImportLeadPage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Work/SalesTeam/ImportLeadPage"));
+const SalesEmployeeAddLeadPage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Work/SalesTeam/AddLeadPage"));
+const SalesEmployeeImportLeadPage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Work/SalesTeam/ImportLeadPage"));
 const SalesHeadLeadsPage = lazy(() => import("./components/Shared/Features/Sales/SalesHeadLeads"));
 const DailyReportsPage = lazy(() => import("./components/Shared/Features/Reports/DailyReportsPage"));
+const LastReportPage = lazy(() => import("./components/Shared/Features/Reports/LastReportPage"));
 const CrmAllLeadsPage = lazy(() => import("./components/Shared/Features/CRM/CrmAllLeads"));
-const SalesEmployeeLeadsPage = lazy(() => import("./components/Employee/Work/SalesEmployeeLeads"));
-const SalesEmployeeNewClientPage = lazy(() => import("./components/Employee/Work/SalesEmployeeNewClient"));
-const SalesEmployeeTargetLeadsPage = lazy(() => import("./components/Employee/Work/SalesEmployeeTargetLeads"));
-const SuperAdminDailyAttendancePage = lazy(() => import("./components/SuperAdmin/Attendance/DailyAttendancePage"));
+const SalesEmployeeLeadsPage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Work/SalesEmployeeLeads"));
+const SalesEmployeeNewClientPage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Work/SalesEmployeeNewClient"));
+const SalesEmployeeTargetLeadsPage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Work/SalesEmployeeTargetLeads"));
+const SuperAdminDailyAttendancePage = lazy(() => import("./components/Level1/Chairman/SuperAdmin/Attendance/DailyAttendancePage"));
 const VideoLibraryPage = lazy(() => import("./components/Shared/Features/Videos/VideoLibraryPage"));
 const NotificationsPage = lazy(() => import("./components/Shared/Features/Notifications/NotificationsPage"));
+const AllEmployeesBoxView = lazy(() => import("./components/Level1/Chairman/SuperAdmin/Employees/AllEmployeesBoxView"));
+const AllLeadsView = lazy(() => import("./components/Level1/Chairman/SuperAdmin/Work/AllLeadsView"));
+const LeaveAndPermissionManagement = lazy(() => import("./components/Level1/Chairman/SuperAdmin/Leave/LeaveAndPermissionManagement"));
+const AllEmployeesLeaveView = lazy(() => import("./components/Level1/Chairman/SuperAdmin/Leave/AllEmployeesLeaveView"));
 
 const ROLE_WORKSPACES = [
   { config: superAdminConfig, Workspace: SuperAdminWorkspace },
@@ -75,6 +81,20 @@ function LoadingScreen() {
         <span className="h-5 w-5 animate-spin rounded-full border-2 border-red-100 border-t-[#e32028]" />
         <span className="text-sm font-black text-[#171717]">Loading...</span>
       </div>
+    </div>
+  );
+}
+
+function ImportDisabledPage() {
+  return (
+    <div className="mx-auto max-w-3xl p-4 sm:p-6">
+      <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <p className="text-xs font-black uppercase tracking-[0.16em] text-[#e32028]">Import Disabled</p>
+        <h1 className="mt-2 text-2xl font-black text-[#171717]">Lead import is disabled</h1>
+        <p className="mt-2 text-sm font-semibold leading-6 text-[#666]">
+          Add leads from the New Lead form only.
+        </p>
+      </section>
     </div>
   );
 }
@@ -97,7 +117,13 @@ function createRoleRoute({ config, Workspace }) {
       activeUser.reportsTo,
     ].join(" ").toLowerCase();
     const isSalesEmployee = activeUser.role === "employee"
-      && (salesIdentity.includes("sales") || String(activeUser.reportsTo || "").toUpperCase() === "SALES001");
+      && (salesIdentity.includes("sales")
+        || salesIdentity.includes("crm")
+        || salesIdentity.includes("business development")
+        || String(activeUser.reportsTo || "").toUpperCase() === "SALES001"
+        || String(activeUser.reportsTo || "").toUpperCase() === "CRM001");
+    if (page === "employee-dashboard") return <RoleDashboardPage role="employee" />;
+    if (page === "manager-dashboard") return <RoleDashboardPage role="manager" />;
     if (page === "personal-attendance") {
       return config.role === "admin" ? <ManagerMyAttendancePage /> : <EmployeeAttendancePage />;
     }
@@ -120,6 +146,7 @@ function createRoleRoute({ config, Workspace }) {
     if (page === "employee-work-pending") return <EmployeeTaskTrackerPage view="pending" />;
     if (page === "employee-work-new-entry") return <EmployeeTaskTrackerPage view="new-entry" />;
     if (page === "employee-work-target") return <EmployeeTaskTrackerPage view="target" />;
+    if (page === "employee-work-reports") return <EmployeeTaskTrackerPage view="reports" />;
     if (page === "employee-add-lead") return <EmployeeAddLeadPage />;
     if (page === "manager-add-client") {
       return <ManagerWorkManagementPage view="add-client" />;
@@ -169,6 +196,10 @@ function createRoleRoute({ config, Workspace }) {
     if (page === "super-admin-assigned-work") return <SuperAdminAllWorkPage view="assigned" />;
     if (page === "super-admin-in-progress-work") return <SuperAdminAllWorkPage view="in-progress" />;
     if (page === "super-admin-completed-work") return <SuperAdminAllWorkPage view="completed" />;
+    if (page === "super-admin-all-employees-box") return <AllEmployeesBoxView />;
+    if (page === "super-admin-all-leads") return <AllLeadsView />;
+    if (page === "super-admin-leave-permission") return <LeaveAndPermissionManagement />;
+    if (page === "super-admin-all-employees-leave") return <AllEmployeesLeaveView />;
     if (page === "crm-sales-data") return <CrmDataPage />;
     if (page === "assign-task") {
       return config.role === "admin" ? <ManagerWorkManagementPage /> : <TaskTrackerPage mode="assign" />;
@@ -230,6 +261,7 @@ function createRoleRoute({ config, Workspace }) {
       return <SalesEmployeeTargetLeadsPage />;
     }
     if (page === "daily-report") return <DailyReportsPage />;
+    if (page === "last-report") return <LastReportPage />;
     if (page === "crm-all-leads") return <CrmAllLeadsPage />;
     if (page === "videos") return <VideoLibraryPage scope={config.role} />;
     if (page === "notifications") return <NotificationsPage />;
@@ -253,6 +285,7 @@ function createRoleRoute({ config, Workspace }) {
           <Route path="work/today-works" element={<EmployeeTaskTrackerPage view="notifications" />} />
           <Route path="work/progress" element={<EmployeeTaskTrackerPage view="progress" />} />
           <Route path="work/follow-up" element={<EmployeeTaskTrackerPage view="follow-up" />} />
+          <Route path="work/negotiation" element={<EmployeeTaskTrackerPage view="negotiation" />} />
           <Route path="work/pending" element={<EmployeeTaskTrackerPage view="pending" />} />
           <Route path="work/report" element={<EmployeeTaskTrackerPage view="my-visits" />} />
           <Route path="work/my-visits" element={<EmployeeTaskTrackerPage view="my-visits" />} />
@@ -260,15 +293,16 @@ function createRoleRoute({ config, Workspace }) {
           <Route path="work/close-won" element={<EmployeeTaskTrackerPage view="close-won" />} />
           <Route path="work/close-lost" element={<EmployeeTaskTrackerPage view="close-lost" />} />
           <Route path="work/reports" element={<EmployeeTaskTrackerPage view="reports" />} />
+          <Route path="work/other" element={<EmployeeTaskTrackerPage view="other" />} />
           <Route path="work/new-entry" element={<EmployeeTaskTrackerPage view="new-entry" />} />
           <Route path="work/target" element={<EmployeeTaskTrackerPage view="target" />} />
           <Route path="work/my-leads" element={<EmployeeTaskTrackerPage view="my-leads" />} />
           <Route path="work/leads-and-clients" element={<EmployeeTaskTrackerPage view="my-leads" />} />
           <Route path="work/lead-and-client" element={<EmployeeTaskTrackerPage view="my-leads" />} />
           <Route path="work/new-lead" element={<EmployeeNewLeadPage />} />
-          <Route path="work/import-lead" element={<EmployeeImportLeadPage />} />
+          <Route path="work/import-lead" element={<ImportDisabledPage />} />
           <Route path="work/sales-team/add-lead" element={<SalesEmployeeAddLeadPage />} />
-          <Route path="work/sales-team/import-lead" element={<SalesEmployeeImportLeadPage />} />
+          <Route path="work/sales-team/import-lead" element={<ImportDisabledPage />} />
           <Route path="leave/leave-history" element={<EmployeeLeavePage mode="history" />} />
         </>
       ) : null}
@@ -279,8 +313,13 @@ function createRoleRoute({ config, Workspace }) {
           <Route path="work/assign" element={<ManagerWorkManagementPage view="assign" />} />
           <Route path="work/leads-and-clients" element={<ManagerWorkManagementPage view="assign" />} />
           <Route path="work/crm-leads" element={<CrmAllLeadsPage />} />
+          <Route path="work/dashboard" element={<ManagerWorkManagementPage view="dashboard" />} />
           <Route path="work/assign-work" element={<ManagerWorkManagementPage view="assign-work" />} />
           <Route path="work/assigned-work" element={<ManagerWorkManagementPage view="assigned-work" />} />
+          <Route path="work/schedule-meeting" element={<ManagerWorkManagementPage view="schedule-meeting" />} />
+          <Route path="work/negotiation" element={<ManagerWorkManagementPage view="negotiation" />} />
+          <Route path="work/proposal" element={<ManagerWorkManagementPage view="proposal" />} />
+          <Route path="work/won-lost" element={<ManagerWorkManagementPage view="won-lost" />} />
           <Route path="work/process-work" element={<ManagerWorkManagementPage view="process-work" />} />
           <Route path="work/follow-up" element={<ManagerWorkManagementPage view="follow-up" />} />
           <Route path="work/pending-work" element={<ManagerWorkManagementPage view="pending-work" />} />
@@ -288,9 +327,9 @@ function createRoleRoute({ config, Workspace }) {
           <Route path="work/reports" element={<ManagerWorkManagementPage view="reports" />} />
           <Route path="work/target" element={<ManagerWorkManagementPage view="target" />} />
           <Route path="work/new-lead" element={<ManagerNewLeadPage />} />
-          <Route path="work/import-lead" element={<ManagerImportLeadPage />} />
+          <Route path="work/import-lead" element={<ImportDisabledPage />} />
           <Route path="work/sales-team/add-lead" element={<SalesManagerAddLeadPage />} />
-          <Route path="work/sales-team/import-lead" element={<SalesManagerImportLeadPage />} />
+          <Route path="work/sales-team/import-lead" element={<ImportDisabledPage />} />
           <Route path="leave/leave-history" element={<ManagerMyLeavePage mode="history" />} />
         </>
       ) : null}
