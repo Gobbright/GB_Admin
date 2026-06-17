@@ -18,6 +18,7 @@ const leadsRoutes = require("./routes/leads");
 const salesTargetsRoutes = require("./routes/salesTargets");
 const notificationsRoutes = require("./routes/notifications");
 const personDetailsRoutes = require("./routes/personDetails");
+const workAssignmentRoutes = require("./routes/workAssignment");
 const { markAbsentIfDue, markAbsentToday } = require("./jobs/markAbsent");
 const { seedRequiredAccounts } = require("./seed");
 const { requestLogger } = require("./utils/logger");
@@ -65,6 +66,7 @@ app.use("/api/leads", leadsRoutes);
 app.use("/api/sales-targets", salesTargetsRoutes);
 app.use("/api/notifications", notificationsRoutes);
 app.use("/api/person-details", personDetailsRoutes);
+app.use("/api/work", workAssignmentRoutes);
 
 app.get("/api/health", (_, res) =>
   res.json({ status: "ok", service: "GoBright Admin API" })

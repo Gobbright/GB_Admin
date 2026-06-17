@@ -1,0 +1,323 @@
+const router = require("express").Router();
+const WorkItem = require("../models/WorkItem");
+const Report = require("../models/Report");
+const SalesTarget = require("../models/SalesTarget");
+
+function getToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function getYesterday() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// Manager assigns work to employee
+router.post("/assign", async (req, res) => {
+  try {
+    const { title, description, assignedTo, targetAmount, dueDate, priority = "medium" } = req.body;
+    const assignedBy = String(req.headers["x-user-id"] || req.body.assignedBy || "").toUpperCase();
+
+    if (!title || !assignedTo) {
+      return res.status(400).json({ success: false, message: "Title and assignedTo are required" });
+    }
+
+    const workItem = new WorkItem({
+      title: title.trim(),
+      description: (description || "").trim(),
+      assignedTo: String(assignedTo).toUpperCase(),
+      assignedBy,
+      status: "assigned",
+      priority,
+      dueDate: dueDate ? new Date(dueDate) : new Date(),
+      targetDetails: targetAmount ? JSON.stringify({ amount: targetAmount }) : "",
+    });
+
+    await workItem.save();
+    console.log(`[WORK] Assigned to ${assignedTo}: ${title}`);
+
+    res.json({
+      success: true,
+      message: "Work assigned successfully",
+      workItem: {
+        id: workItem._id,
+        title: workItem.title,
+        assignedTo: workItem.assignedTo,
+        status: workItem.status,
+        dueDate: workItem.dueDate,
+      },
+    });
+  } catch (error) {
+    console.error("[WORK ASSIGN ERROR]", error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Employee view assigned work for today
+router.get("/assigned/today/:employeeId", async (req, res) => {
+  try {
+    const employeeId = String(req.params.employeeId || "").toUpperCase();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+
+    const workItems = await WorkItem.find({
+      assignedTo: employeeId,
+      createdAt: { $gte: today, $lt: tomorrow },
+    }).sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      date: getToday(),
+      workItems: workItems.map((w) => ({
+        id: w._id,
+        title: w.title,
+        description: w.description,
+        status: w.status,
+        priority: w.priority,
+        dueDate: w.dueDate,
+        targetDetails: w.targetDetails ? JSON.parse(w.targetDetails) : null,
+        createdAt: w.createdAt,
+      })),
+    });
+  } catch (error) {
+    console.error("[WORK FETCH ERROR]", error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Employee view pending work from yesterday
+router.get("/pending/:employeeId", async (req, res) => {
+  try {
+    const employeeId = String(req.params.employeeId || "").toUpperCase();
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    yesterday.setHours(0, 0, 0, 0);
+
+    const pendingWork = await WorkItem.find({
+      assignedTo: employeeId,
+      status: { $in: ["assigned", "pending", "in_progress"] },
+      createdAt: { $lt: yesterday },
+    }).sort({ createdAt: -1 });
+
+    res.json({
+      success: true,
+      pendingCount: pendingWork.length,
+      pendingWork: pendingWork.map((w) => ({
+        id: w._id,
+        title: w.title,
+        status: w.status,
+        daysOverdue: Math.floor((new Date() - w.createdAt) / (1000 * 60 * 60 * 24)),
+        createdAt: w.createdAt,
+      })),
+    });
+  } catch (error) {
+    console.error("[PENDING WORK ERROR]", error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Get or create daily report (empty initially)
+router.get("/report/daily/:employeeId", async (req, res) => {
+  try {
+    const employeeId = String(req.params.employeeId || "").toUpperCase();
+    const today = getToday();
+
+    let report = await Report.findOne({
+      employeeId,
+      type: "daily",
+      period: today,
+    });
+
+    if (!report) {
+      // Return empty report structure (not created in DB yet)
+      return res.json({
+        success: true,
+        report: {
+          employeeId,
+          type: "daily",
+          period: today,
+          title: `Daily Report - ${today}`,
+          content: "", // Empty initially
+          workItems: [],
+          targetAmount: 0,
+          completed: 0,
+        },
+      });
+    }
+
+    // Get work items and targets for this date
+    const dateStart = new Date(today);
+    dateStart.setHours(0, 0, 0, 0);
+    const dateEnd = new Date(today);
+    dateEnd.setHours(23, 59, 59, 999);
+
+    const assignedWork = await WorkItem.find({
+      assignedTo: employeeId,
+      createdAt: { $gte: dateStart, $lte: dateEnd },
+    });
+
+    const target = await SalesTarget.findOne({
+      employeeId,
+      period: today,
+    });
+
+    res.json({
+      success: true,
+      report: {
+        id: report._id,
+        employeeId: report.employeeId,
+        type: report.type,
+        period: report.period,
+        title: report.title,
+        content: report.content,
+        status: report.status,
+        workItems: assignedWork.map((w) => ({
+          id: w._id,
+          title: w.title,
+          status: w.status,
+        })),
+        targetAmount: target?.targetAmount || 0,
+        completed: target?.completed || 0,
+        createdAt: report.createdAt,
+        updatedAt: report.updatedAt,
+      },
+    });
+  } catch (error) {
+    console.error("[REPORT FETCH ERROR]", error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Submit/save daily report with work data
+router.post("/report/daily/:employeeId", async (req, res) => {
+  try {
+    const employeeId = String(req.params.employeeId || "").toUpperCase();
+    const { title, content } = req.body;
+    const today = getToday();
+
+    let report = await Report.findOne({
+      employeeId,
+      type: "daily",
+      period: today,
+    });
+
+    if (!report) {
+      report = new Report({
+        employeeId,
+        employeeName: req.headers["x-user-name"] || "Employee",
+        type: "daily",
+        period: today,
+        title: title || `Daily Report - ${today}`,
+        content: content || "",
+        status: "submitted",
+      });
+    } else {
+      report.title = title || report.title;
+      report.content = content || report.content;
+      report.status = "submitted";
+    }
+
+    await report.save();
+    console.log(`[REPORT] Daily report saved for ${employeeId}`);
+
+    res.json({
+      success: true,
+      message: "Report saved successfully",
+      report: {
+        id: report._id,
+        period: report.period,
+        status: report.status,
+      },
+    });
+  } catch (error) {
+    console.error("[REPORT SAVE ERROR]", error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Get target amount for employee today
+router.get("/target/:employeeId/:date", async (req, res) => {
+  try {
+    const employeeId = String(req.params.employeeId || "").toUpperCase();
+    const date = req.params.date || getToday();
+
+    const target = await SalesTarget.findOne({
+      employeeId,
+      period: date,
+    });
+
+    if (!target) {
+      return res.json({
+        success: true,
+        target: {
+          employeeId,
+          period: date,
+          targetAmount: 0,
+          completed: 0,
+          pending: 0,
+        },
+      });
+    }
+
+    res.json({
+      success: true,
+      target: {
+        id: target._id,
+        employeeId: target.employeeId,
+        period: target.period,
+        targetAmount: target.targetAmount || 0,
+        completed: target.completed || 0,
+        pending: (target.targetAmount || 0) - (target.completed || 0),
+        createdAt: target.createdAt,
+      },
+    });
+  } catch (error) {
+    console.error("[TARGET FETCH ERROR]", error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Update work item status
+router.patch("/work/:workId/status", async (req, res) => {
+  try {
+    const { status } = req.body;
+    const validStatuses = ["assigned", "pending", "in_progress", "completed"];
+
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ success: false, message: "Invalid status" });
+    }
+
+    const workItem = await WorkItem.findByIdAndUpdate(
+      req.params.workId,
+      {
+        status,
+        completedAt: status === "completed" ? new Date() : null,
+      },
+      { new: true }
+    );
+
+    if (!workItem) {
+      return res.status(404).json({ success: false, message: "Work item not found" });
+    }
+
+    console.log(`[WORK] Status updated: ${workItem.title} -> ${status}`);
+
+    res.json({
+      success: true,
+      workItem: {
+        id: workItem._id,
+        title: workItem.title,
+        status: workItem.status,
+      },
+    });
+  } catch (error) {
+    console.error("[WORK UPDATE ERROR]", error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+module.exports = router;
