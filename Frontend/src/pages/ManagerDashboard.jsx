@@ -20,14 +20,17 @@ function authHeaders() {
   };
 }
 
-// BDE Employees List
-const BDE_EMPLOYEES = [
-  { id: "GB2026001", name: "Thanga Durai", position: "Business Development Executive" },
-  { id: "GB2026002", name: "Vignesh", position: "Web Developer" },
-  { id: "GB2026003", name: "Praveen", position: "Content Creator" },
-  { id: "GB2026004", name: "Bala Ganesan", position: "Video Editor" },
-  { id: "GB2026005", name: "Fradrick", position: "Graphic Designer" },
-  { id: "GB2026006", name: "Anbarasan", position: "IT Technician" },
+// All Team Employees List
+const ALL_EMPLOYEES = [
+  // BDE Team
+  { id: "GB2026001", name: "Thanga Durai", position: "Business Development Executive", team: "BDE" },
+  { id: "GB2026002", name: "Vignesh", position: "Business Development Executive", team: "BDE" },
+  // IT Team
+  { id: "GB2026005", name: "Fradrick", position: "Full Stack Developer", team: "IT" },
+  { id: "GB2026006", name: "Anbarasan", position: "Full Stack Developer", team: "IT" },
+  // Others
+  { id: "GB2026003", name: "Praveen", position: "Content Creator", team: "Marketing" },
+  { id: "GB2026004", name: "Bala Ganesan", position: "Video Editor", team: "Marketing" },
 ];
 
 // Assign Work Modal Component
@@ -112,7 +115,7 @@ function AssignWorkModal({ isOpen, onClose, onAssign }) {
                 Select Employee
               </h3>
               <div className="space-y-2 max-h-[400px] overflow-y-auto">
-                {BDE_EMPLOYEES.map((emp) => (
+                {ALL_EMPLOYEES.map((emp) => (
                   <button
                     key={emp.id}
                     onClick={() => setSelectedEmployee(emp)}

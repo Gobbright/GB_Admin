@@ -28,6 +28,8 @@ export default function EmployeeDashboard() {
   const [pendingWork, setPendingWork] = useState([]);
   const [target, setTarget] = useState(null);
   const [report, setReport] = useState(null);
+  const [notifications, setNotifications] = useState([]);
+  const [showNotifications, setShowNotifications] = useState(false);
   const [stats, setStats] = useState({
     presentDays: 0,
     totalDays: 0,
@@ -67,10 +69,25 @@ export default function EmployeeDashboard() {
 
       // Set data
       setAttendance(attRes.summary || {});
-      setTodayWork(todayRes.workItems || []);
+      const todayWorkItems = todayRes.workItems || [];
+      setTodayWork(todayWorkItems);
       setPendingWork(pendRes.pendingWork || []);
       setTarget(targetRes.target);
       setReport(reportRes.report);
+
+      // Create notifications for new work items
+      const newNotifications = todayWorkItems.map(work => ({
+        id: work._id,
+        type: "work_assigned",
+        title: "New Work Assigned",
+        message: `New task: ${work.title}`,
+        timestamp: new Date(work.createdAt || Date.now()),
+        read: false,
+      }));
+
+      if (newNotifications.length > 0) {
+        setNotifications(newNotifications);
+      }
 
       // Calculate stats
       setStats({
@@ -103,12 +120,51 @@ export default function EmployeeDashboard() {
 
   return (
     <div className="min-h-screen bg-[#f7f7f7] p-4 sm:p-6">
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-3xl font-black text-[#171717]">My Dashboard</h1>
-        <p className="mt-1 text-sm font-semibold text-[#666]">
-          Welcome, {user.name || "Employee"}
-        </p>
+      {/* Header with Notifications */}
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-black text-[#171717]">My Dashboard</h1>
+          <p className="mt-1 text-sm font-semibold text-[#666]">
+            Welcome, {user.name || "Employee"}
+          </p>
+        </div>
+        <div className="relative">
+          <button
+            onClick={() => setShowNotifications(!showNotifications)}
+            className="relative rounded-full bg-white p-3 shadow-sm hover:bg-gray-50 transition"
+          >
+            <span className="text-xl">🔔</span>
+            {notifications.length > 0 && (
+              <span className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#e32028] text-[10px] font-bold text-white">
+                {notifications.length}
+              </span>
+            )}
+          </button>
+
+          {/* Notifications Dropdown */}
+          {showNotifications && (
+            <div className="absolute right-0 mt-2 w-80 rounded-lg border border-[#e8e8e8] bg-white shadow-xl z-50 max-h-96 overflow-y-auto">
+              <div className="border-b border-[#e8e8e8] bg-[#f9f9f9] p-4">
+                <p className="text-sm font-black text-[#171717]">Notifications ({notifications.length})</p>
+              </div>
+              {notifications.length === 0 ? (
+                <div className="p-4 text-center text-sm text-[#999]">No notifications</div>
+              ) : (
+                <div className="divide-y divide-[#e8e8e8]">
+                  {notifications.map((notif) => (
+                    <div key={notif.id} className="border-l-4 border-[#e32028] bg-red-50 p-3">
+                      <p className="text-sm font-bold text-[#171717]">{notif.title}</p>
+                      <p className="mt-1 text-[11px] text-[#666]">{notif.message}</p>
+                      <p className="mt-2 text-[10px] text-[#999]">
+                        {notif.timestamp.toLocaleTimeString()}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Summary Cards */}
@@ -232,14 +288,14 @@ export default function EmployeeDashboard() {
                 ) : (
                   <div className="space-y-3">
                     {todayWork.map((work, i) => (
-                      <div key={i} className="rounded-lg border border-[#e8e8e8] p-3">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <p className="font-black text-[#171717]">{work.title}</p>
+                      <div key={i} className="rounded-lg border-2 border-[#e8e8e8] p-4 bg-gradient-to-br from-white to-blue-50">
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="flex-1">
+                            <p className="font-black text-[#171717] text-sm">{work.title}</p>
                             <p className="mt-1 text-[11px] text-[#666]">{work.description}</p>
                           </div>
                           <span
-                            className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${
+                            className={`ml-2 inline-flex rounded-full px-2 py-1 text-[10px] font-bold whitespace-nowrap ${
                               work.status === "completed"
                                 ? "bg-emerald-100 text-emerald-700"
                                 : work.status === "in_progress"
@@ -250,9 +306,17 @@ export default function EmployeeDashboard() {
                             {work.status}
                           </span>
                         </div>
-                        <div className="mt-2 flex justify-between text-[11px] text-[#999]">
-                          <span>Priority: {work.priority}</span>
-                          <span>Target: ₹{work.targetDetails?.amount || 0}</span>
+                        <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-[#e8e8e8]">
+                          <div>
+                            <p className="text-[10px] text-[#999] font-bold uppercase">Priority</p>
+                            <p className="text-xs font-bold text-[#171717] capitalize mt-0.5">{work.priority || "medium"}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[10px] text-[#999] font-bold uppercase">Target Amount</p>
+                            <p className="text-xs font-black text-[#e32028] mt-0.5">
+                              {work.targetDetails?.amount ? `₹${work.targetDetails.amount}` : "-"}
+                            </p>
+                          </div>
                         </div>
                       </div>
                     ))}
