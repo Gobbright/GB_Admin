@@ -70,7 +70,7 @@ export default function LeadAssignmentTable({ leads, onViewClick, onAssignClick,
                         onClick={() => onAssignClick(lead)}
                         className="rounded bg-[#171717] px-3 py-1.5 text-sm font-bold text-white hover:bg-[#e32028] whitespace-nowrap"
                       >
-                        {assignStatus.status === "Unassigned" ? "Assign" : "Reassign"}
+                        Assign
                       </button>
                     </div>
                   </td>
