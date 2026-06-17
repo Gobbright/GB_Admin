@@ -3,6 +3,7 @@ import { showErrorToast, showSuccessToast } from "../../Shared/UI/Toast";
 import AssignLeadModal from "./AssignLeadModal";
 import LeadAssignmentTable from "./LeadAssignmentTable";
 import TodaysAssignmentsSection from "./TodaysAssignmentsSection";
+import AssignedWorkSection from "./AssignedWorkSection";
 import { useLeadAssignment } from "./useLeadAssignment";
 
 const ASSIGN_WORK_TABS = [
@@ -147,6 +148,8 @@ export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
           <div className="flex items-center justify-center py-12">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#e32028] border-t-transparent" />
           </div>
+        ) : activeTab === "assigned" ? (
+          <AssignedWorkSection leads={leads} />
         ) : (
           <LeadAssignmentTable
             leads={leads}
