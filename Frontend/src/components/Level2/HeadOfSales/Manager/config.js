@@ -29,10 +29,10 @@ export const adminConfig = {
     },
     {
       id: "work", label: "Work", icon: "work", description: "Assign target, assign work and track lead status.",
-      page: "manager-work-target",
+      page: "manager-work-assign-work",
       items: [
-        { label: "Target", page: "manager-work-target", salesManagerOnly: true },
         { label: "Assign Work (All Leads)", page: "manager-work-assign-work", salesManagerOnly: true },
+        { label: "Target", page: "manager-work-target", salesManagerOnly: true },
         { label: "Assign Work", page: "manager-assign-work", hideForSalesManager: true },
         { label: "Assign Target", page: "manager-assign-target", hideForSalesManager: true },
         { label: "Assigned Work", page: "manager-assigned-work", hideForSalesManager: true },
