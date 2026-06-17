@@ -14,6 +14,7 @@ const WelcomePage = lazy(() => import("./components/Shared/Auth/WelcomePage/Welc
 const RoleLogin = lazy(() => import("./components/Shared/Auth/RoleLogin/RoleLogin"));
 const ManagerDashboard = lazy(() => import("./pages/ManagerDashboard"));
 const EmployeeDashboard = lazy(() => import("./pages/EmployeeDashboard"));
+const AssignWorkPage = lazy(() => import("./pages/AssignWorkPage"));
 const EmployeeAttendancePage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Attendance/PersonalAttendancePage"));
 const EmployeeTeamAttendancePage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Attendance/TeamAttendancePage"));
 const EmployeeTaskTrackerPage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Work/TaskTrackerPage"));
@@ -314,6 +315,7 @@ function createRoleRoute({ config, Workspace }) {
         <>
           <Route index element={<ManagerDashboard />} />
           <Route path="dashboard" element={<ManagerDashboard />} />
+          <Route path="work/assign-work-modal" element={<AssignWorkPage />} />
           <Route path="attendance/team-attendance" element={<ManagerTeamAttendancePage />} />
           <Route path="work/add-client" element={<ManagerWorkManagementPage view="add-client" />} />
           <Route path="work/assign" element={<ManagerWorkManagementPage view="assign" />} />
