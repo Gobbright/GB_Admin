@@ -118,26 +118,26 @@ export default function SalesTeamAdminLayout({ activePage = "assign" }) {
                 key={tab.to}
                 to={`${workBasePath}/${tab.to}`}
                 className={() =>
-                  `-mb-px flex items-center gap-2 whitespace-nowrap border-b-3 px-2 sm:px-3 py-4 sm:py-5 text-xs sm:text-sm font-black transition-all animate-fade-up hover:bg-[#f5f5f5] rounded-t-lg ${
+                  `-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-3 px-2 sm:px-2.5 py-3 sm:py-3.5 text-[11px] sm:text-xs font-bold transition-all animate-fade-up hover:bg-[#f5f5f5] rounded-t-lg ${
                     activePage === tab.to
                       ? "border-[#e32028] text-[#e32028] bg-white shadow-sm"
-                      : "border-transparent text-[#777] hover:text-[#171717]"
+                      : "border-transparent text-[#888] hover:text-[#171717]"
                   }`
                 }
                 style={{ animationDelay: `${index * 50}ms` }}
               >
-                <span className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg text-xs transition-colors ${
+                <span className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded text-[9px] transition-colors ${
                   activePage === tab.to
                     ? "bg-red-50 text-[#e32028]"
-                    : "bg-[#f0f0f0] text-[#999] group-hover:bg-[#e8e8e8]"
+                    : "bg-[#f0f0f0] text-[#aaa]"
                 }`}>
                   <Icon name={tab.icon} />
                 </span>
-                <span className="hidden sm:inline">{tab.label}</span>
-                <span className="inline sm:hidden text-[10px]">{tab.label.split(" ")[0]}</span>
+                <span className="hidden sm:inline text-[11px]">{tab.label}</span>
+                <span className="inline sm:hidden text-[9px]">{tab.label.split(" ")[0]}</span>
                 {tab.countKey ? (
-                  <span className={`rounded-full px-2 py-1 text-[10px] sm:px-2.5 sm:py-1 sm:text-[11px] font-black leading-none transition-colors ${
-                    activePage === tab.to ? "bg-[#e32028] text-white shadow-sm" : "bg-[#f0f0f0] text-[#666]"
+                  <span className={`rounded-full px-1.5 py-0.5 text-[9px] sm:px-2 sm:py-0.5 sm:text-[10px] font-bold leading-none transition-colors ${
+                    activePage === tab.to ? "bg-[#e32028] text-white shadow-sm" : "bg-[#f0f0f0] text-[#777]"
                   }`}>
                     {counts[tab.countKey] || 0}
                   </span>

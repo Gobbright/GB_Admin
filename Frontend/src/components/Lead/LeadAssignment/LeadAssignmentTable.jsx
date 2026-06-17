@@ -28,53 +28,47 @@ export default function LeadAssignmentTable({ leads, onViewClick, onAssignClick,
   return (
     <div className="overflow-hidden rounded border border-[#e8e8e8] bg-white shadow-sm">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1000px] text-sm">
-          <thead className="border-b border-[#e8e8e8] bg-[#f5f5f5]">
+        <table className="w-full min-w-[700px] text-xs">
+          <thead className="border-b border-[#e8e8e8] bg-[#f9f9f9]">
             <tr>
-              <th className="px-6 py-3 text-left font-black text-[#555]" style={{ width: "45%" }}>Lead / Company</th>
-              <th className="px-4 py-3 text-left font-black text-[#555]" style={{ width: "18%" }}>Contact</th>
-              <th className="px-4 py-3 text-left font-black text-[#555]" style={{ width: "15%" }}>Next Date</th>
-              <th className="px-4 py-3 text-right font-black text-[#555]" style={{ width: "22%" }}>Action</th>
+              <th className="px-3 py-2 text-left font-bold text-[#666]" style={{ width: "40%" }}>Lead</th>
+              <th className="px-2 py-2 text-left font-bold text-[#666]" style={{ width: "20%" }}>Phone</th>
+              <th className="px-2 py-2 text-left font-bold text-[#666]" style={{ width: "15%" }}>Date</th>
+              <th className="px-2 py-2 text-right font-bold text-[#666]" style={{ width: "25%" }}>Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#e8e8e8]">
             {leads.map((lead) => {
               const assignStatus = getAssignmentStatus(lead);
               return (
-                <tr key={lead._id} className="hover:bg-[#fafafa]">
-                  <td className="px-6 py-3">
-                    <div>
-                      <p className="font-black text-[#171717] text-sm">{lead.leadName || lead.companyName || "-"}</p>
-                      <p className="mt-1 text-xs font-semibold text-[#666]">{lead.requirementDetails || lead.businessType || "No details"}</p>
-                      <p className="mt-1 text-xs font-semibold text-[#999]">{lead.city || lead.areaLocality || "-"}</p>
-                    </div>
+                <tr key={lead._id} className="hover:bg-[#fafafa] text-xs">
+                  <td className="px-3 py-2">
+                    <p className="font-bold text-[#171717]">{lead.leadName || lead.companyName || "-"}</p>
+                    <p className="text-[10px] text-[#999]">{lead.city || "-"}</p>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-2 py-2">
                     {lead.phone ? (
-                      <a href={`tel:${lead.phone}`} className="font-black text-blue-700 hover:text-blue-900 text-xs">
+                      <a href={`tel:${lead.phone}`} className="font-bold text-blue-700 hover:text-blue-900 text-xs">
                         {lead.phone}
                       </a>
                     ) : "-"}
-                    {lead.contactPerson && (
-                      <p className="mt-1 text-xs font-semibold text-[#666]">{lead.contactPerson}</p>
-                    )}
                   </td>
-                  <td className="px-4 py-3 text-[#666] text-xs">
+                  <td className="px-2 py-2 text-[#999] text-xs">
                     {formatDate(lead.nextMeetingDate || lead.assignedAt)}
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="flex justify-end gap-2">
+                  <td className="px-2 py-2 text-right">
+                    <div className="flex justify-end gap-1">
                       <button
                         type="button"
                         onClick={() => onViewClick(lead)}
-                        className="rounded border border-[#ddd] bg-white px-3 py-1.5 text-xs font-black text-[#555] hover:border-[#171717] hover:text-[#171717] whitespace-nowrap"
+                        className="rounded border border-[#ddd] bg-white px-2 py-1 text-[11px] font-bold text-[#555] hover:border-[#171717] hover:text-[#171717] whitespace-nowrap"
                       >
                         View
                       </button>
                       <button
                         type="button"
                         onClick={() => onAssignClick(lead)}
-                        className="rounded bg-[#171717] px-4 py-1.5 text-xs font-black text-white hover:bg-[#e32028] whitespace-nowrap"
+                        className="rounded bg-[#171717] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#e32028] whitespace-nowrap"
                       >
                         {assignStatus.status === "Unassigned" ? "Assign" : "Reassign"}
                       </button>

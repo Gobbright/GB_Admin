@@ -58,51 +58,51 @@ export default function TodaysAssignmentsSection() {
   return (
     <div className="overflow-hidden rounded border border-[#e8e8e8] bg-white shadow-sm">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1000px] text-sm">
-          <thead className="border-b border-[#e8e8e8] bg-[#f5f5f5]">
+        <table className="w-full min-w-[650px] text-xs">
+          <thead className="border-b border-[#e8e8e8] bg-[#f9f9f9]">
             <tr>
-              <th className="px-6 py-3 text-left font-black text-[#555]" style={{ width: "35%" }}>
-                Company / Lead
+              <th className="px-3 py-2 text-left font-bold text-[#666]" style={{ width: "30%" }}>
+                Company
               </th>
-              <th className="px-4 py-3 text-left font-black text-[#555]" style={{ width: "18%" }}>
-                Contact
+              <th className="px-2 py-2 text-left font-bold text-[#666]" style={{ width: "18%" }}>
+                Phone
               </th>
-              <th className="px-4 py-3 text-left font-black text-[#555]" style={{ width: "16%" }}>
-                Assigned To
+              <th className="px-2 py-2 text-left font-bold text-[#666]" style={{ width: "18%" }}>
+                Employee
               </th>
-              <th className="px-4 py-3 text-left font-black text-[#555]" style={{ width: "15%" }}>
+              <th className="px-2 py-2 text-left font-bold text-[#666]" style={{ width: "18%" }}>
                 Status
               </th>
-              <th className="px-4 py-3 text-left font-black text-[#555]" style={{ width: "16%" }}>
+              <th className="px-2 py-2 text-left font-bold text-[#666]" style={{ width: "16%" }}>
                 Time
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#e8e8e8]">
             {leads.map((lead) => (
-              <tr key={lead._id} className="hover:bg-[#fafafa]">
-                <td className="px-6 py-3">
-                  <p className="font-black text-[#171717]">{lead.leadName}</p>
-                  <p className="mt-1 text-xs font-semibold text-[#999]">{lead.city || "-"}</p>
+              <tr key={lead._id} className="hover:bg-[#fafafa] text-xs">
+                <td className="px-3 py-2">
+                  <p className="font-bold text-[#171717]">{lead.leadName}</p>
+                  <p className="text-[10px] text-[#999]">{lead.city || "-"}</p>
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-2 py-2">
                   {lead.phone ? (
-                    <a href={`tel:${lead.phone}`} className="font-black text-blue-700 hover:text-blue-900 text-xs">
+                    <a href={`tel:${lead.phone}`} className="font-bold text-blue-700 hover:text-blue-900 text-xs">
                       {lead.phone}
                     </a>
                   ) : (
                     "-"
                   )}
                 </td>
-                <td className="px-4 py-3">
-                  <p className="font-black text-[#171717]">{lead.assignedToName || "-"}</p>
+                <td className="px-2 py-2">
+                  <p className="font-bold text-[#171717] text-xs">{lead.assignedToName || "-"}</p>
                 </td>
-                <td className="px-4 py-3">
-                  <span className={`inline-block rounded px-2 py-1 text-xs font-black ${STATUS_BADGE_COLORS[lead.status] || "bg-gray-100 text-gray-700"}`}>
+                <td className="px-2 py-2">
+                  <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${STATUS_BADGE_COLORS[lead.status] || "bg-gray-100 text-gray-700"}`}>
                     {STATUS_DISPLAY_NAMES[lead.status] || lead.status}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-xs text-[#666]">
+                <td className="px-2 py-2 text-[10px] text-[#666]">
                   {lead.assignedAt ? new Date(lead.assignedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-"}
                 </td>
               </tr>
