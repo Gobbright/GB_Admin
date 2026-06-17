@@ -7,6 +7,7 @@ import { useLeadAssignment } from "./useLeadAssignment";
 
 const ASSIGN_WORK_TABS = [
   { id: "assignable", label: "Unassigned Leads", status: null },
+  { id: "assigned", label: "Assigned Work", status: "assigned" },
   { id: "meeting_scheduled", label: "Meeting Scheduled", status: "meeting_scheduled" },
   { id: "followup_pending", label: "Follow-up Pending", status: "followup_pending" },
   { id: "proposal_sent", label: "Proposal Sent", status: "proposal_sent" },
