@@ -4,6 +4,7 @@ import AssignLeadModal from "./AssignLeadModal";
 import LeadAssignmentTable from "./LeadAssignmentTable";
 import TodaysAssignmentsSection from "./TodaysAssignmentsSection";
 import AssignedWorkSection from "./AssignedWorkSection";
+import StatusUpdateModal from "./StatusUpdateModal";
 import { useLeadAssignment } from "./useLeadAssignment";
 
 const ASSIGN_WORK_TABS = [
@@ -24,6 +25,8 @@ export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
   const [selectedLead, setSelectedLead] = useState(null);
   const [viewingLead, setViewingLead] = useState(null);
   const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
+  const [statusUpdateOpen, setStatusUpdateOpen] = useState(false);
+  const [statusUpdateLead, setStatusUpdateLead] = useState(null);
 
   // Debug logging
   console.log("LeadAssignmentPage Debug:", {
@@ -234,6 +237,16 @@ export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
               <button
                 type="button"
                 onClick={() => {
+                  setStatusUpdateLead(viewingLead);
+                  setStatusUpdateOpen(true);
+                }}
+                className="rounded bg-blue-600 px-6 py-2 text-sm font-black text-white hover:bg-blue-700"
+              >
+                Update Status
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   setViewingLead(null);
                   handleAssignClick(viewingLead);
                 }}
@@ -245,6 +258,19 @@ export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
           </div>
         </div>
       ) : null}
+
+      <StatusUpdateModal
+        isOpen={statusUpdateOpen}
+        onClose={() => {
+          setStatusUpdateOpen(false);
+          setStatusUpdateLead(null);
+          setViewingLead(null);
+        }}
+        lead={statusUpdateLead}
+        onUpdate={() => {
+          window.dispatchEvent(new Event("gb-sales-work-updated"));
+        }}
+      />
     </div>
   );
 }
