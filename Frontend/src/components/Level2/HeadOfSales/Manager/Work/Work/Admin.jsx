@@ -3,6 +3,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import AllLeads from "./AllLeads";
 import Assign from "./Assign";
 import Target from "./Target";
+import WonLostPage from "../WonLostPage";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 const TABS = [
@@ -40,7 +41,7 @@ const PAGES = {
   assign: AllLeads,
   target: Target,
   "assign-work": Assign,
-  "won-lost": Assign,
+  "won-lost": WonLostPage,
   reports: Assign,
 };
 
