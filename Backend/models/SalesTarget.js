@@ -23,8 +23,22 @@ const SalesTargetSchema = new mongoose.Schema(
     },
     targetType: {
       type: String,
-      enum: ["Visits", "Converted", "Follow-ups", "Proposal Sent"],
-      default: "Converted",
+      enum: [
+        "visits",
+        "converted",
+        "followups",
+        "proposals",
+        "revenue",
+        "leads_qualified",
+        "customer_acquisition",
+        "retention",
+        // Old values for backward compatibility
+        "Visits",
+        "Converted",
+        "Follow-ups",
+        "Proposal Sent",
+      ],
+      default: "converted",
     },
     targetValue: {
       type: Number,
