@@ -5,12 +5,20 @@ import LeadAssignmentTable from "./LeadAssignmentTable";
 import { useLeadAssignment } from "./useLeadAssignment";
 
 export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
-  const { leads: allLeads, loading, assignLead, getAssignmentStatus } = useLeadAssignment();
-  const { filterLeads } = useLeadAssignment();
+  const { leads: allLeads, loading, assignLead, getAssignmentStatus, filterLeads } = useLeadAssignment();
   const leads = filterLeads(allLeads, statusFilter);
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState(null);
   const [viewingLead, setViewingLead] = useState(null);
+
+  // Debug logging
+  console.log("LeadAssignmentPage Debug:", {
+    statusFilter,
+    totalLoaded: allLeads.length,
+    filtered: leads.length,
+    loading,
+    statuses: allLeads.slice(0, 5).map(l => ({ name: l.leadName, status: l.status }))
+  });
 
   function handleAssignClick(lead) {
     setSelectedLead(lead);
@@ -34,8 +42,34 @@ export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
     }
   }
 
+  const pageTitle = {
+    assignable: "Assign Work",
+    meeting_scheduled: "Schedule Meeting",
+    followup_pending: "Follow-up Pending",
+    proposal_sent: "Proposal / Quotation Sent",
+    negotiation: "Negotiation",
+    won_lost: "Won / Lost",
+  }[statusFilter] || "Leads";
+
+  const pageDescription = {
+    assignable: "Leads ready to be assigned to sales team",
+    meeting_scheduled: "Leads with meetings scheduled",
+    followup_pending: "Leads waiting for follow-up",
+    proposal_sent: "Leads with proposals sent",
+    negotiation: "Leads in active negotiation",
+    won_lost: "Completed leads (won or lost)",
+  }[statusFilter] || "Lead management";
+
   return (
     <div className="min-h-screen bg-[#f7f7f7] p-4 sm:p-6">
+      {/* Page Header */}
+      <div className="mb-6 max-w-full">
+        <div className="rounded-t-lg border border-b-0 border-[#e8e8e8] bg-white px-4 py-4 sm:px-6">
+          <h1 className="text-2xl font-black text-[#171717]">{pageTitle}</h1>
+          <p className="mt-1 text-sm font-semibold text-[#666]">{pageDescription}</p>
+        </div>
+      </div>
+
       <div className="max-w-full">
         {loading ? (
           <div className="flex items-center justify-center py-12">
