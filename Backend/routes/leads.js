@@ -1533,6 +1533,79 @@ async function updateLead(req, res) {
 router.patch("/:id", updateLead);
 router.put("/:id", updateLead);
 
+// Bulk update leads - Update multiple leads with same status
+router.patch("/bulk/update-status", async (req, res) => {
+  try {
+    if (!isLeadManager(req)) {
+      return res.status(403).json({ success: false, message: "Only managers can bulk update leads." });
+    }
+    const { status, leadIds = [] } = req.body;
+    if (!status || !LEAD_STATUS_OPTIONS.includes(status)) {
+      return res.status(400).json({ success: false, message: LEAD_STATUS_MESSAGE });
+    }
+    if (!Array.isArray(leadIds) || leadIds.length === 0) {
+      return res.status(400).json({ success: false, message: "Please provide leadIds array." });
+    }
+    const actor = getCreatedBy(req).toUpperCase();
+    const updated = await Lead.updateMany(
+      { _id: { $in: leadIds } },
+      {
+        $set: {
+          status,
+          updatedAt: new Date(Date.now() + 5.5 * 60 * 60 * 1000),
+        },
+      }
+    );
+    res.json({
+      success: true,
+      message: `Updated ${updated.modifiedCount} leads to ${status}`,
+      updated: updated.modifiedCount,
+    });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message });
+  }
+});
+
+// Bulk delete leads - Delete multiple old leads
+router.post("/bulk/delete-old", async (req, res) => {
+  try {
+    if (!isLeadManager(req)) {
+      return res.status(403).json({ success: false, message: "Only managers can delete leads." });
+    }
+    const { leadIds = [], daysOld = 30 } = req.body;
+    let query = {};
+
+    if (leadIds.length > 0) {
+      query = { _id: { $in: leadIds } };
+    } else {
+      const cutoffDate = new Date();
+      cutoffDate.setDate(cutoffDate.getDate() - daysOld);
+      query = { createdAt: { $lt: cutoffDate } };
+    }
+
+    const leadsToDelete = await Lead.find(query).select("_id files");
+    if (leadsToDelete.length === 0) {
+      return res.json({ success: true, message: "No leads to delete", deleted: 0 });
+    }
+
+    const leadIdsToDelete = leadsToDelete.map((l) => l._id);
+    const deleted = await Lead.deleteMany({ _id: { $in: leadIdsToDelete } });
+
+    const fileIds = leadsToDelete.flatMap((l) => l.files || []);
+    if (fileIds.length > 0) {
+      await FileUpload.deleteMany({ _id: { $in: fileIds } });
+    }
+
+    res.json({
+      success: true,
+      message: `Deleted ${deleted.deletedCount} leads`,
+      deleted: deleted.deletedCount,
+    });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message });
+  }
+});
+
 // Delete lead
 router.delete("/:id", async (req, res) => {
   try {
