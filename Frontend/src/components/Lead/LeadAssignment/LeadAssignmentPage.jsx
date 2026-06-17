@@ -5,12 +5,23 @@ import LeadAssignmentTable from "./LeadAssignmentTable";
 import TodaysAssignmentsSection from "./TodaysAssignmentsSection";
 import { useLeadAssignment } from "./useLeadAssignment";
 
+const ASSIGN_WORK_TABS = [
+  { id: "assignable", label: "Unassigned Leads", status: null },
+  { id: "meeting_scheduled", label: "Meeting Scheduled", status: "meeting_scheduled" },
+  { id: "followup_pending", label: "Follow-up Pending", status: "followup_pending" },
+  { id: "proposal_sent", label: "Proposal Sent", status: "proposal_sent" },
+  { id: "negotiation", label: "Negotiation", status: "negotiation" },
+];
+
 export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
   const { leads: allLeads, loading, assignLead, getAssignmentStatus, filterLeads } = useLeadAssignment();
-  const leads = filterLeads(allLeads, statusFilter);
+  const [activeTab, setActiveTab] = useState(statusFilter);
+  const [selectedLeads, setSelectedLeads] = useState([]);
+  const leads = filterLeads(allLeads, activeTab);
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState(null);
   const [viewingLead, setViewingLead] = useState(null);
+  const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
 
   // Debug logging
   console.log("LeadAssignmentPage Debug:", {
@@ -69,10 +80,59 @@ export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
     completed: "Completed leads",
     report: "Lead updates moved to reports",
     won_lost: "Completed leads (won or lost)",
-  }[statusFilter] || "Lead management";
+  }[activeTab] || "Lead management";
+
+  function handleSelectLead(lead, selected) {
+    if (selected) {
+      setSelectedLeads([...selectedLeads, lead]);
+    } else {
+      setSelectedLeads(selectedLeads.filter(l => l._id !== lead._id));
+    }
+  }
+
+  function handleSelectAll(selected) {
+    if (selected) {
+      setSelectedLeads(leads);
+    } else {
+      setSelectedLeads([]);
+    }
+  }
+
+  function handleBulkOrSingleAssign(leadsToAssign) {
+    if (Array.isArray(leadsToAssign) && leadsToAssign.length > 1) {
+      setSelectedLead(leadsToAssign);
+      setBulkAssignOpen(true);
+    } else {
+      const lead = Array.isArray(leadsToAssign) ? leadsToAssign[0] : leadsToAssign;
+      setSelectedLead(lead);
+      setAssignModalOpen(true);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#f7f7f7] p-4 sm:p-6">
+      {/* Tabs */}
+      <div className="mb-4 border-b border-[#e8e8e8] bg-white">
+        <div className="flex gap-1 overflow-x-auto px-4 sm:px-6">
+          {ASSIGN_WORK_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => {
+                setActiveTab(tab.id);
+                setSelectedLeads([]);
+              }}
+              className={`-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold transition-colors ${
+                activeTab === tab.id
+                  ? "border-[#e32028] text-[#e32028]"
+                  : "border-transparent text-[#777] hover:text-[#171717]"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Page Header */}
       <div className="mb-6">
         <div className="rounded-t-lg border border-b-0 border-[#e8e8e8] bg-white px-6 py-4 sm:px-8">
@@ -90,13 +150,16 @@ export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
           <LeadAssignmentTable
             leads={leads}
             onViewClick={setViewingLead}
-            onAssignClick={handleAssignClick}
+            onAssignClick={handleBulkOrSingleAssign}
             getAssignmentStatus={getAssignmentStatus}
+            selectedLeads={selectedLeads}
+            onSelectLead={handleSelectLead}
+            onSelectAll={handleSelectAll}
           />
         )}
       </div>
 
-      {statusFilter === "assignable" && (
+      {activeTab === "assignable" && (
         <div className="mt-8">
           <div className="mb-4 rounded-t-lg border border-b-0 border-[#e8e8e8] bg-white px-6 py-4 sm:px-8">
             <h2 className="text-xl font-black text-[#171717]">Today's Assigned Work</h2>
