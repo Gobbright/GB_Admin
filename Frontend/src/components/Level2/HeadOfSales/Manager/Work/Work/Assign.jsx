@@ -45,7 +45,7 @@ function AssignLeadModal({ isOpen, onClose, lead, onAssign }) {
         },
         body: JSON.stringify({
           title: `Lead: ${lead.companyName || lead.leadName}`,
-          description: `Lead Assignment\n\nCompany: ${lead.companyName}\nContact: ${lead.phone}\nLocation: ${lead.city || "-"}\nRequirements: ${lead.requirementDetails || "-"}\nMeeting Date: ${lead.requiredMeetingDate || "-"}\nFollowUp: ${lead.lastFollowUpNote || "-"}\nStage: ${lead.followUpStage || 0}\n\nManager Notes: ${notes}`,
+          description: `Lead Assignment\n\nCompany: ${lead.companyName}\nContact: ${lead.phone}\nLocation: ${lead.city || "-"}\nRequirements: ${lead.requirementDetails || "-"}\nMeeting Date: ${lead.requiredMeetingDate || "-"}\nFollowUp: ${lead.lastFollowUpNote || "-"}\n\nManager Notes: ${notes}`,
           assignedTo: selectedEmployee.id,
           priority: "high",
           dueDate: new Date().toISOString().split("T")[0],
@@ -185,7 +185,6 @@ export default function Assign() {
   const [leads, setLeads] = useState([]);
   const [workItems, setWorkItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [stageFilter, setStageFilter] = useState("all");
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState(null);
 
@@ -211,17 +210,6 @@ export default function Assign() {
     }
   }
 
-  const getFilteredLeads = () => {
-    let filtered = leads.filter(l => l.status !== "lost" && l.status !== "closed");
-
-    if (stageFilter !== "all") {
-      const stageMap = { schedule: 1, meeting: 2, negotiation: 3, proposal: 4 };
-      filtered = filtered.filter(l => l.followUpStage === stageMap[stageFilter]);
-    }
-
-    return filtered;
-  };
-
   const getAssignmentStatus = (leadId) => {
     const work = workItems.find(w => w.leadId === leadId);
     if (!work) return { status: "Unassigned", assignedTo: "-" };
@@ -231,14 +219,7 @@ export default function Assign() {
     };
   };
 
-  const stageNames = {
-    1: "Schedule",
-    2: "Meeting",
-    3: "Negotiation",
-    4: "Proposal",
-  };
-
-  const filteredLeads = getFilteredLeads();
+  const filteredLeads = leads.filter(l => l.status !== "lost" && l.status !== "closed");
 
   const handleAssignClick = (lead) => {
     setSelectedLead(lead);
@@ -249,36 +230,6 @@ export default function Assign() {
     <div className="min-h-screen bg-white p-4 sm:p-6">
       <div className="max-w-full">
         <h1 className="text-2xl font-black text-[#171717] mb-6">Lead Assignment</h1>
-
-        {/* Stage Filter Tabs */}
-        <div className="mb-6 flex gap-2 flex-wrap">
-          <button
-            onClick={() => setStageFilter("all")}
-            className={`px-4 py-2 rounded-lg font-black text-sm transition-all ${
-              stageFilter === "all"
-                ? "bg-[#171717] text-white"
-                : "bg-[#f0f0f0] text-[#555] hover:bg-[#e0e0e0]"
-            }`}
-          >
-            All ({leads.filter(l => l.status !== "lost" && l.status !== "closed").length})
-          </button>
-          {["schedule", "meeting", "negotiation", "proposal"].map((stage) => {
-            const count = leads.filter(l => l.followUpStage === (["schedule", "meeting", "negotiation", "proposal"].indexOf(stage) + 1) && l.status !== "lost" && l.status !== "closed").length;
-            return (
-              <button
-                key={stage}
-                onClick={() => setStageFilter(stage)}
-                className={`px-4 py-2 rounded-lg font-black text-sm transition-all capitalize ${
-                  stageFilter === stage
-                    ? "bg-blue-600 text-white"
-                    : "bg-blue-100 text-blue-700 hover:bg-blue-200"
-                }`}
-              >
-                {stage} ({count})
-              </button>
-            );
-          })}
-        </div>
 
         {/* Leads Table */}
         {loading ? (
@@ -303,7 +254,6 @@ export default function Assign() {
                     <th className="px-4 py-3 text-left font-black text-[#555]">Number</th>
                     <th className="px-4 py-3 text-left font-black text-[#555]">Company</th>
                     <th className="px-4 py-3 text-left font-black text-[#555]">Location</th>
-                    <th className="px-4 py-3 text-left font-black text-[#555]">Stage</th>
                     <th className="px-4 py-3 text-left font-black text-[#555]">Status</th>
                     <th className="px-4 py-3 text-left font-black text-[#555]">Assigned To</th>
                     <th className="px-4 py-3 text-center font-black text-[#555]">Action</th>
@@ -327,11 +277,6 @@ export default function Assign() {
                         </td>
                         <td className="px-4 py-3 text-[#666]">{lead.companyName || "-"}</td>
                         <td className="px-4 py-3 text-[#666]">{lead.city || "-"}</td>
-                        <td className="px-4 py-3">
-                          <span className="inline-block bg-blue-100 text-blue-700 px-2 py-1 rounded text-xs font-black">
-                            {stageNames[lead.followUpStage] || "Lead"}
-                          </span>
-                        </td>
                         <td className="px-4 py-3">
                           <span className={`inline-block px-2 py-1 rounded text-xs font-black ${
                             assignStatus.status.includes("Completed")
