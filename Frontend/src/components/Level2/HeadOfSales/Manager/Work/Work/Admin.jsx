@@ -99,13 +99,13 @@ export default function SalesTeamAdminLayout({ activePage = "assign" }) {
   }, [activePage]);
 
   const counts = useMemo(() => ({
-    total: leads.length,
-    unassigned: leads.filter((lead) => !lead.assignedTo).length,
-    assigned: leads.filter((lead) => lead.workStatus === "assigned").length,
-    scheduleMeeting: leads.filter((lead) => (lead.nextMeetingDate && lead.status === "contacted") || lead.status === "qualified").length,
+    total: leads.filter((lead) => lead.status !== "converted" && lead.status !== "lost").length,
+    unassigned: leads.filter((lead) => !lead.assignedTo && lead.status !== "converted" && lead.status !== "lost").length,
+    assigned: leads.filter((lead) => lead.assignedTo && lead.status !== "converted" && lead.status !== "lost").length,
+    scheduleMeeting: leads.filter((lead) => lead.status === "meeting_scheduled").length,
     negotiation: leads.filter((lead) => lead.status === "negotiation").length,
-    proposal: leads.filter((lead) => lead.status === "proposal" || lead.status === "quotation" || lead.status === "negotiation").length,
-    wonLost: leads.filter((lead) => lead.status === "closed" || lead.status === "won" || lead.status === "lost").length,
+    proposal: leads.filter((lead) => lead.status === "proposal_sent").length,
+    wonLost: leads.filter((lead) => lead.status === "converted" || lead.status === "lost").length,
   }), [leads]);
 
   return (

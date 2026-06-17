@@ -26,31 +26,18 @@ export async function fetchLeads() {
   }
 }
 
-export async function fetchManagerWork() {
-  try {
-    const res = await fetch(`${API_BASE}/work/manager/assigned`, { headers: authHeaders() });
-    return await res.json();
-  } catch (error) {
-    console.error("Error fetching manager work:", error);
-    throw error;
-  }
-}
-
 export async function assignLead(lead, employeeId, notes) {
   try {
-    const res = await fetch(`${API_BASE}/work/assign`, {
+    const res = await fetch(`${API_BASE}/leads/assign`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         ...authHeaders(),
       },
       body: JSON.stringify({
-        title: `Lead: ${lead.companyName || lead.leadName}`,
-        description: `Lead Assignment\n\nCompany: ${lead.companyName}\nContact: ${lead.phone}\nLocation: ${lead.city || "-"}\nRequirements: ${lead.requirementDetails || "-"}\nMeeting Date: ${lead.requiredMeetingDate || "-"}\nFollowUp: ${lead.lastFollowUpNote || "-"}\n\nManager Notes: ${notes}`,
+        leadIds: [lead._id],
         assignedTo: employeeId,
-        priority: "high",
-        dueDate: new Date().toISOString().split("T")[0],
-        leadId: lead._id,
+        notes,
       }),
     });
     return await res.json();

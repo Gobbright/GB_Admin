@@ -5,16 +5,17 @@ const isOpen = (lead) => !isConverted(lead) && !isLost(lead);
 
 export function filterLeads(leads, statusFilter) {
   return leads.filter((lead) => {
-    if (statusFilter === "assignable") return isOpen(lead);
+    if (statusFilter === "assignable") return isOpen(lead) && isAssigned(lead);
     if (statusFilter === "all") return isOpen(lead);
     if (statusFilter === "assigned") return isOpen(lead) && isAssigned(lead);
     if (statusFilter === "unassigned") return isOpen(lead) && !isAssigned(lead);
-    if (statusFilter === "schedule") return isOpen(lead) && lead.status === "meeting_scheduled";
-    if (statusFilter === "followup") return isOpen(lead) && lead.status === "followup_pending";
-    if (statusFilter === "proposal") return isOpen(lead) && lead.status === "proposal_sent";
-    if (statusFilter === "negotiation") return isOpen(lead) && lead.status === "negotiation";
+    if (statusFilter === "meeting_scheduled") return lead.status === "meeting_scheduled";
+    if (statusFilter === "followup_pending") return lead.status === "followup_pending";
+    if (statusFilter === "proposal_sent") return lead.status === "proposal_sent";
+    if (statusFilter === "negotiation") return lead.status === "negotiation";
     if (statusFilter === "completed" || statusFilter === "won" || statusFilter === "converted") return isConverted(lead);
     if (statusFilter === "lost") return isLost(lead);
+    if (statusFilter === "won_lost") return isConverted(lead) || isLost(lead);
     return true;
   });
 }

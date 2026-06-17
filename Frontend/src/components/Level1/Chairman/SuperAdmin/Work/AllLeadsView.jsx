@@ -25,11 +25,11 @@ function formatDate(value) {
 }
 
 const statusColors = {
-  new: "bg-blue-100 text-blue-700",
-  contacted: "bg-purple-100 text-purple-700",
-  qualified: "bg-amber-100 text-amber-700",
-  negotiation: "bg-orange-100 text-orange-700",
-  closed: "bg-green-100 text-green-700",
+  meeting_scheduled: "bg-cyan-100 text-cyan-700",
+  followup_pending: "bg-purple-100 text-purple-700",
+  proposal_sent: "bg-orange-100 text-orange-700",
+  negotiation: "bg-amber-100 text-amber-700",
+  converted: "bg-green-100 text-green-700",
   lost: "bg-red-100 text-red-700",
 };
 
