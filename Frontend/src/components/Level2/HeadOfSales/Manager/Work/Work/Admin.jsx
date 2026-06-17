@@ -68,39 +68,68 @@ export default function SalesTeamAdminLayout({ activePage = "assign" }) {
   const location = useLocation();
   const ActivePage = PAGES[activePage] || Assign;
   const [leads, setLeads] = useState([]);
+  const [lastFetch, setLastFetch] = useState(0);
   const workBasePath = location.pathname.includes("/work/")
     ? location.pathname.split("/work/")[0] + "/work"
     : location.pathname.replace(/\/$/, "");
 
   useEffect(() => {
     let alive = true;
+    let timeout = null;
+
     function loadCounts() {
-      fetch(`${API}/leads`, { headers: authHeaders() })
+      const now = Date.now();
+      if (now - lastFetch < 5000) return;
+
+      setLastFetch(now);
+      const controller = new AbortController();
+
+      fetch(`${API}/leads`, {
+        headers: authHeaders(),
+        signal: controller.signal
+      })
         .then((response) => response.json())
         .then((data) => {
-          if (alive && data.success) setLeads(data.leads || []);
+          if (alive && data.success) {
+            setLeads(data.leads || []);
+          }
         })
-        .catch(() => {
-          if (alive) setLeads([]);
+        .catch((err) => {
+          if (err.name !== 'AbortError' && alive) {
+            setLeads([]);
+          }
         });
+
+      return () => controller.abort();
     }
+
     loadCounts();
-    window.addEventListener("gb-sales-work-updated", loadCounts);
+    const handleUpdate = () => {
+      timeout = setTimeout(loadCounts, 100);
+    };
+
+    window.addEventListener("gb-sales-work-updated", handleUpdate);
     return () => {
       alive = false;
-      window.removeEventListener("gb-sales-work-updated", loadCounts);
+      clearTimeout(timeout);
+      window.removeEventListener("gb-sales-work-updated", handleUpdate);
     };
-  }, [activePage]);
+  }, [lastFetch]);
 
-  const counts = useMemo(() => ({
-    total: leads.filter((lead) => !["converted", "closed", "lost"].includes(String(lead.status || "").toLowerCase()) && lead.workStatus !== "completed").length,
-    unassigned: leads.filter((lead) => !lead.assignedTo && !["converted", "closed", "lost"].includes(String(lead.status || "").toLowerCase()) && lead.workStatus !== "completed").length,
-    assigned: leads.filter((lead) => lead.assignedTo && !["converted", "closed", "lost"].includes(String(lead.status || "").toLowerCase()) && lead.workStatus !== "completed").length,
-    scheduleMeeting: leads.filter((lead) => ["meeting_scheduled", "contacted", "qualified", "new", ""].includes(String(lead.status || "").toLowerCase())).length,
-    negotiation: leads.filter((lead) => String(lead.status || "").toLowerCase() === "negotiation").length,
-    proposal: leads.filter((lead) => String(lead.status || "").toLowerCase() === "proposal_sent").length,
-    wonLost: leads.filter((lead) => ["converted", "closed", "lost"].includes(String(lead.status || "").toLowerCase()) || lead.workStatus === "completed").length,
-  }), [leads]);
+  const counts = useMemo(() => {
+    const isNotCompleted = (lead) => !["converted", "closed", "lost"].includes(String(lead.status || "").toLowerCase()) && lead.workStatus !== "completed";
+    const isCompleted = (lead) => ["converted", "closed", "lost"].includes(String(lead.status || "").toLowerCase()) || lead.workStatus === "completed";
+
+    return {
+      total: leads.filter(isNotCompleted).length,
+      unassigned: leads.filter((lead) => !lead.assignedTo && isNotCompleted(lead)).length,
+      assigned: leads.filter((lead) => lead.assignedTo && isNotCompleted(lead)).length,
+      scheduleMeeting: leads.filter((lead) => ["meeting_scheduled", "contacted", "qualified", "new", ""].includes(String(lead.status || "").toLowerCase())).length,
+      negotiation: leads.filter((lead) => String(lead.status || "").toLowerCase() === "negotiation").length,
+      proposal: leads.filter((lead) => String(lead.status || "").toLowerCase() === "proposal_sent").length,
+      wonLost: leads.filter(isCompleted).length,
+    };
+  }, [leads]);
 
   return (
     <div className="min-h-full bg-[#f7f7f7] text-[#171717]">
