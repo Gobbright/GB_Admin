@@ -1,6 +1,6 @@
 import LeadAssignmentPage from "../../../../../Lead/LeadAssignment/LeadAssignmentPage";
 
-export default function Assign({ view }) {
+export default function Assign({ view = "assign-work" }) {
   const statusFilters = {
     "assign-work": "assignable",
     "schedule-meeting": "meeting_scheduled",
@@ -14,7 +14,7 @@ export default function Assign({ view }) {
     "completed-work": "completed",
     reports: "report",
   };
-  const statusFilter = statusFilters[view] || "assignable";
+  const statusFilter = statusFilters[view || "assign-work"] || "assignable";
 
   return <LeadAssignmentPage statusFilter={statusFilter} />;
 }

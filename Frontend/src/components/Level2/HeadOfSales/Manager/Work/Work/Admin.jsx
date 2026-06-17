@@ -65,9 +65,9 @@ function authHeaders() {
   };
 }
 
-export default function SalesTeamAdminLayout({ activePage = "assign" }) {
+export default function SalesTeamAdminLayout({ activePage = "assign-work" }) {
   const location = useLocation();
-  const ActivePage = PAGES[activePage] || Assign;
+  const ActivePage = PAGES[activePage] || PAGES["assign-work"] || Assign;
   const [leads, setLeads] = useState([]);
   const [lastFetch, setLastFetch] = useState(0);
   const workBasePath = location.pathname.includes("/work/")
