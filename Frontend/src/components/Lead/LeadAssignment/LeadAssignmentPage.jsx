@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { showErrorToast, showSuccessToast } from "../../Shared/UI/Toast";
 import AssignLeadModal from "./AssignLeadModal";
 import LeadAssignmentTable from "./LeadAssignmentTable";
@@ -114,6 +114,17 @@ export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
     }
   }
 
+  const tabCounts = useMemo(() => {
+    return {
+      assignable: filterLeads(allLeads, "assignable").length,
+      assigned: filterLeads(allLeads, "assigned").length,
+      meeting_scheduled: filterLeads(allLeads, "meeting_scheduled").length,
+      followup_pending: filterLeads(allLeads, "followup_pending").length,
+      proposal_sent: filterLeads(allLeads, "proposal_sent").length,
+      negotiation: filterLeads(allLeads, "negotiation").length,
+    };
+  }, [allLeads, filterLeads]);
+
   return (
     <div className="min-h-screen bg-[#f7f7f7] p-4 sm:p-6">
       {/* Tabs */}
@@ -126,13 +137,20 @@ export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
                 setActiveTab(tab.id);
                 setSelectedLeads([]);
               }}
-              className={`-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold transition-colors ${
+              className={`-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold transition-colors flex items-center gap-2 ${
                 activeTab === tab.id
                   ? "border-[#e32028] text-[#e32028]"
                   : "border-transparent text-[#777] hover:text-[#171717]"
               }`}
             >
-              {tab.label}
+              <span>{tab.label}</span>
+              <span className={`inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
+                activeTab === tab.id
+                  ? "bg-[#e32028] text-white"
+                  : "bg-[#f0f0f0] text-[#666]"
+              }`}>
+                {tabCounts[tab.id] || 0}
+              </span>
             </button>
           ))}
         </div>

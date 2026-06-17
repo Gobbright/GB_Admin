@@ -58,23 +58,37 @@ export default function WonLostPage() {
         <div className="flex gap-1 px-4 sm:px-6">
           <button
             onClick={() => setActiveTab("won")}
-            className={`-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold transition-colors ${
+            className={`-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold transition-colors flex items-center gap-2 ${
               activeTab === "won"
                 ? "border-[#22c55e] text-[#22c55e]"
                 : "border-transparent text-[#777] hover:text-[#171717]"
             }`}
           >
-            Won / Converted ({wonLeads.length})
+            <span>Won / Converted</span>
+            <span className={`inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
+              activeTab === "won"
+                ? "bg-[#22c55e] text-white"
+                : "bg-[#f0f0f0] text-[#666]"
+            }`}>
+              {wonLeads.length}
+            </span>
           </button>
           <button
             onClick={() => setActiveTab("lost")}
-            className={`-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold transition-colors ${
+            className={`-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-bold transition-colors flex items-center gap-2 ${
               activeTab === "lost"
                 ? "border-[#ef4444] text-[#ef4444]"
                 : "border-transparent text-[#777] hover:text-[#171717]"
             }`}
           >
-            Lost / Not Interested ({lostLeads.length})
+            <span>Lost / Not Interested</span>
+            <span className={`inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
+              activeTab === "lost"
+                ? "bg-[#ef4444] text-white"
+                : "bg-[#f0f0f0] text-[#666]"
+            }`}>
+              {lostLeads.length}
+            </span>
           </button>
         </div>
       </div>
