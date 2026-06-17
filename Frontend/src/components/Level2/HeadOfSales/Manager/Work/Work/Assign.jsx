@@ -7,6 +7,12 @@ export default function Assign({ view }) {
     "negotiation": "negotiation",
     "proposal": "proposal_sent",
     "won-lost": "won_lost",
+    "assigned-work": "assigned",
+    "process-work": "in_process",
+    "follow-up": "followup_pending",
+    "pending-work": "pending",
+    "completed-work": "completed",
+    reports: "report",
   };
   const statusFilter = statusFilters[view] || "assignable";
 

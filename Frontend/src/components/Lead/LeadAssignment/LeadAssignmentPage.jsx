@@ -49,6 +49,11 @@ export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
     followup_pending: "Follow-up Pending",
     proposal_sent: "Proposal / Quotation Sent",
     negotiation: "Negotiation",
+    assigned: "Assigned Work",
+    in_process: "Process Work",
+    pending: "Pending Work",
+    completed: "Completed Work",
+    report: "Reports",
     won_lost: "Won / Lost",
   }[statusFilter] || "Leads";
 
@@ -58,6 +63,11 @@ export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
     followup_pending: "Leads waiting for follow-up",
     proposal_sent: "Leads with proposals sent",
     negotiation: "Leads in active negotiation",
+    assigned: "Leads assigned to sales team members",
+    in_process: "Leads currently in process",
+    pending: "Leads marked pending",
+    completed: "Completed leads",
+    report: "Lead updates moved to reports",
     won_lost: "Completed leads (won or lost)",
   }[statusFilter] || "Lead management";
 

@@ -1227,6 +1227,7 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
               emptyText="No yesterday pending assigned work."
               onView={setViewingLead}
               onEdit={openEdit}
+              showActions={false}
             />
             <TodayWorkSection
               title="Tomorrow Follow Up Work"
