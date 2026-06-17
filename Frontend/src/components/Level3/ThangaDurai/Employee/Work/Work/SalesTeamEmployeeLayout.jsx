@@ -138,7 +138,7 @@ function cityAreaText(lead) {
 }
 
 function isIncompleteWork(lead) {
-  return lead.status !== "closed" && lead.status !== "lost" && lead.workStatus !== "completed";
+  return lead.status !== "converted" && lead.status !== "lost" && lead.workStatus !== "completed";
 }
 
 function uniqueLeads(leads) {
@@ -250,9 +250,9 @@ function exportLeadsPdf(leads, title) {
     return counts;
   }, {});
   const statusTone = (status) => {
-    if (status === "closed") return "won";
+    if (status === "converted") return "won";
     if (status === "lost") return "lost";
-    if (status === "negotiation" || status === "qualified") return "warm";
+    if (status === "negotiation" || status === "proposal_sent") return "warm";
     return "cool";
   };
   const rows = leads.map((lead) => `
@@ -361,9 +361,9 @@ function exportLeadSectionsPdf(sections, title) {
 }
 
 function statusClass(status) {
-  if (status === "completed" || status === "closed") return "bg-emerald-100 text-emerald-700";
+  if (status === "completed" || status === "converted") return "bg-emerald-100 text-emerald-700";
   if (status === "pending" || status === "negotiation") return "bg-amber-100 text-amber-800";
-  if (status === "in_process" || status === "contacted" || status === "qualified") return "bg-blue-100 text-blue-700";
+  if (["in_process", "followup_pending", "proposal_sent", "meeting_scheduled"].includes(status)) return "bg-blue-100 text-blue-700";
   if (status === "lost") return "bg-red-100 text-red-700";
   return "bg-zinc-100 text-zinc-700";
 }
@@ -390,7 +390,7 @@ function currentMonthTarget() {
 }
 
 function outcomeNoteLabel(lead) {
-  if (lead?.status === "closed") return "Close Won Notes";
+  if (lead?.status === "converted") return "Close Won Notes";
   if (lead?.status === "lost") return "Close Lost Notes";
   return "Follow-up Notes";
 }
@@ -419,8 +419,8 @@ function LeadRows({ leads, emptyText, onEdit, onView, onMove, onFollowUp, moving
                 Follow-up {lead.followUpStage || 1}/5: {lead.lastFollowUpNote || "No note"}
               </p>
             ) : null}
-            {(lead.status === "closed" || lead.status === "lost") ? (
-              <div className={`mt-2 rounded px-2 py-2 text-xs font-bold ${lead.status === "closed" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
+            {(lead.status === "converted" || lead.status === "lost") ? (
+              <div className={`mt-2 rounded px-2 py-2 text-xs font-bold ${lead.status === "converted" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
                 <p>{outcomeNoteLabel(lead)}</p>
                 <p className="mt-1 font-semibold text-gray-700">{lead.lastFollowUpNote || lead.meetingNotes || "No notes added."}</p>
               </div>
@@ -476,8 +476,8 @@ function LeadRows({ leads, emptyText, onEdit, onView, onMove, onFollowUp, moving
               </td>
               <td className="px-4 py-3"><span className={`rounded px-2 py-1 text-xs font-bold ${statusClass(lead.status)}`}>{lead.status || "new"}</span></td>
               <td className="max-w-xs px-4 py-3">
-                <p className={`font-bold ${lead.status === "closed" ? "text-emerald-700" : lead.status === "lost" ? "text-red-700" : "text-violet-700"}`}>
-                  {lead.status === "closed" || lead.status === "lost" ? outcomeNoteLabel(lead) : lead.followUpStage ? `${lead.followUpStage}/5` : "-"}
+                <p className={`font-bold ${lead.status === "converted" ? "text-emerald-700" : lead.status === "lost" ? "text-red-700" : "text-violet-700"}`}>
+                  {lead.status === "converted" || lead.status === "lost" ? outcomeNoteLabel(lead) : lead.followUpStage ? `${lead.followUpStage}/5` : "-"}
                 </p>
                 <p className="truncate text-xs text-gray-500">{lead.lastFollowUpNote || "-"}</p>
               </td>
@@ -761,12 +761,12 @@ function EditField({ label, children, className = "" }) {
 }
 
 function nextFollowUpStage(lead = {}) {
-  if (lead.status === "closed" || lead.status === "lost") return 0;
+  if (lead.status === "converted" || lead.status === "lost") return 0;
   return Math.min(3, Math.max(1, Number(lead.followUpStage || 0) + 1));
 }
 
 function statusActionFromLead(lead) {
-  if (lead.status === "closed") return "close_won";
+  if (lead.status === "converted") return "close_won";
   if (lead.status === "lost") return "close_lost";
   const stage = nextFollowUpStage(lead);
   return stage ? `follow_up_${stage}` : "close_won";
@@ -831,7 +831,7 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
     meetingNotes: "",
     lastFollowUpNote: "",
     statusAction: "follow_up_1",
-    status: "new",
+    status: "meeting_scheduled",
     workStatus: "assigned",
     followUpStage: 0,
   });
@@ -872,7 +872,7 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
   async function moveLead(lead, workStatus) {
     if (movingLeadAction) return;
     const payload = {
-      status: workStatus === "completed" ? "closed" : lead.status === "new" && workStatus === "in_process" ? "contacted" : lead.status,
+      status: workStatus === "completed" ? "converted" : lead.status || "meeting_scheduled",
       workStatus,
     };
     try {
@@ -907,7 +907,7 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
           workStatus: "follow_up",
           followUpStage,
           lastFollowUpNote: note.trim(),
-          status: lead.status === "new" ? "contacted" : lead.status,
+          status: "followup_pending",
         }),
       }));
       setLeads((current) => current.map((item) => item._id === data.lead._id ? data.lead : item));
@@ -939,7 +939,7 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
       meetingNotes: lead.meetingNotes || "",
       lastFollowUpNote: "",
       statusAction: statusActionFromLead(lead),
-      status: lead.status || "new",
+      status: lead.status || "meeting_scheduled",
       workStatus: lead.workStatus || "assigned",
       followUpStage: lead.followUpStage || 0,
     });
@@ -963,10 +963,10 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
     }
     const followUpStage = Number(action.match(/[1-3]/)?.[0] || editForm.followUpStage || 1);
     const actionPayload = action === "close_won"
-      ? { status: "closed", workStatus: "completed", followUpStage: 0 }
+      ? { status: "converted", workStatus: "report", followUpStage: 0 }
       : action === "close_lost"
-        ? { status: "lost", workStatus: editForm.workStatus || "follow_up", followUpStage: 0 }
-        : { status: "contacted", workStatus: "follow_up", followUpStage };
+        ? { status: "lost", workStatus: "report", followUpStage: 0 }
+        : { status: "followup_pending", workStatus: "report", followUpStage };
     try {
       setSavingEdit(true);
       const payload = {
@@ -985,7 +985,7 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
       }));
       setLeads((current) => current.map((item) => item._id === data.lead._id ? data.lead : item));
       setEditingLead(null);
-      showSuccessToast("Lead details updated.");
+      showSuccessToast("Lead details saved and moved to report.");
     } catch (error) {
       showErrorToast(error.message);
     } finally {
@@ -1054,9 +1054,9 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
     return isIncompleteWork(lead) && key && key < todayKey;
   });
   const pendingWork = uniqueLeads([
-    ...managerAssignedLeads.filter((lead) => lead.workStatus === "pending" && lead.status !== "lost" && lead.status !== "closed"),
+    ...managerAssignedLeads.filter((lead) => lead.workStatus === "pending" && lead.status !== "lost" && lead.status !== "converted"),
     ...overdueWork,
-  ]).filter((lead) => lead.status !== "lost" && lead.status !== "closed");
+  ]).filter((lead) => lead.status !== "lost" && lead.status !== "converted");
   const todayUpdatedWork = managerAssignedLeads.filter((lead) => {
     const updatedKey = dateKey(lead.lastFollowUpAt || lead.completedAt || lead.updatedAt);
     return updatedKey === todayKey && lead.workStatus !== "assigned";
@@ -1108,7 +1108,7 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
     { title: "Yesterday Work", leads: yesterdayAssignedWork },
     { title: "Tomorrow Follow Up Work", leads: followUpTomorrowWork },
   ];
-  const closeWonWork = managerAssignedLeads.filter((lead) => lead.status === "closed");
+  const closeWonWork = managerAssignedLeads.filter((lead) => lead.status === "converted");
   const closeLostWork = managerAssignedLeads.filter((lead) => lead.status === "lost");
   const negotiationWork = managerAssignedLeads.filter((lead) => lead.status === "negotiation" || lead.leadStatusValue === "negotiation");
   const activeTargets = targets.filter((target) => (
@@ -1536,8 +1536,8 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
                         ...current,
                         statusAction: action,
                         followUpStage: stage,
-                        status: action === "close_won" ? "closed" : action === "close_lost" ? "lost" : "contacted",
-                        workStatus: action === "close_won" ? "completed" : action === "close_lost" ? current.workStatus : "follow_up",
+                        status: action === "close_won" ? "converted" : action === "close_lost" ? "lost" : "followup_pending",
+                        workStatus: "report",
                       }));
                     }}
                       className={editFieldClass}
