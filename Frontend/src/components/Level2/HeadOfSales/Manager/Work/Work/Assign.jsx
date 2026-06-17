@@ -59,7 +59,7 @@ function AssignLeadModal({ isOpen, onClose, lead, onAssign }) {
 
       const data = await res.json();
       if (data.success) {
-        showSuccessToast(`Assigned to ${selectedEmployee.name}!`);
+        showSuccessToast(`✓ Assigned to ${selectedEmployee.name}`);
         setSelectedEmployee(null);
         setNotes("");
         onClose();
@@ -148,6 +148,7 @@ function AssignLeadModal({ isOpen, onClose, lead, onAssign }) {
 export default function Assign() {
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState("all"); // all, assigned, won, lost
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState(null);
 
@@ -160,9 +161,7 @@ export default function Assign() {
     try {
       const res = await fetch(`${API}/leads`, { headers: authHeaders() });
       const data = await res.json();
-      // Filter only "new" leads
-      const newLeads = (data.leads || []).filter(l => l.status === "new");
-      setLeads(newLeads);
+      setLeads(data.leads || []);
     } catch (error) {
       console.error("Error loading leads:", error);
       showErrorToast("Failed to load leads");
@@ -171,15 +170,81 @@ export default function Assign() {
     }
   }
 
+  const getFilteredLeads = () => {
+    switch (activeTab) {
+      case "won":
+        return leads.filter(l => l.status === "closed");
+      case "lost":
+        return leads.filter(l => l.status === "lost");
+      case "assigned":
+        return leads.filter(l => l.status !== "lost" && l.status !== "closed");
+      default: // all
+        return leads;
+    }
+  };
+
+  const filteredLeads = getFilteredLeads();
+
+  const getStatusBadge = (status) => {
+    if (status === "closed") return <span className="inline-flex px-2 py-0.5 rounded text-xs font-black bg-green-100 text-green-700">✅ won</span>;
+    if (status === "lost") return <span className="inline-flex px-2 py-0.5 rounded text-xs font-black bg-red-100 text-red-700">❌ lost</span>;
+    return <span className="inline-flex px-2 py-0.5 rounded text-xs font-black bg-blue-100 text-blue-700">📋 {status}</span>;
+  };
+
   return (
     <div className="min-h-screen bg-white p-4 sm:p-6">
+      {/* Tabs */}
+      <div className="mb-4 flex gap-2 flex-wrap">
+        <button
+          onClick={() => setActiveTab("all")}
+          className={`px-3 py-1.5 rounded text-xs font-black transition-all ${
+            activeTab === "all"
+              ? "bg-[#171717] text-white"
+              : "bg-[#f0f0f0] text-[#555] hover:bg-[#e0e0e0]"
+          }`}
+        >
+          All ({leads.length})
+        </button>
+        <button
+          onClick={() => setActiveTab("assigned")}
+          className={`px-3 py-1.5 rounded text-xs font-black transition-all ${
+            activeTab === "assigned"
+              ? "bg-[#171717] text-white"
+              : "bg-[#f0f0f0] text-[#555] hover:bg-[#e0e0e0]"
+          }`}
+        >
+          Assigned ({leads.filter(l => l.status !== "lost" && l.status !== "closed").length})
+        </button>
+        <button
+          onClick={() => setActiveTab("won")}
+          className={`px-3 py-1.5 rounded text-xs font-black transition-all ${
+            activeTab === "won"
+              ? "bg-green-600 text-white"
+              : "bg-green-100 text-green-700 hover:bg-green-200"
+          }`}
+        >
+          Won ({leads.filter(l => l.status === "closed").length})
+        </button>
+        <button
+          onClick={() => setActiveTab("lost")}
+          className={`px-3 py-1.5 rounded text-xs font-black transition-all ${
+            activeTab === "lost"
+              ? "bg-red-600 text-white"
+              : "bg-red-100 text-red-700 hover:bg-red-200"
+          }`}
+        >
+          Lost ({leads.filter(l => l.status === "lost").length})
+        </button>
+      </div>
+
+      {/* Table */}
       {loading ? (
         <div className="flex justify-center items-center py-12">
           <div className="animate-spin h-8 w-8 border-4 border-[#e32028] border-t-transparent rounded-full" />
         </div>
-      ) : leads.length === 0 ? (
+      ) : filteredLeads.length === 0 ? (
         <div className="rounded border border-[#e8e8e8] bg-[#f9f9f9] p-8 text-center">
-          <p className="text-sm font-black text-[#555]">No new leads</p>
+          <p className="text-sm font-black text-[#555]">No leads found</p>
         </div>
       ) : (
         <div className="rounded border border-[#e8e8e8] overflow-hidden">
@@ -195,28 +260,29 @@ export default function Assign() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e8e8e8]">
-                {leads.map((lead) => (
+                {filteredLeads.map((lead) => (
                   <tr key={lead._id} className="hover:bg-[#f9f9f9]">
                     <td className="px-4 py-2 font-semibold text-[#171717]">{lead.companyName || lead.leadName}</td>
                     <td className="px-4 py-2 text-[#666]">{lead.phone || "-"}</td>
                     <td className="px-4 py-2 text-[#666]">
                       {lead.leadDate ? new Date(lead.leadDate).toLocaleDateString("en-IN") : "-"}
                     </td>
-                    <td className="px-4 py-2">
-                      <span className="inline-flex px-2 py-0.5 rounded text-xs font-black bg-blue-100 text-blue-700">
-                        {lead.status}
-                      </span>
-                    </td>
+                    <td className="px-4 py-2">{getStatusBadge(lead.status)}</td>
                     <td className="px-4 py-2 text-center">
-                      <button
-                        onClick={() => {
-                          setSelectedLead(lead);
-                          setAssignModalOpen(true);
-                        }}
-                        className="bg-blue-600 text-white px-3 py-1 rounded text-xs font-black hover:bg-blue-700"
-                      >
-                        Assign
-                      </button>
+                      {lead.status !== "lost" && lead.status !== "closed" && (
+                        <button
+                          onClick={() => {
+                            setSelectedLead(lead);
+                            setAssignModalOpen(true);
+                          }}
+                          className="bg-blue-600 text-white px-3 py-1 rounded text-xs font-black hover:bg-blue-700"
+                        >
+                          Assign
+                        </button>
+                      )}
+                      {(lead.status === "lost" || lead.status === "closed") && (
+                        <span className="text-[#999] text-xs">—</span>
+                      )}
                     </td>
                   </tr>
                 ))}
