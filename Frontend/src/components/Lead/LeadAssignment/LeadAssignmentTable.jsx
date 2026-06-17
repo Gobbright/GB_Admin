@@ -87,6 +87,7 @@ export default function LeadAssignmentTable({ leads, onViewClick, onAssignClick,
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-bold text-[#171717]">{lead.leadName || lead.companyName || "-"}</p>
+                      <p className="text-xs text-[#666]">{lead.businessType || lead.requirementDetails || "-"}</p>
                       <p className="text-xs text-[#999]">{lead.city || "-"}</p>
                     </td>
                     <td className="px-3 py-3">
