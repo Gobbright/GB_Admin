@@ -58,51 +58,51 @@ export default function TodaysAssignmentsSection() {
   return (
     <div className="overflow-hidden rounded border border-[#e8e8e8] bg-white shadow-sm">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[650px] text-xs">
+        <table className="w-full min-w-[650px] text-sm">
           <thead className="border-b border-[#e8e8e8] bg-[#f9f9f9]">
             <tr>
-              <th className="px-3 py-2 text-left font-bold text-[#666]" style={{ width: "30%" }}>
+              <th className="px-4 py-3 text-left font-bold text-[#555]" style={{ width: "30%" }}>
                 Company
               </th>
-              <th className="px-2 py-2 text-left font-bold text-[#666]" style={{ width: "18%" }}>
+              <th className="px-3 py-3 text-left font-bold text-[#555]" style={{ width: "18%" }}>
                 Phone
               </th>
-              <th className="px-2 py-2 text-left font-bold text-[#666]" style={{ width: "18%" }}>
+              <th className="px-3 py-3 text-left font-bold text-[#555]" style={{ width: "18%" }}>
                 Employee
               </th>
-              <th className="px-2 py-2 text-left font-bold text-[#666]" style={{ width: "18%" }}>
+              <th className="px-3 py-3 text-left font-bold text-[#555]" style={{ width: "18%" }}>
                 Status
               </th>
-              <th className="px-2 py-2 text-left font-bold text-[#666]" style={{ width: "16%" }}>
+              <th className="px-3 py-3 text-left font-bold text-[#555]" style={{ width: "16%" }}>
                 Time
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#e8e8e8]">
             {leads.map((lead) => (
-              <tr key={lead._id} className="hover:bg-[#fafafa] text-xs">
-                <td className="px-3 py-2">
+              <tr key={lead._id} className="hover:bg-[#fafafa] text-sm">
+                <td className="px-4 py-3">
                   <p className="font-bold text-[#171717]">{lead.leadName}</p>
-                  <p className="text-[10px] text-[#999]">{lead.city || "-"}</p>
+                  <p className="text-xs text-[#999]">{lead.city || "-"}</p>
                 </td>
-                <td className="px-2 py-2">
+                <td className="px-3 py-3">
                   {lead.phone ? (
-                    <a href={`tel:${lead.phone}`} className="font-bold text-blue-700 hover:text-blue-900 text-xs">
+                    <a href={`tel:${lead.phone}`} className="font-bold text-blue-700 hover:text-blue-900 text-sm">
                       {lead.phone}
                     </a>
                   ) : (
                     "-"
                   )}
                 </td>
-                <td className="px-2 py-2">
-                  <p className="font-bold text-[#171717] text-xs">{lead.assignedToName || "-"}</p>
+                <td className="px-3 py-3">
+                  <p className="font-bold text-[#171717] text-sm">{lead.assignedToName || "-"}</p>
                 </td>
-                <td className="px-2 py-2">
-                  <span className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${STATUS_BADGE_COLORS[lead.status] || "bg-gray-100 text-gray-700"}`}>
+                <td className="px-3 py-3">
+                  <span className={`inline-block rounded px-2 py-1 text-xs font-bold ${STATUS_BADGE_COLORS[lead.status] || "bg-gray-100 text-gray-700"}`}>
                     {STATUS_DISPLAY_NAMES[lead.status] || lead.status}
                   </span>
                 </td>
-                <td className="px-2 py-2 text-[10px] text-[#666]">
+                <td className="px-3 py-3 text-xs text-[#666]">
                   {lead.assignedAt ? new Date(lead.assignedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "-"}
                 </td>
               </tr>

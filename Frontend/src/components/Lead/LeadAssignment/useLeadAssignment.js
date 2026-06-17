@@ -37,7 +37,7 @@ export function useLeadAssignment() {
   }
 
   return {
-    leads: filterLeads(leads, "assignable"),
+    leads,
     loading,
     assignLead: handleAssignLead,
     reload: loadData,

@@ -5,7 +5,7 @@ const isOpen = (lead) => !isConverted(lead) && !isLost(lead);
 
 export function filterLeads(leads, statusFilter) {
   return leads.filter((lead) => {
-    if (statusFilter === "assignable") return isOpen(lead) && isAssigned(lead);
+    if (statusFilter === "assignable") return isOpen(lead);
     if (statusFilter === "all") return isOpen(lead);
     if (statusFilter === "assigned") return isOpen(lead) && isAssigned(lead);
     if (statusFilter === "unassigned") return isOpen(lead) && !isAssigned(lead);
