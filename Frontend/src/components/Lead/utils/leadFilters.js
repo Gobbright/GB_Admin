@@ -1,20 +1,46 @@
-// Filter logic for leads
+const isConverted = (lead) => lead.status === "converted" || lead.workStatus === "completed";
+const isLost = (lead) => lead.status === "lost";
+const isAssigned = (lead) => Boolean(lead.assignedTo);
+const isOpen = (lead) => !isConverted(lead) && !isLost(lead);
+
 export function filterLeads(leads, statusFilter) {
-  if (statusFilter === "all") {
-    return leads.filter(l => l.status !== "lost" && l.status !== "closed");
-  } else if (statusFilter === "lost") {
-    return leads.filter(l => l.status === "lost");
-  } else if (statusFilter === "won") {
-    return leads.filter(l => l.status === "closed");
-  }
-  return leads;
+  return leads.filter((lead) => {
+    if (statusFilter === "assignable") return isOpen(lead);
+    if (statusFilter === "all") return isOpen(lead);
+    if (statusFilter === "assigned") return isOpen(lead) && isAssigned(lead);
+    if (statusFilter === "unassigned") return isOpen(lead) && !isAssigned(lead);
+    if (statusFilter === "schedule") return isOpen(lead) && lead.status === "meeting_scheduled";
+    if (statusFilter === "followup") return isOpen(lead) && lead.status === "followup_pending";
+    if (statusFilter === "proposal") return isOpen(lead) && lead.status === "proposal_sent";
+    if (statusFilter === "negotiation") return isOpen(lead) && lead.status === "negotiation";
+    if (statusFilter === "completed" || statusFilter === "won" || statusFilter === "converted") return isConverted(lead);
+    if (statusFilter === "lost") return isLost(lead);
+    return true;
+  });
 }
 
-export function getAssignmentStatus(leadId, workItems) {
-  const work = workItems.find(w => w.leadId === leadId);
-  if (!work) return { status: "Unassigned", assignedTo: "-" };
+export function getLeadCounts(leads) {
   return {
-    status: work.status === "completed" ? "✅ Completed" : "⏳ Assigned",
-    assignedTo: work.assignedTo,
+    all: filterLeads(leads, "all").length,
+    assigned: filterLeads(leads, "assigned").length,
+    unassigned: filterLeads(leads, "unassigned").length,
+    meeting_scheduled: filterLeads(leads, "schedule").length,
+    followup_pending: filterLeads(leads, "followup").length,
+    proposal_sent: filterLeads(leads, "proposal").length,
+    negotiation: filterLeads(leads, "negotiation").length,
+    converted: filterLeads(leads, "converted").length,
+    lost: filterLeads(leads, "lost").length,
   };
+}
+
+export function getAssignmentStatus(lead) {
+  const assignedTo = lead?.assignedToName || lead?.assignedTo || "-";
+  if (!lead?.assignedTo) return { status: "Unassigned", assignedTo: "-" };
+  if (lead.status === "lost") return { status: "Lost", assignedTo };
+  if (lead.status === "converted" || lead.workStatus === "completed") return { status: "Converted", assignedTo };
+  if (lead.status === "proposal_sent") return { status: "Proposal Sent", assignedTo };
+  if (lead.status === "negotiation") return { status: "Negotiation", assignedTo };
+  if (lead.status === "followup_pending") return { status: "Follow-up", assignedTo };
+  if (lead.status === "meeting_scheduled") return { status: "Meeting Scheduled", assignedTo };
+  return { status: "Assigned", assignedTo };
 }

@@ -106,7 +106,7 @@ const leadSchema = new mongoose.Schema({
     date: Date,
     notes: { type: String, trim: true },
   }],
-  status: { type: String, enum: ["new", "contacted", "qualified", "negotiation", "closed", "lost"], default: "new" },
+  status: { type: String, enum: ["meeting_scheduled", "followup_pending", "proposal_sent", "negotiation", "converted", "lost"], default: "meeting_scheduled" },
   workStatus: { type: String, enum: ["ready", "assigned", "in_process", "follow_up", "pending", "report", "completed"], default: "ready", index: true },
   followUpStage: { type: Number, default: 0, min: 0, max: 3, index: true },
   followUps: { type: [followUpSchema], default: [] },

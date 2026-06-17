@@ -16,10 +16,10 @@ const SALES_EMPLOYEES = {
   GB2026002: "Vignesh",
 };
 const CRM_CATEGORIES = ["digital", "website", "google_ads", "other_employee", "add_more", "general"];
-const LEAD_STATUS_OPTIONS = ["follow_up_1", "follow_up_2", "follow_up_3", "close_won", "close_lost"];
-const LEAD_STATUS_MESSAGE = "Lead status must be Follow Up 1, Follow Up 2, Follow Up 3, Close Won, or Close Lost.";
-const IMPORT_LEAD_STATUS_OPTIONS = ["follow_up_1", "close_won", "close_lost"];
-const IMPORT_LEAD_STATUS_MESSAGE = "Import lead status must be Follow Up 1, Close Won, or Close Lost. Follow Up 2, 3, or 4 in Excel will be imported as Follow Up 1.";
+const LEAD_STATUS_OPTIONS = ["meeting_scheduled", "followup_pending", "proposal_sent", "negotiation", "converted", "lost"];
+const LEAD_STATUS_MESSAGE = "Lead status must be Meeting Scheduled, Follow-up Pending, Proposal Sent, Negotiation, Converted, or Lost.";
+const IMPORT_LEAD_STATUS_OPTIONS = ["meeting_scheduled", "followup_pending", "proposal_sent", "negotiation", "converted", "lost"];
+const IMPORT_LEAD_STATUS_MESSAGE = "Import lead status must be one of: Meeting Scheduled, Follow-up Pending, Proposal Sent, Negotiation, Converted, or Lost.";
 const IMPORT_TEMPLATE_COLUMNS = [
   ["S.No", "1"],
   ["Date", new Date().toISOString().slice(0, 10)],
@@ -35,7 +35,7 @@ const IMPORT_TEMPLATE_COLUMNS = [
   ["Requirement", "Website and digital marketing"],
   ["Meeting Notes", "Initial discussion completed"],
   ["Next Meeting Date", "2026-06-15"],
-  ["Lead Status", "follow_up_1"],
+  ["Lead Status", "meeting_scheduled"],
   ["Reason", ""],
   ["Source By", "Self"],
   ["Mail 1", "client@example.com"],
@@ -305,44 +305,44 @@ async function notifyLeadOutcome({ lead, actor, action, note }) {
     link: "/manager/workspace/work/assigned-work",
   };
 
-  if (action === "close_won") {
-    const message = `${clientName} marked Close Won.${note ? ` Next move: ${note}` : ""}`;
+  if (action === "converted") {
+    const message = `${clientName} marked Converted.${note ? ` Next move: ${note}` : ""}`;
     await Promise.all([
       managerId ? createNotification({
         ...baseNotification,
         recipientId: managerId,
         recipientRole: "admin",
         type: "work_completed",
-        title: "Close Won submitted",
+        title: "Converted submitted",
         message,
       }).catch(() => null) : null,
       createNotification({
         ...baseNotification,
         recipientRole: "super_admin",
         type: "work_completed",
-        title: "Close Won submitted",
+        title: "Converted submitted",
         message,
         link: "/super-admin/workspace/work",
       }).catch(() => null),
     ]);
   }
 
-  if (action === "close_lost") {
-    const message = `${clientName} marked Close Lost. Response: ${note || lead.meetingNotes || lead.lastFollowUpNote || "-"}`;
+  if (action === "lost") {
+    const message = `${clientName} marked Lost. Response: ${note || lead.meetingNotes || lead.lastFollowUpNote || "-"}`;
     await Promise.all([
       managerId ? createNotification({
       ...baseNotification,
       recipientId: managerId,
       recipientRole: "admin",
       type: "general",
-      title: "Close Lost reason submitted",
+      title: "Lost reason submitted",
         message,
       }).catch(() => null) : null,
       createNotification({
         ...baseNotification,
         recipientRole: "super_admin",
         type: "general",
-        title: "Close Lost reason submitted",
+        title: "Lost reason submitted",
         message,
         link: "/super-admin/workspace/work",
       }).catch(() => null),
@@ -353,49 +353,44 @@ async function notifyLeadOutcome({ lead, actor, action, note }) {
 function normalizeStatus(value) {
   const status = String(value || "").trim().toLowerCase();
   const aliases = {
-    "new lead": "new",
-    "follow-up": "contacted",
-    "follow up": "contacted",
-    follow_up: "contacted",
-    follow_up_1: "contacted",
-    follow_up_2: "contacted",
-    follow_up_3: "contacted",
-    interested: "qualified",
-    "proposal sent": "negotiation",
-    converted: "closed",
-    "closed won": "closed",
-    close_won: "closed",
-    "close won": "closed",
-    rejected: "lost",
-    close_lost: "lost",
-    "close lost": "lost",
-    "closed lost": "lost",
+    "meeting scheduled": "meeting_scheduled",
+    "follow-up pending": "followup_pending",
+    "followup pending": "followup_pending",
+    "proposal sent": "proposal_sent",
+    "quotation sent": "proposal_sent",
+    "proposal / quotation sent": "proposal_sent",
+    negotiation: "negotiation",
+    converted: "converted",
+    "converted / won": "converted",
+    "close won": "converted",
+    close_won: "converted",
+    won: "converted",
+    lost: "lost",
     "not interested": "lost",
+    "close lost": "lost",
+    close_lost: "lost",
+    "future opportunity": "lost",
   };
   const normalized = aliases[status] || status;
-  return ["new", "contacted", "qualified", "negotiation", "closed", "lost"].includes(normalized)
+  return ["meeting_scheduled", "followup_pending", "proposal_sent", "negotiation", "converted", "lost"].includes(normalized)
     ? normalized
-    : "new";
+    : "meeting_scheduled";
 }
 
 function normalizeLeadAction(value) {
   const action = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   const aliases = {
-    follow_up: "follow_up_1",
-    followup: "follow_up_1",
-    follow_up_1: "follow_up_1",
-    follow_up_2: "follow_up_2",
-    follow_up_3: "follow_up_3",
-    closed: "close_won",
-    close_won: "close_won",
-    closed_won: "close_won",
-    converted: "close_won",
-    won: "close_won",
-    lost: "close_lost",
-    close_lost: "close_lost",
-    closed_lost: "close_lost",
-    rejected: "close_lost",
-    not_interested: "close_lost",
+    meeting_scheduled: "meeting_scheduled",
+    followup_pending: "followup_pending",
+    proposal_sent: "proposal_sent",
+    negotiation: "negotiation",
+    converted: "converted",
+    closing: "converted",
+    close_won: "converted",
+    won: "converted",
+    lost: "lost",
+    close_lost: "lost",
+    not_interested: "lost",
   };
   const normalized = aliases[action] || "";
   return LEAD_STATUS_OPTIONS.includes(normalized) ? normalized : "";
@@ -404,22 +399,16 @@ function normalizeLeadAction(value) {
 function normalizeImportLeadAction(value) {
   const action = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   const aliases = {
-    follow_up: "follow_up_1",
-    followup: "follow_up_1",
-    follow_up_1: "follow_up_1",
-    follow_up_2: "follow_up_1",
-    follow_up_3: "follow_up_1",
-    follow_up_4: "follow_up_1",
-    closed: "close_won",
-    close_won: "close_won",
-    closed_won: "close_won",
-    converted: "close_won",
-    won: "close_won",
-    lost: "close_lost",
-    close_lost: "close_lost",
-    closed_lost: "close_lost",
-    rejected: "close_lost",
-    not_interested: "close_lost",
+    meeting_scheduled: "meeting_scheduled",
+    followup_pending: "followup_pending",
+    proposal_sent: "proposal_sent",
+    negotiation: "negotiation",
+    converted: "converted",
+    close_won: "converted",
+    won: "converted",
+    lost: "lost",
+    close_lost: "lost",
+    not_interested: "lost",
   };
   const normalized = aliases[action] || "";
   return IMPORT_LEAD_STATUS_OPTIONS.includes(normalized) ? normalized : "";
@@ -808,7 +797,7 @@ router.get("/import/template", async (req, res) => {
       ["Company Name", "Same as New Lead form. Required company/client name."],
       ["Client Person 1 / 2", "Contact person names from the client company."],
       ["Sales Executive", "Manager format only. Fill team member name or employee ID."],
-      ["Lead Status", "Use only for import: follow_up_1, close_won, close_lost. If Excel has follow_up_2, follow_up_3, or follow_up_4, it will import as follow_up_1."],
+      ["Lead Status", "Use only for import: meeting_scheduled, followup_pending, proposal_sent, negotiation, converted, or lost."],
       ["Next Meeting Date", "Fill only for follow_up_1. Leave empty for close_won / close_lost."],
       ["Reason", "Fill for close_won / close_lost if needed."],
       ["Address / Google Map Live Location", "Paste Google Map URL or address text."],
@@ -991,20 +980,32 @@ router.post("/", async (req, res) => {
       return res.status(400).json({ success: false, message: "Lead name and creator required" });
     }
     const leadAction = normalizeLeadAction(req.body.statusAction || req.body.status || req.body.workStatus);
-    if (leadAction.startsWith("follow_up_")) {
-      payload.status = "contacted";
+    if (leadAction === "meeting_scheduled") {
+      payload.status = "meeting_scheduled";
+      payload.workStatus = "assigned";
+      payload.followUpStage = 0;
+    } else if (leadAction === "followup_pending") {
+      payload.status = "followup_pending";
       payload.workStatus = "follow_up";
-      payload.followUpStage = leadActionStage(leadAction);
-    } else if (leadAction === "close_won") {
-      payload.status = "closed";
+      payload.followUpStage = 1;
+    } else if (leadAction === "proposal_sent") {
+      payload.status = "proposal_sent";
+      payload.workStatus = "in_process";
+      payload.followUpStage = 0;
+    } else if (leadAction === "negotiation") {
+      payload.status = "negotiation";
+      payload.workStatus = "in_process";
+      payload.followUpStage = 0;
+    } else if (leadAction === "converted") {
+      payload.status = "converted";
       payload.workStatus = "completed";
       payload.followUpStage = 0;
-      payload.lastFollowUpNote = payload.statusReason || payload.lastFollowUpNote || payload.meetingNotes || "Close won";
-    } else if (leadAction === "close_lost") {
+      payload.lastFollowUpNote = payload.statusReason || payload.lastFollowUpNote || payload.meetingNotes || "Converted / Won";
+    } else if (leadAction === "lost") {
       payload.status = "lost";
       payload.workStatus = "pending";
       payload.followUpStage = 0;
-      payload.lastFollowUpNote = payload.statusReason || payload.lastFollowUpNote || payload.meetingNotes || "Close lost";
+      payload.lastFollowUpNote = payload.statusReason || payload.lastFollowUpNote || payload.meetingNotes || "Not Interested / Lost";
     }
 
     const selfAssigned = !isLeadManager(req)
@@ -1139,21 +1140,33 @@ router.post("/import", async (req, res) => {
         rows[index].assignedTo || req.body.assignedTo,
         rows[index].assignedToName || rows[index].salesExecutive || req.body.assignedToName,
       );
-    const leadAction = normalizeImportLeadAction(rows[index].statusAction || rows[index].status || payload.status) || "follow_up_1";
-    if (leadAction.startsWith("follow_up_")) {
-      payload.status = "contacted";
+    const leadAction = normalizeImportLeadAction(rows[index].statusAction || rows[index].status || payload.status) || "meeting_scheduled";
+    if (leadAction === "meeting_scheduled") {
+      payload.status = "meeting_scheduled";
+      payload.workStatus = "assigned";
+      payload.followUpStage = 0;
+    } else if (leadAction === "followup_pending") {
+      payload.status = "followup_pending";
       payload.workStatus = "follow_up";
-      payload.followUpStage = leadActionStage(leadAction);
-    } else if (leadAction === "close_won") {
-      payload.status = "closed";
+      payload.followUpStage = 1;
+    } else if (leadAction === "proposal_sent") {
+      payload.status = "proposal_sent";
+      payload.workStatus = "in_process";
+      payload.followUpStage = 0;
+    } else if (leadAction === "negotiation") {
+      payload.status = "negotiation";
+      payload.workStatus = "in_process";
+      payload.followUpStage = 0;
+    } else if (leadAction === "converted") {
+      payload.status = "converted";
       payload.workStatus = "completed";
       payload.followUpStage = 0;
-      payload.lastFollowUpNote = payload.statusReason || payload.lastFollowUpNote || "Imported close won";
-    } else if (leadAction === "close_lost") {
+      payload.lastFollowUpNote = payload.statusReason || payload.lastFollowUpNote || "Imported converted";
+    } else if (leadAction === "lost") {
       payload.status = "lost";
       payload.workStatus = "pending";
       payload.followUpStage = 0;
-      payload.lastFollowUpNote = payload.statusReason || payload.lastFollowUpNote || "Imported close lost";
+      payload.lastFollowUpNote = payload.statusReason || payload.lastFollowUpNote || "Imported lost";
     }
     const requestedStatus = normalizeWorkStatus(rows[index].workStatus || payload.workStatus || req.body.workStatus);
     const assignedStatus = rowAssignee
@@ -1303,7 +1316,8 @@ router.post("/assign", async (req, res) => {
 
     const existingLeads = await Lead.find({ _id: { $in: leadIds } }).select("createdBy _id").lean();
     const createdByIds = new Set(existingLeads.map(l => l.createdBy));
-    if (createdByIds.size > 1 || (createdByIds.size === 1 && !createdByIds.has(assignedBy))) {
+    const canAssignSharedLeads = isLeadManager(req);
+    if (!canAssignSharedLeads && (createdByIds.size > 1 || (createdByIds.size === 1 && !createdByIds.has(assignedBy)))) {
       return res.status(403).json({ success: false, message: "You can only assign leads that you created." });
     }
 
@@ -1424,15 +1438,15 @@ async function updateLead(req, res) {
     if (req.body.statusAction && !statusAction) {
       return res.status(400).json({ success: false, message: LEAD_STATUS_MESSAGE });
     }
-    if (statusAction === "close_won" && !payload.lastFollowUpNote) {
-      payload.lastFollowUpNote = `${current.leadName || "Lead"} marked Close Won. Next move notification sent automatically.`;
+    if (statusAction === "converted" && !payload.lastFollowUpNote) {
+      payload.lastFollowUpNote = `${current.leadName || "Lead"} marked Converted. Next move notification sent automatically.`;
     }
-    if (statusAction === "close_lost" && !payload.lastFollowUpNote) {
-      payload.lastFollowUpNote = `${current.leadName || "Lead"} marked Close Lost. Customer response sent automatically.`;
+    if (statusAction === "lost" && !payload.lastFollowUpNote) {
+      payload.lastFollowUpNote = `${current.leadName || "Lead"} marked Lost. Customer response sent automatically.`;
     }
     const shouldTrackStatus = Boolean(statusAction)
       || payload.workStatus === "follow_up"
-      || payload.status === "closed"
+      || payload.status === "converted"
       || payload.status === "lost";
     const update = {
       $set: { ...payload, updatedAt: new Date(Date.now() + 5.5 * 60 * 60 * 1000) },
@@ -1452,15 +1466,7 @@ async function updateLead(req, res) {
       update.$push = {
         ...(update.$push || {}),
         statusHistory: {
-          action: statusAction || (
-            payload.status === "closed"
-              ? "close_won"
-              : payload.status === "lost"
-                ? "close_lost"
-                : payload.workStatus === "follow_up"
-                  ? `follow_up_${payload.followUpStage || current.followUpStage || 1}`
-                  : payload.status || payload.workStatus || ""
-          ),
+          action: statusAction || payload.status || payload.workStatus || "",
           note: payload.lastFollowUpNote || payload.notes || "",
           oldDate: current.nextMeetingDate || current.updatedAt || current.createdAt,
           updateDate: new Date(),
@@ -1476,7 +1482,7 @@ async function updateLead(req, res) {
 
     if (!lead) return res.status(404).json({ success: false, message: "Lead not found" });
     if (lead.workStatus === "completed") await refreshCompletedTargetsForLead(lead);
-    if (["close_won", "close_lost"].includes(statusAction)) {
+    if (["converted", "lost"].includes(statusAction)) {
       await notifyLeadOutcome({
         lead,
         actor,
