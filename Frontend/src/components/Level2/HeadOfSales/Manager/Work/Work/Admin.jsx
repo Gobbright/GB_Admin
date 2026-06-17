@@ -8,9 +8,6 @@ const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/ap
 const TABS = [
   { to: "target", label: "Target", icon: "target", countKey: null },
   { to: "assign-work", label: "Assign Work", icon: "assign", countKey: "total" },
-  { to: "schedule-meeting", label: "Schedule / Meeting", icon: "clock", countKey: "scheduleMeeting" },
-  { to: "negotiation", label: "Negotiation", icon: "follow", countKey: "negotiation" },
-  { to: "proposal", label: "Proposal", icon: "report", countKey: "proposal" },
   { to: "won-lost", label: "Won / Lost", icon: "check-circle", countKey: "wonLost" },
   { to: "reports", label: "Reports", icon: "chart", countKey: null },
 ];
@@ -43,9 +40,6 @@ const PAGES = {
   assign: AllLeads,
   target: Target,
   "assign-work": Assign,
-  "schedule-meeting": Assign,
-  negotiation: Assign,
-  proposal: Assign,
   "won-lost": Assign,
   reports: Assign,
 };
