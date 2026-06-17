@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { showErrorToast } from "../components/Shared/UI/Toast";
+import { showErrorToast, showSuccessToast } from "../components/Shared/UI/Toast";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
@@ -30,6 +30,10 @@ export default function EmployeeDashboard() {
   const [report, setReport] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [selectedWork, setSelectedWork] = useState(null);
+  const [completionSummary, setCompletionSummary] = useState("");
+  const [completionPoints, setCompletionPoints] = useState("0");
+  const [completing, setCompleting] = useState(false);
   const [stats, setStats] = useState({
     presentDays: 0,
     totalDays: 0,
@@ -101,6 +105,45 @@ export default function EmployeeDashboard() {
       showErrorToast("Failed to load dashboard data");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleCompleteWork() {
+    if (!selectedWork || !completionPoints) {
+      showErrorToast("Enter completion points");
+      return;
+    }
+
+    setCompleting(true);
+    try {
+      const res = await fetch(`${API}/work/complete/${selectedWork.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...authHeaders(),
+        },
+        body: JSON.stringify({
+          completionSummary,
+          completionPoints: parseInt(completionPoints),
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        showSuccessToast("Work completed! Points added.");
+        // Update work in todayWork
+        setTodayWork(todayWork.filter(w => w.id !== selectedWork.id));
+        setSelectedWork(null);
+        setCompletionSummary("");
+        setCompletionPoints("0");
+      } else {
+        showErrorToast(data.message || "Failed to complete work");
+      }
+    } catch (error) {
+      console.error("Error completing work:", error);
+      showErrorToast("Failed to complete work");
+    } finally {
+      setCompleting(false);
     }
   }
 
@@ -318,6 +361,12 @@ export default function EmployeeDashboard() {
                             </p>
                           </div>
                         </div>
+                        <button
+                          onClick={() => setSelectedWork(work)}
+                          className="mt-3 w-full rounded-lg bg-[#e32028] px-3 py-2 text-xs font-black text-white transition hover:bg-[#c91d24]"
+                        >
+                          View & Complete
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -463,6 +512,118 @@ export default function EmployeeDashboard() {
             </div>
           )}
         </>
+      )}
+
+      {/* Work Detail & Completion Modal */}
+      {selectedWork && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl max-h-[90vh] overflow-y-auto">
+            {/* Header */}
+            <div className="border-b border-[#e8e8e8] bg-[#f9f9f9] px-6 py-4 flex justify-between items-center sticky top-0">
+              <h2 className="text-xl font-black text-[#171717]">Work Details & Complete</h2>
+              <button
+                onClick={() => {
+                  setSelectedWork(null);
+                  setCompletionSummary("");
+                  setCompletionPoints("0");
+                }}
+                className="text-[#999] hover:text-[#171717] text-2xl"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="p-6">
+              {/* Work Details */}
+              <div className="mb-6 rounded-lg bg-blue-50 border border-blue-200 p-4">
+                <h3 className="text-sm font-black text-blue-700 uppercase mb-3">Work Details</h3>
+                <div className="space-y-2">
+                  <div>
+                    <p className="text-[11px] font-bold text-[#999]">TITLE</p>
+                    <p className="mt-1 font-black text-[#171717]">{selectedWork.title}</p>
+                  </div>
+                  {selectedWork.description && (
+                    <div>
+                      <p className="text-[11px] font-bold text-[#999]">DESCRIPTION</p>
+                      <p className="mt-1 text-sm text-[#666]">{selectedWork.description}</p>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-2 gap-4 mt-3">
+                    <div>
+                      <p className="text-[11px] font-bold text-[#999]">PRIORITY</p>
+                      <p className="mt-1 text-sm font-bold capitalize text-[#171717]">{selectedWork.priority}</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold text-[#999]">ASSIGNED DATE</p>
+                      <p className="mt-1 text-sm font-bold text-[#171717]">
+                        {new Date(selectedWork.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Completion Form */}
+              <div className="mb-6 rounded-lg bg-green-50 border border-green-200 p-4">
+                <h3 className="text-sm font-black text-green-700 uppercase mb-4">Mark as Complete</h3>
+                <div className="space-y-4">
+                  {/* Summary */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#555] mb-1.5">
+                      Completion Summary (Optional)
+                    </label>
+                    <textarea
+                      value={completionSummary}
+                      onChange={(e) => setCompletionSummary(e.target.value)}
+                      placeholder="Describe what was accomplished..."
+                      rows="3"
+                      className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
+                    />
+                  </div>
+
+                  {/* Completion Points */}
+                  <div>
+                    <label className="block text-xs font-bold text-[#555] mb-1.5">
+                      Completion Points * (Required)
+                    </label>
+                    <input
+                      type="number"
+                      value={completionPoints}
+                      onChange={(e) => setCompletionPoints(e.target.value)}
+                      placeholder="0"
+                      min="0"
+                      max="100"
+                      className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
+                    />
+                    <p className="mt-1 text-[11px] text-[#999]">Enter points earned for completing this work (0-100)</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Buttons */}
+              <div className="flex gap-3 border-t border-[#e8e8e8] pt-6">
+                <button
+                  onClick={() => {
+                    setSelectedWork(null);
+                    setCompletionSummary("");
+                    setCompletionPoints("0");
+                  }}
+                  className="flex-1 rounded-lg border border-[#ddd] px-4 py-2 text-sm font-black text-[#555] transition hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleCompleteWork}
+                  disabled={completing || !completionPoints}
+                  className="flex-1 rounded-lg bg-[#e32028] px-4 py-2 text-sm font-black text-white transition hover:bg-[#c91d24] disabled:opacity-60"
+                >
+                  {completing ? "Completing..." : `Complete & Add ${completionPoints} Points`}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -18,6 +18,7 @@ const workItemSchema = new mongoose.Schema(
     startedAt: { type: Date },
     completedAt: { type: Date },
     completionSummary: { type: String, default: "", trim: true },
+    completionPoints: { type: Number, default: 0, min: 0 },
     attachments: { type: [String], default: [] },
   },
   { timestamps: true },

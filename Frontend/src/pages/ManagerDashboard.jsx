@@ -38,7 +38,6 @@ function AssignWorkModal({ isOpen, onClose, onAssign }) {
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [workTitle, setWorkTitle] = useState("");
   const [workDescription, setWorkDescription] = useState("");
-  const [targetAmount, setTargetAmount] = useState("");
   const [priority, setPriority] = useState("medium");
   const [assigning, setAssigning] = useState(false);
 
@@ -64,7 +63,6 @@ function AssignWorkModal({ isOpen, onClose, onAssign }) {
           title: workTitle,
           description: workDescription,
           assignedTo: selectedEmployee.id,
-          targetAmount: targetAmount ? parseInt(targetAmount) : 0,
           priority,
           dueDate: new Date().toISOString().split("T")[0],
         }),
@@ -75,7 +73,6 @@ function AssignWorkModal({ isOpen, onClose, onAssign }) {
         showSuccessToast("Work assigned successfully!");
         setWorkTitle("");
         setWorkDescription("");
-        setTargetAmount("");
         setPriority("medium");
         setSelectedEmployee(null);
         onClose();
@@ -176,36 +173,21 @@ function AssignWorkModal({ isOpen, onClose, onAssign }) {
                   />
                 </div>
 
-                {/* Target Amount & Priority */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-[#555] mb-1.5">
-                      Target Amount (₹)
-                    </label>
-                    <input
-                      type="number"
-                      value={targetAmount}
-                      onChange={(e) => setTargetAmount(e.target.value)}
-                      placeholder="50000"
-                      className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-[#555] mb-1.5">
-                      Priority
-                    </label>
-                    <select
-                      value={priority}
-                      onChange={(e) => setPriority(e.target.value)}
-                      className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
-                    >
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                      <option value="urgent">Urgent</option>
-                    </select>
-                  </div>
+                {/* Priority */}
+                <div>
+                  <label className="block text-xs font-bold text-[#555] mb-1.5">
+                    Priority
+                  </label>
+                  <select
+                    value={priority}
+                    onChange={(e) => setPriority(e.target.value)}
+                    className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
+                  >
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="urgent">Urgent</option>
+                  </select>
                 </div>
 
                 {/* Date Display */}

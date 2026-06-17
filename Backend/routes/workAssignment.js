@@ -239,6 +239,41 @@ router.post("/report/daily/:employeeId", async (req, res) => {
   }
 });
 
+// Complete work and add points
+router.patch("/complete/:workId", async (req, res) => {
+  try {
+    const { workId } = req.params;
+    const { completionSummary, completionPoints } = req.body;
+
+    const workItem = await WorkItem.findById(workId);
+    if (!workItem) {
+      return res.status(404).json({ success: false, message: "Work item not found" });
+    }
+
+    workItem.status = "completed";
+    workItem.completedAt = new Date();
+    workItem.completionSummary = completionSummary || "";
+    workItem.completionPoints = parseInt(completionPoints) || 0;
+
+    await workItem.save();
+    console.log(`[WORK] Completed: ${workItem.title} with ${completionPoints} points`);
+
+    res.json({
+      success: true,
+      message: "Work completed successfully",
+      workItem: {
+        id: workItem._id,
+        title: workItem.title,
+        status: workItem.status,
+        completionPoints: workItem.completionPoints,
+      },
+    });
+  } catch (error) {
+    console.error("[WORK COMPLETE ERROR]", error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 // Get target amount for employee today
 router.get("/target/:employeeId/:date", async (req, res) => {
   try {
