@@ -7,9 +7,11 @@ const employeeSchema = new mongoose.Schema({
   password:    { type: String, required: true },
   /* Extended fields */
   mobile:      { type: String, default: "" },
+  phone:       { type: String, default: "" },
   email:       { type: String, default: "" },
   department:  { type: String, default: "" },
   designation: { type: String, default: "" },
+  bde:         { type: String, default: "" },
   joiningDate: { type: Date },
   salary:      { type: Number, default: 0 },
   address:     { type: String, default: "" },

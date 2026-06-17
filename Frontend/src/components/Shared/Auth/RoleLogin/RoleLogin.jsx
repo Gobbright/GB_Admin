@@ -7,15 +7,129 @@ const AUTH_SESSION_KEYS = ["gb_role", "gb_user", "gb_employee_id", "gb_admin", "
 const SHOW_DEMO_CREDENTIALS = import.meta.env.DEV
   || import.meta.env.VITE_SHOW_DEMO_CREDENTIALS === "true";
 
+// Credential modal for showing demo user details
+function CredentialModal({ user, onClose }) {
+  if (!user) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+        <h2 className="text-xl font-black text-[#171717]">{user[0]}</h2>
+        <div className="mt-4 space-y-3">
+          <div className="rounded-lg bg-[#f7f7f7] p-3">
+            <p className="text-xs font-bold text-[#666]">User ID</p>
+            <p className="mt-1 text-sm font-bold text-[#171717]">{user[1]}</p>
+          </div>
+          <div className="rounded-lg bg-[#f7f7f7] p-3">
+            <p className="text-xs font-bold text-[#666]">Password</p>
+            <p className="mt-1 text-sm font-mono font-bold text-[#171717]">{user[2]}</p>
+          </div>
+          <div className="rounded-lg bg-[#f7f7f7] p-3">
+            <p className="text-xs font-bold text-[#666]">Role</p>
+            <p className="mt-1 text-sm font-bold text-[#171717]">{user[3]}</p>
+          </div>
+        </div>
+        <button
+          onClick={onClose}
+          className="mt-4 w-full rounded-lg bg-[#e32028] px-4 py-2 text-xs font-black text-white transition hover:bg-[#c91d24]"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function clearAuthSession() {
   AUTH_SESSION_KEYS.forEach((key) => sessionStorage.removeItem(key));
 }
 
+const LEVEL_1_MANAGEMENT = [
+  ["Chairman / Super Admin", "GB-SA-001", "GBOwner@2025", "Full Access"],
+  ["Managing Director", "GB-MD-001", "MD@2026", "Full Access"],
+  ["Executive Director", "GB-ED-001", "ED@2026", "Full Access"],
+];
+
+const LEVEL_2_MANAGEMENT = [
+  ["Head of Sales", "SALES001", "sales@123", "Department Head"],
+  ["Creative Head", "CRE001", "creative@123", "Department Head"],
+  ["IT Head", "IT001", "it@123", "Department Head"],
+  ["Digital Marketing Head", "DM001", "dm@123", "Department Head"],
+  ["CRM Head", "CRM001", "crm@123", "Department Head"],
+  ["HR", "HR001", "hr@123", "Admin"],
+  ["Administration", "ADMIN-AKILA", "Akila@Admin2026", "Admin"],
+];
+
+const LEVEL_3_EMPLOYEES = [
+  ["Thanga Durai", "GB2026001", "Thanga@GB2026001", "Business Development Executive"],
+  ["Vignesh", "GB2026002", "Vignesh@GB2026002", "Web Developer"],
+  ["Praveen", "GB2026003", "Praveen@GB2026003", "Content Creator"],
+  ["Bala Ganesan", "GB2026004", "Bala@GB2026004", "Video Editor"],
+  ["Fradrick", "GB2026005", "Fradrick@GB2026005", "Graphic Designer"],
+  ["Anbarasan", "GB2026006", "Anbu@GB2026006", "IT Technician"],
+  ["Social Media Marketer", "GB2026007", "DemoDM@GB2026007", "Social Media Marketer"],
+  ["CRM Employee", "GB2026008", "CrmEmp@GB2026008", "CRM Employee"],
+  ["Senior Login User", "GB2026009", "Senior@GB2026009", "Senior Employee"],
+  ["Junior Login User", "GB2026010", "Junior@GB2026010", "Junior Employee"],
+  ["Cinematographer", "GB2026011", "Cinema@GB2026011", "Cinematographer"],
+  ["SEO Executive", "GB2026012", "SEO@GB2026012", "SEO Executive"],
+  ["Performance Marketer", "GB2026013", "Performance@GB2026013", "Performance Marketer"],
+];
+
 const ROLE_CONFIG = {
+  management: {
+    allowedRoles: ["super_admin", "admin"],
+    adminTypes: ["manager", "hr", "administrative", "admin", ""],
+    category: 1,
+    categoryLabel: "Level 1-3",
+    title: "Management Login",
+    description: "Top management, department heads, HR and administration access.",
+    userLabel: "Management User ID",
+    placeholder: "GB-SA-001 or SALES001",
+    dashboard: "/manager/workspace",
+    iconStyle: "bg-red-50 text-[#e32028]",
+    credentialGroups: [
+      {
+        title: "Level 1 - Chairman",
+        access: "Chairman full access.",
+        credentials: LEVEL_1_MANAGEMENT.filter(([, id]) => id === "GB-SA-001"),
+      },
+      {
+        title: "Level 2 - Directors / HR / Administration",
+        access: "Managing Director, Executive Director, HR and Administration.",
+        credentials: [
+          ...LEVEL_1_MANAGEMENT.filter(([, id]) => ["GB-MD-001", "GB-ED-001"].includes(id)),
+          ...LEVEL_2_MANAGEMENT.filter(([, id]) => ["HR001", "ADMIN-AKILA"].includes(id)),
+        ],
+      },
+      {
+        title: "Level 3 - Department Heads",
+        access: "Department employees, attendance, leave management, work assignment, reports and team performance.",
+        credentials: LEVEL_2_MANAGEMENT.filter(([, id]) => !["HR001", "ADMIN-AKILA"].includes(id)),
+      },
+    ],
+  },
+  employees: {
+    apiRole: "employee",
+    category: 4,
+    categoryLabel: "Level 4",
+    title: "Employee Login",
+    description: "Employee access for profile, attendance, leave, assigned work, reports, documents and announcements.",
+    userLabel: "Employee User ID",
+    placeholder: "GB2026001",
+    dashboard: "/employee/workspace",
+    iconStyle: "bg-emerald-50 text-emerald-600",
+    credentialGroups: [
+      {
+        title: "Level 4 - Employees",
+        access: "My profile, my attendance, my leave, assigned work, submit reports, documents and announcements.",
+        credentials: LEVEL_3_EMPLOYEES,
+      },
+    ],
+  },
   "super-admin": {
     apiRole: "super_admin",
     category: 1,
-    categoryLabel: "Category 1",
+    categoryLabel: "Level 1",
     title: "Super Admin Login",
     description: "Owner access for the complete GoBright system.",
     userLabel: "Super Admin Name / User ID",
@@ -26,62 +140,51 @@ const ROLE_CONFIG = {
   admin: {
     allowedRoles: ["super_admin", "admin"],
     adminTypes: ["admin", "hr", "administrative", ""],
-    category: 1,
-    categoryLabel: "Category 1 Admin",
+    category: 2,
+    categoryLabel: "Level 2 Admin",
     title: "Admin Login",
     description: "Super Admin Owner, HR Demo User and Administrative Akila can sign in here.",
     userLabel: "User ID",
     placeholder: "GB-SA-001 or HR001",
     dashboard: "/manager/workspace",
     iconStyle: "bg-blue-50 text-blue-600",
-    credentials: [
-      ["Super Admin Owner", "GB-SA-001", "GBOwner@2025"],
-      ["HR Demo User", "HR001", "hr@123"],
-      ["Administrative Akila", "ADMIN-AKILA", "Akila@Admin2026"],
+    credentialGroups: [
+      { title: "Management Roles", access: "Top management, HR and administration.", credentials: [...LEVEL_1_MANAGEMENT, ...LEVEL_2_MANAGEMENT.filter(([, id]) => ["HR001", "ADMIN-AKILA"].includes(id))] },
     ],
   },
   managers: {
     allowedRoles: ["admin"],
     adminTypes: ["manager"],
-    category: 2,
-    categoryLabel: "Managers",
+    category: 3,
+    categoryLabel: "Level 3 Heads",
     title: "Managers Login",
     description: "5 team managers can sign in here.",
     userLabel: "Manager ID",
     placeholder: "GB-MGR-IT",
     dashboard: "/manager/workspace",
     iconStyle: "bg-blue-50 text-blue-600",
-    credentials: [
-      ["IT Manager", "IT001", "it@123"],
-      ["Creative Manager", "CRE001", "creative@123"],
-      ["Digital Marketing", "DM001", "dm@123"],
-      ["Sales Manager", "SALES001", "sales@123"],
-      ["CRM Head", "CRM001", "crm@123"],
+    credentialGroups: [
+      { title: "Department Heads", access: "Team attendance, work, reports and performance.", credentials: LEVEL_2_MANAGEMENT.filter(([, id]) => !["HR001", "ADMIN-AKILA"].includes(id)) },
     ],
   },
   employee: {
     apiRole: "employee",
-    category: 3,
-    categoryLabel: "Category 3",
+    category: 4,
+    categoryLabel: "Level 4",
     title: "Employee Login",
     description: "Open your personal attendance and work dashboard.",
     userLabel: "User ID",
     placeholder: "GB2026001",
     dashboard: "/employee/workspace",
     iconStyle: "bg-emerald-50 text-emerald-600",
-    credentials: [
-      ["Thanga Durai", "GB2026001", "Thanga@GB2026001"],
-      ["Vignesh", "GB2026002", "Vignesh@GB2026002"],
-      ["Praveen", "GB2026003", "Praveen@GB2026003"],
-      ["Bala Ganesan", "GB2026004", "Bala@GB2026004"],
-      ["Fradrick", "GB2026005", "Fradrick@GB2026005"],
-      ["Anbarasan", "GB2026006", "Anbu@GB2026006"],
+    credentialGroups: [
+      { title: "Employee Roles", access: "Personal profile, attendance, leave, work and reports.", credentials: LEVEL_3_EMPLOYEES },
     ],
   },
   staff: {
     allowedRoles: ["admin", "employee"],
     adminTypes: ["manager", ""],
-    category: 3,
+    category: 4,
     categoryLabel: "Staff",
     title: "Staff Login",
     description: "Managers and employees can use this same login form.",
@@ -89,18 +192,9 @@ const ROLE_CONFIG = {
     placeholder: "IT001 or GB2026001",
     dashboard: "/employee/workspace",
     iconStyle: "bg-emerald-50 text-emerald-600",
-    credentials: [
-      ["IT Manager", "IT001", "it@123"],
-      ["Creative Manager", "CRE001", "creative@123"],
-      ["Digital Marketing", "DM001", "dm@123"],
-      ["Sales Manager", "SALES001", "sales@123"],
-      ["CRM Head", "CRM001", "crm@123"],
-      ["Thanga Durai", "GB2026001", "Thanga@GB2026001"],
-      ["Vignesh", "GB2026002", "Vignesh@GB2026002"],
-      ["Praveen", "GB2026003", "Praveen@GB2026003"],
-      ["Bala Ganesan", "GB2026004", "Bala@GB2026004"],
-      ["Fradrick", "GB2026005", "Fradrick@GB2026005"],
-      ["Anbarasan", "GB2026006", "Anbu@GB2026006"],
+    credentialGroups: [
+      { title: "Management Roles", access: "Department heads and admin users.", credentials: LEVEL_2_MANAGEMENT },
+      { title: "Employee Roles", access: "Level 4 employee access.", credentials: LEVEL_3_EMPLOYEES },
     ],
   },
 };
@@ -114,6 +208,7 @@ export default function RoleLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [selectedCredential, setSelectedCredential] = useState(null);
 
   useEffect(() => {
     clearAuthSession();
@@ -181,9 +276,12 @@ export default function RoleLogin() {
     loginWithCredentials(id, pass);
   }
 
+  const credentialGroups = roleConfig.credentialGroups
+    || (roleConfig.credentials?.length ? [{ title: "Quick Login", access: "", credentials: roleConfig.credentials }] : []);
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f7f7f7] p-4">
-      <section className="w-full max-w-md overflow-hidden rounded-3xl border border-[#e8e8e8] bg-white shadow-[0_20px_60px_rgba(17,24,39,0.1)]">
+    <main className="flex min-h-screen items-center justify-center bg-[#f7f7f7] p-3 sm:p-4">
+      <section className="w-full max-w-5xl overflow-hidden rounded-2xl border border-[#e8e8e8] bg-white shadow-[0_20px_60px_rgba(17,24,39,0.1)] sm:rounded-3xl">
         <div className="px-5 pt-5">
           <button
             type="button"
@@ -211,79 +309,105 @@ export default function RoleLogin() {
           <p className="mt-2 text-sm font-medium leading-6 text-[#666]">{roleConfig.description}</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-6">
-          <div>
-            <label className="mb-1.5 block text-xs font-bold text-[#555]" htmlFor="user-id">{roleConfig.userLabel}</label>
-            <input
-              id="user-id"
-              value={userId}
-              onChange={(event) => setUserId(event.target.value)}
-              placeholder={roleConfig.placeholder}
-              autoComplete="username"
-              className="min-h-12 w-full rounded-xl border border-[#dddddd] px-4 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-bold text-[#555]" htmlFor="password">Password</label>
-            <div className="relative">
+        <form onSubmit={handleSubmit} className="grid items-center gap-5 p-4 sm:p-6 lg:grid-cols-[0.9fr_1.1fr]">
+          <div className="mx-auto w-full max-w-sm space-y-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-[#555]" htmlFor="user-id">{roleConfig.userLabel}</label>
               <input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="Enter password"
-                autoComplete="current-password"
-                className="min-h-12 w-full rounded-xl border border-[#dddddd] px-4 pr-20 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
+                id="user-id"
+                value={userId}
+                onChange={(event) => setUserId(event.target.value)}
+                placeholder={roleConfig.placeholder}
+                autoComplete="username"
+                className="min-h-12 w-full rounded-xl border border-[#dddddd] px-4 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
                 required
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword((visible) => !visible)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#e32028]"
-              >
-                {showPassword ? "Hide" : "Show"}
-              </button>
             </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-bold text-[#555]" htmlFor="password">Password</label>
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Enter password"
+                  autoComplete="current-password"
+                  className="min-h-12 w-full rounded-xl border border-[#dddddd] px-4 pr-20 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#e32028]"
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </div>
+
+            {error ? (
+              <p role="alert" className="rounded-xl bg-red-50 px-3 py-2.5 text-xs font-bold text-red-600">
+                {error}
+              </p>
+            ) : null}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="min-h-12 w-full rounded-xl bg-[#e32028] text-sm font-black text-white shadow-[0_8px_18px_rgba(227,32,40,0.2)] transition hover:bg-[#c91d24] focus:outline-none focus:ring-4 focus:ring-red-100 disabled:opacity-60"
+            >
+              {loading ? "Signing in..." : "Login to Dashboard"}
+            </button>
+
           </div>
 
-          {error ? (
-            <p role="alert" className="rounded-xl bg-red-50 px-3 py-2.5 text-xs font-bold text-red-600">
-              {error}
-            </p>
-          ) : null}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="min-h-12 w-full rounded-xl bg-[#e32028] text-sm font-black text-white shadow-[0_8px_18px_rgba(227,32,40,0.2)] transition hover:bg-[#c91d24] focus:outline-none focus:ring-4 focus:ring-red-100 disabled:opacity-60"
-          >
-            {loading ? "Signing in..." : "Login to Dashboard"}
-          </button>
-
-          {SHOW_DEMO_CREDENTIALS && roleConfig.credentials?.length ? (
-            <section className="rounded-2xl border border-[#eeeeee] bg-[#fafafa] p-3">
-              <h2 className="text-xs font-black uppercase tracking-[0.12em] text-[#555]">Demo User ID / Password</h2>
-              <div className="mt-3 max-h-52 space-y-2 overflow-y-auto pr-1">
-                {roleConfig.credentials.map(([name, id, pass]) => (
-                  <button
-                    key={`${name}-${id}`}
-                    type="button"
-                    onClick={() => loginDemoAccount(id, pass)}
-                    disabled={loading}
-                    className="w-full rounded-xl bg-white px-3 py-2 text-left text-xs shadow-sm transition hover:bg-red-50 focus:outline-none focus:ring-4 focus:ring-red-100"
-                  >
-                    <p className="font-black text-[#171717]">{name}</p>
-                    <p className="mt-1 font-mono font-bold text-[#555]">ID: {id}</p>
-                    <p className="font-mono font-bold text-[#e32028]">Pass: {pass}</p>
-                    <p className="mt-1 font-black text-emerald-700">Click to login</p>
-                  </button>
+          {SHOW_DEMO_CREDENTIALS && credentialGroups.length ? (
+            <section className="rounded-2xl border border-[#eeeeee] bg-[#fafafa] p-3 sm:p-4">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <h2 className="text-xs font-black uppercase tracking-[0.12em] text-[#555]">Quick Demo Users</h2>
+                  <p className="mt-1 text-xs font-bold text-[#777]">Click name to view details. Auto-login or enter manually.</p>
+                </div>
+              </div>
+              <div className="mt-3 max-h-[420px] space-y-3 overflow-y-auto pr-1">
+                {credentialGroups.map((group) => (
+                  <div key={group.title} className="rounded-xl border border-[#e8e8e8] bg-white p-3">
+                    <div className="mb-2">
+                      <p className="text-xs font-black text-[#171717]">{group.title}</p>
+                      {group.access ? <p className="mt-1 text-[11px] font-semibold leading-5 text-[#666]">{group.access}</p> : null}
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {group.credentials.map((cred) => (
+                        <div key={`${cred[0]}-${cred[1]}`} className="flex gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCredential(cred)}
+                            className="flex-1 rounded-lg border border-[#efefef] bg-[#fbfbfb] px-2 py-2 text-center text-xs font-black text-[#171717] transition hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                          >
+                            {cred[0]}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => loginDemoAccount(cred[1], cred[2])}
+                            disabled={loading}
+                            title="Auto-login"
+                            className="rounded-lg border border-[#efefef] bg-[#fbfbfb] px-2 py-2 text-center text-xs font-black text-[#e32028] transition hover:border-[#e32028] hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-200 disabled:opacity-60"
+                          >
+                            →
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
             </section>
           ) : null}
         </form>
+
+        <CredentialModal user={selectedCredential} onClose={() => setSelectedCredential(null)} />
       </section>
     </main>
   );

@@ -1,5 +1,28 @@
 ﻿@import "tailwindcss";
 
+/* -- Mobile-friendly base styles -------------------------------------- */
+html, body {
+  width: 100%;
+  overflow-x: hidden;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Touch-friendly sizing for mobile */
+@media (max-width: 768px) {
+  button, input[type="button"], input[type="submit"], a[role="button"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  input[type="text"], input[type="email"], input[type="password"], input[type="search"], textarea, select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
 /* Global readability bump for small body/supporting text */
 #root :where(.text-xs) {
   font-size: 0.875rem;
@@ -98,6 +121,41 @@
   to   { transform: translateX(-50%); }
 }
 
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes swipeIn {
+  from { opacity: 0; transform: translateX(100%); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes swipeOut {
+  from { opacity: 1; transform: translateX(0); }
+  to   { opacity: 0; transform: translateX(100%); }
+}
+
 .animate-marquee {
   animation: marqueeScroll 28s linear infinite;
   will-change: transform;
@@ -105,6 +163,15 @@
 .animate-marquee:hover {
   animation-play-state: paused;
 }
+
+/* Mobile-optimized animations */
+.animate-slide-up { animation: slideUp 0.5s ease-out both; }
+.animate-slide-down { animation: slideDown 0.5s ease-out both; }
+.animate-bounce { animation: bounce 1s ease-in-out infinite; }
+.animate-pulse-light { animation: pulse 2s ease-in-out infinite; }
+.animate-spin { animation: spin 1s linear infinite; }
+.animate-swipe-in { animation: swipeIn 0.4s ease-out both; }
+.animate-swipe-out { animation: swipeOut 0.4s ease-out both; }
 
 /* -- Utility animation classes ---------------------------------------- */
 .animate-fade-up    { animation: fadeUp   0.7s ease both; }
@@ -132,6 +199,71 @@
 .delay-600 { animation-delay: 600ms; }
 .delay-700 { animation-delay: 700ms; }
 .delay-800 { animation-delay: 800ms; }
+
+/* Mobile-friendly responsive utilities */
+@media (max-width: 640px) {
+  /* Compact spacing for mobile */
+  .mobile-compact > * + * {
+    margin-top: 0.5rem;
+  }
+
+  /* Full-width mobile cards */
+  .mobile-card {
+    border-radius: 0.75rem;
+    padding: 1rem;
+  }
+
+  /* Responsive grid for mobile */
+  .grid-mobile-1 {
+    grid-template-columns: 1fr;
+  }
+
+  /* Flexible table for mobile */
+  .table-mobile {
+    font-size: 0.875rem;
+  }
+
+  /* Responsive typography */
+  h1 { font-size: 1.5rem !important; }
+  h2 { font-size: 1.25rem !important; }
+  h3 { font-size: 1.125rem !important; }
+  p { font-size: 0.95rem !important; }
+}
+
+@media (max-width: 768px) {
+  /* Tablet optimization */
+  .responsive-padding {
+    padding: 1rem;
+  }
+
+  .responsive-gap {
+    gap: 0.75rem;
+  }
+}
+
+/* Touch device optimizations */
+@media (hover: none) and (pointer: coarse) {
+  button, a, input[type="button"] {
+    transition: all 0.2s ease;
+  }
+
+  button:active, a:active, input[type="button"]:active {
+    transform: scale(0.98);
+    opacity: 0.9;
+  }
+}
+
+/* Container queries for responsive components */
+@supports (container-type: inline-size) {
+  .responsive-container {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 400px) {
+    .mobile-small { font-size: 0.875rem; }
+    .hide-mobile-small { display: none; }
+  }
+}
 
 /* -- Scroll-driven animation classes ---------------------------------- */
 .scroll-fade-up {
@@ -300,9 +432,19 @@
   *,
   .animate-fade-up, .animate-fade-down, .animate-fade-left, .animate-fade-right,
   .animate-scale-in, .animate-float, .animate-glow-pulse, .animate-border-pulse,
+  .animate-slide-up, .animate-slide-down, .animate-bounce, .animate-pulse-light,
+  .animate-spin, .animate-swipe-in, .animate-swipe-out,
   .scroll-fade-up, .scroll-fade-left, .scroll-fade-right, .scroll-scale-in,
   .service-page section, .service-page article {
     animation: none !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Optimize animations for lower-end devices */
+@media (prefers-reduced-motion: no-preference) and (update: slow) {
+  .animate-fade-up, .animate-fade-down, .animate-fade-left, .animate-fade-right,
+  .animate-scale-in, .animate-slide-up, .animate-slide-down {
+    animation-duration: 0.4s;
   }
 }

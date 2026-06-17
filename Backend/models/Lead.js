@@ -26,30 +26,65 @@ const statusHistorySchema = new mongoose.Schema(
   { _id: false },
 );
 
+const contactDetailSchema = new mongoose.Schema(
+  {
+    contactPersonName: { type: String, default: "", trim: true },
+    designation: { type: String, default: "", trim: true },
+    mobileNumber: { type: String, default: "", trim: true },
+    emailAddress: { type: String, default: "", trim: true },
+  },
+  { _id: false },
+);
+
+const systemInfoSchema = new mongoose.Schema(
+  {
+    createdByName: { type: String, default: "", trim: true },
+    bdeId: { type: String, default: "", trim: true, uppercase: true },
+    bdeName: { type: String, default: "", trim: true },
+    headOfSalesId: { type: String, default: "", trim: true, uppercase: true },
+    headOfSalesName: { type: String, default: "", trim: true },
+    crmExecutiveId: { type: String, default: "", trim: true, uppercase: true },
+    crmExecutiveName: { type: String, default: "", trim: true },
+    chairmanId: { type: String, default: "", trim: true, uppercase: true },
+    chairmanName: { type: String, default: "", trim: true },
+    createdDateTime: Date,
+  },
+  { _id: false },
+);
+
 const leadSchema = new mongoose.Schema({
   leadId: { type: String, unique: true, required: true },
   leadName: { type: String, required: true },
+  clientName: String,
+  clientNumber: String,
   companyName: String,
   contactPerson: String,
   additionalContactName: String,
   additionalContactNumber: String,
+  contacts: { type: [contactDetailSchema], default: [] },
   email: String,
   email2: String,
   phone: String,
   contactNumber2: String,
   address: String,
+  fullAddress: String,
   city: String,
   state: String,
   googleMapUrl: String,
+  googleMapLocationLink: String,
   googleMapUrl2: String,
   googleMapUrl3: String,
   googleMapUrl4: String,
   salesExecutive: String,
   businessType: String,
+  leadSource: String,
+  leadType: String,
   areaLocality: String,
   leadDate: Date,
   nextMeetingDate: Date,
   requirementDetails: String,
+  feedbackNotes: String,
+  estimatedBudget: Number,
   sourceBy: String,
   leadCategory: {
     type: String,
@@ -58,6 +93,10 @@ const leadSchema = new mongoose.Schema({
     index: true,
   },
   meetingNotes: String,
+  leadStatusLabel: String,
+  followUpNotes: String,
+  mediaPhotos: { type: [String], default: [] },
+  systemInfo: { type: systemInfoSchema, default: () => ({}) },
   customFields: [{
     title: { type: String, trim: true },
     value: { type: String, trim: true },

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { showSuccessToast, showErrorToast } from "../../UI/Toast";
 import { remainingLeadImportRows, validateLeadImportRows } from "../Sales/leadImportValidation";
+import LeadEntryForm, { normalizeLeadEntryPayload } from "../Sales/LeadEntryForm";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 const DEFAULT_SALES_EMPLOYEES = [
@@ -15,15 +16,32 @@ const CATEGORIES = [
   { value: "add_more", label: "Add More Leads" },
 ];
 const EMPTY_FORM = {
-  leadName: "",
+  leadDate: new Date().toISOString().slice(0, 10),
   companyName: "",
-  contactPerson: "",
-  email: "",
-  phone: "",
+  clientName: "",
+  clientNumber: "",
+  leadName: "",
+  businessType: "",
+  leadSource: "ALL",
+  leadType: "Warm Lead",
+  contacts: [{ contactPersonName: "", designation: "", mobileNumber: "", emailAddress: "" }],
   city: "",
+  areaLocality: "",
+  fullAddress: "",
+  googleMapLocationLink: "",
   requirementDetails: "",
+  feedbackNotes: "",
+  estimatedBudget: "",
+  leadStatusValue: "contacted_interested",
+  nextMeetingDate: "",
+  followUpNotes: "",
+  mediaPhotos: [""],
   leadCategory: "digital",
-  status: "new",
+  assignedTo: "",
+  assignedToName: "",
+  headOfSalesName: "Head of Sales",
+  crmExecutiveName: "CRM Head",
+  chairmanName: "Chairman / Super Admin",
 };
 
 function getUser() {
@@ -74,6 +92,8 @@ export default function CrmAllLeads() {
   const [importWorkStatus, setImportWorkStatus] = useState("assigned");
   const [salesEmployees, setSalesEmployees] = useState(DEFAULT_SALES_EMPLOYEES);
   const [importProgress, setImportProgress] = useState(null);
+  const [activeUser] = useState(getUser);
+  const canExport = activeUser.role === "super_admin";
 
   useEffect(() => {
     Promise.all([
@@ -90,7 +110,15 @@ export default function CrmAllLeads() {
   async function fetchLeads() {
     try {
       setLoading(true);
-      const data = await readJson(await fetch(`${API}/leads?crmOnly=true`, { headers: authHeaders() }));
+      const params = new URLSearchParams();
+      if (canExport) {
+        params.set("crmOnly", "true");
+      } else {
+        params.set("employeeId", activeUser.employeeId || activeUser.userId || "");
+        params.set("ownOnly", "true");
+        params.set("days", "30");
+      }
+      const data = await readJson(await fetch(`${API}/leads?${params}`, { headers: authHeaders() }));
       setLeads(data.leads || []);
     } catch (error) {
       showErrorToast(error.message);
@@ -101,8 +129,12 @@ export default function CrmAllLeads() {
 
   async function saveLead(event) {
     event.preventDefault();
-    if (!form.leadName.trim()) {
-      showErrorToast("Lead name is required");
+    const payload = {
+      ...normalizeLeadEntryPayload(form),
+      leadCategory: form.leadCategory || "digital",
+    };
+    if (!payload.leadName.trim()) {
+      showErrorToast("Client name or company name is required.");
       return;
     }
     try {
@@ -110,7 +142,7 @@ export default function CrmAllLeads() {
       const data = await readJson(await fetch(`${API}/leads`, {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       }));
       setLeads((current) => [data.lead, ...current]);
       setForm(EMPTY_FORM);
@@ -225,6 +257,26 @@ export default function CrmAllLeads() {
     }
   }
 
+  async function exportLeadsPdf() {
+    try {
+      setWorking(true);
+      const response = await fetch(`${API}/leads/export-pdf`, { headers: authHeaders() });
+      if (!response.ok) throw new Error("PDF export failed");
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `crm-leads-${new Date().toISOString().slice(0, 10)}.pdf`;
+      link.click();
+      URL.revokeObjectURL(url);
+      showSuccessToast("CRM leads PDF exported.");
+    } catch (error) {
+      showErrorToast(error.message);
+    } finally {
+      setWorking(false);
+    }
+  }
+
   const filteredLeads = useMemo(() => (
     category === "all" ? leads : leads.filter((lead) => lead.leadCategory === category)
   ), [category, leads]);
@@ -237,21 +289,21 @@ export default function CrmAllLeads() {
   return (
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-black uppercase tracking-[0.16em] text-[#e32028]">CRM Lead</p>
-          <h1 className="mt-1 text-2xl font-black text-[#171717]">CRM All Leads</h1>
-          <p className="mt-1 text-sm font-semibold text-[#666]">Digital, website, Google ads, employee and extra leads stored in DB.</p>
-        </div>
+        <div />
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setShowForm((value) => !value)} className="rounded-md bg-[#e32028] px-4 py-2 text-sm font-black text-white">
             {showForm ? "Close Add Lead" : "Add Lead"}
           </button>
-          <button type="button" onClick={() => fileInputRef.current?.click()} disabled={working} className="rounded-md border border-[#19864a] bg-white px-4 py-2 text-sm font-black text-[#12693a]">
-            Excel Lead
-          </button>
-          <button type="button" onClick={exportLeads} disabled={working || leads.length === 0} className="rounded-md bg-[#19864a] px-4 py-2 text-sm font-black text-white disabled:opacity-50">
-            Export
-          </button>
+          {canExport ? (
+            <>
+              <button type="button" onClick={exportLeads} disabled={working || leads.length === 0} className="rounded-md bg-[#19864a] px-4 py-2 text-sm font-black text-white disabled:opacity-50">
+                Export Excel
+              </button>
+              <button type="button" onClick={exportLeadsPdf} disabled={working || leads.length === 0} className="rounded-md bg-[#e32028] px-4 py-2 text-sm font-black text-white disabled:opacity-50">
+                Export PDF
+              </button>
+            </>
+          ) : null}
         </div>
       </header>
 
@@ -267,25 +319,24 @@ export default function CrmAllLeads() {
       </div>
 
       {showForm ? (
-        <form onSubmit={saveLead} className="grid gap-3 rounded-xl border border-[#e8e8e8] bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            ["leadName", "Lead Name *", "text"],
-            ["companyName", "Company", "text"],
-            ["contactPerson", "Contact Person", "text"],
-            ["phone", "Phone", "tel"],
-            ["email", "Email", "email"],
-            ["city", "City", "text"],
-            ["requirementDetails", "Requirement", "text"],
-          ].map(([field, placeholder, type]) => (
-            <input key={field} type={type} value={form[field]} onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.value }))} placeholder={placeholder} className="rounded border border-[#ddd] px-3 py-2.5 text-sm" />
-          ))}
-          <select value={form.leadCategory} onChange={(event) => setForm((current) => ({ ...current, leadCategory: event.target.value }))} className="rounded border border-[#ddd] px-3 py-2.5 text-sm">
-            {CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
-          <button type="submit" disabled={working || !form.leadName.trim()} className="rounded bg-[#171717] px-4 py-2.5 text-sm font-black text-white disabled:opacity-50">
-            {working ? "Submitting..." : "Save CRM Lead"}
-          </button>
-        </form>
+        <section className="rounded-xl border border-[#e8e8e8] bg-white p-3 shadow-sm sm:p-4">
+          <label className="mb-3 block max-w-sm text-xs font-black uppercase tracking-wide text-gray-600">
+            Lead Category
+            <select value={form.leadCategory} onChange={(event) => setForm((current) => ({ ...current, leadCategory: event.target.value }))} className="mt-1.5 w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm font-semibold">
+              {CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+          </label>
+          <LeadEntryForm
+            formData={form}
+            setFormData={setForm}
+            onSubmit={saveLead}
+            onClose={() => setShowForm(false)}
+            saving={working}
+            salesEmployees={salesEmployees}
+            showAssign
+            submitLabel="Save CRM Lead"
+          />
+        </section>
       ) : null}
 
       {importRows.length ? (
@@ -399,14 +450,15 @@ export default function CrmAllLeads() {
                       />
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-black">{lead.leadName}</p>
+                      <p className="font-black">{lead.clientName || lead.leadName}</p>
                       <p className="text-xs text-[#777]">{lead.companyName || "-"} | {lead.leadId || "-"}</p>
+                      <p className="mt-1 text-[0.68rem] font-bold text-[#e32028]">{lead.leadSource || lead.sourceBy || "ALL"} | {lead.leadType || "Warm Lead"}</p>
                     </td>
                     <td className="px-4 py-3 text-xs font-black">{CATEGORIES.find((item) => item.value === lead.leadCategory)?.label || "General"}</td>
-                    <td className="px-4 py-3 text-xs text-[#666]">{lead.phone || "-"}<br />{lead.email || "-"}</td>
-                    <td className="px-4 py-3 text-xs text-[#666]">{lead.requirementDetails || "-"}</td>
+                    <td className="px-4 py-3 text-xs text-[#666]">{lead.clientNumber || lead.phone || "-"}<br />{lead.email || "-"}</td>
+                    <td className="px-4 py-3 text-xs text-[#666]">{lead.requirementDetails || "-"}<br />{lead.followUpNotes || lead.lastFollowUpNote || ""}</td>
                     <td className="px-4 py-3 text-xs font-bold text-blue-800">{lead.assignedToName || "Unassigned"}</td>
-                    <td className="px-4 py-3 text-xs font-black">{lead.workStatus || "ready"}</td>
+                    <td className="px-4 py-3 text-xs font-black">{lead.leadStatusLabel || lead.workStatus || "ready"}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1,7 +1,7 @@
 const fs = require("fs/promises");
 const path = require("path");
 
-const credentialsPath = path.resolve(__dirname, "..", "..", "Frontend", "LOGIN_CREDENTIALS.txt");
+const credentialsPath = path.resolve(__dirname, "..", "..", "Frontend", "public", "LOGIN_CREDENTIALS.txt");
 
 async function upsertCredential({ section = "USERS", label, userId, password }) {
   await fs.mkdir(path.dirname(credentialsPath), { recursive: true });

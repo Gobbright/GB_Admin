@@ -4,9 +4,11 @@ const Employee = require("../models/Employee");
 const UserAccount = require("../models/UserAccount");
 const ActivityLog = require("../models/ActivityLog");
 const { notifyRole } = require("../utils/notifications");
+const { allHierarchyUsers } = require("../utils/roleHierarchy");
 
 const APPROVAL_ADMIN_TYPES = ["hr", "administrative"];
 const DIRECT_ADMIN_TYPES = ["admin", "hr", "administrative"];
+const hierarchyByUserId = new Map(allHierarchyUsers().map((user) => [user.userId, user]));
 
 function derivedAccountFields(employee) {
   const employeeId = (employee.employeeId || "").toUpperCase();
@@ -24,7 +26,7 @@ function derivedAccountFields(employee) {
     userId: employee.employeeId,
     role,
     adminType,
-    category: role === "admin" ? (adminType === "manager" ? 2 : 1) : 3,
+    category: role === "admin" ? (adminType === "manager" ? 3 : 2) : 4,
     team: employee.department || "",
     profileImage: "",
   };
@@ -63,9 +65,9 @@ function normalizeProfileImage(value) {
 
 function categoryFor(role, adminType) {
   if (role === "super_admin") return 1;
-  if (role === "admin" && DIRECT_ADMIN_TYPES.includes(adminType || "")) return 1;
-  if (role === "admin") return 2;
-  return 3;
+  if (role === "admin" && DIRECT_ADMIN_TYPES.includes(adminType || "")) return 2;
+  if (role === "admin") return 3;
+  return 4;
 }
 
 function roleFieldsFromBody(body, employee) {
@@ -81,7 +83,7 @@ function roleFieldsFromBody(body, employee) {
 
 function employeePayload(body, existing = {}) {
   const payload = {};
-  const fields = ["name", "mobile", "email", "department", "joiningDate", "salary", "address", "status"];
+  const fields = ["name", "mobile", "phone", "email", "department", "joiningDate", "salary", "address", "status", "bde"];
   fields.forEach((field) => {
     if (body[field] !== undefined) payload[field] = body[field];
   });
@@ -103,6 +105,7 @@ async function syncUserAccount(employee, body, passwordHash, existingPasswordHas
     department: employee.department || "",
     team: body.team || employee.department || "",
     status: employee.status || "active",
+    folder: hierarchyByUserId.get(employee.employeeId)?.componentFolder || "",
     ...roleFields,
   };
   if (passwordHash) update.password = passwordHash;

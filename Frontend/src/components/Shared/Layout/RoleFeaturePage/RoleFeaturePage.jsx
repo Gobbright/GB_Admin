@@ -40,7 +40,11 @@ function isSalesTeamEmployee(user = {}) {
     user.reportsTo,
   ].join(" ").toLowerCase();
   return user.role === "employee"
-    && (text.includes("sales") || String(user.reportsTo || "").toUpperCase() === "SALES001");
+    && (text.includes("sales")
+      || text.includes("crm")
+      || text.includes("business development")
+      || String(user.reportsTo || "").toUpperCase() === "SALES001"
+      || String(user.reportsTo || "").toUpperCase() === "CRM001");
 }
 
 function isCreativeTeam(user = {}) {

@@ -1,7 +1,12 @@
 const router = require("express").Router();
 const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 const Employee = require("../models/Employee");
 const UserAccount = require("../models/UserAccount");
+const { allHierarchyUsers, topManagementCredentials } = require("../utils/roleHierarchy");
+
+const hierarchyByUserId = new Map(allHierarchyUsers().map((user) => [user.userId, user]));
+const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-key-change-in-production";
 
 router.post("/employee-login", async (req, res) => {
   try {
@@ -76,24 +81,42 @@ router.post("/role-login", async (req, res) => {
       return res.status(400).json({ success: false, message: "User ID and password are required." });
 
     const normalizedId = userId.toUpperCase().trim();
-    if (normalizedId === "GB-SA-001") {
-      if (password !== (process.env.OWNER_PASSWORD || "GBOwner@2025")) {
+    const topManagementAccount = topManagementCredentials[normalizedId];
+    if (topManagementAccount) {
+      const hierarchyUser = hierarchyByUserId.get(normalizedId);
+      const expectedPassword = process.env[topManagementAccount.passwordEnv] || topManagementAccount.defaultPassword;
+      if (password !== expectedPassword) {
         return res.status(401).json({ success: false, message: "Incorrect password." });
       }
+      const displayName = normalizedId === "GB-SA-001"
+        ? "Chairman / Super Admin"
+        : process.env[topManagementAccount.nameEnv] || topManagementAccount.defaultName;
+      const token = jwt.sign(
+        {
+          userId: normalizedId,
+          role: "super_admin",
+          name: displayName,
+          category: hierarchyUser?.category || 1,
+        },
+        JWT_SECRET,
+        { expiresIn: "24h" }
+      );
+      console.log("[AUTH] Super admin login:", normalizedId, "JWT generated");
       return res.json({
         success: true,
         user: {
-          employeeId: "GB-SA-001",
-          userId: "GB-SA-001",
-          name: process.env.OWNER_NAME || "Super Admin",
-          position: "Owner",
+          employeeId: normalizedId,
+          userId: normalizedId,
+          name: displayName,
+          position: topManagementAccount.position,
           role: "super_admin",
           adminType: "",
-          category: 1,
+          category: hierarchyUser?.category || 1,
           department: "Management",
           team: "Management",
+          folder: hierarchyUser?.componentFolder || "Level1/Chairman",
         },
-        authToken: "token_GB-SA-001",
+        authToken: token,
       });
     }
 
@@ -126,17 +149,31 @@ router.post("/role-login", async (req, res) => {
       designation: employee.designation || employee.position || "",
       role,
       adminType,
-      category: savedAccount?.category || (role === "admin" ? (adminType === "manager" ? 2 : 1) : 3),
+      category: savedAccount?.category || hierarchyByUserId.get(accountId)?.category || (role === "admin" ? (adminType === "manager" ? 3 : 2) : 4),
       department: employee.department || savedAccount?.department || "",
       team: savedAccount?.team || employee.department || "",
       reportsTo: savedAccount?.reportsTo || "",
       profileImage: savedAccount?.profileImage || "",
+      folder: savedAccount?.folder || hierarchyByUserId.get(accountId)?.componentFolder || "",
     };
+
+    const token = jwt.sign(
+      {
+        userId: user.userId,
+        role: user.role,
+        adminType: user.adminType,
+        name: user.name,
+        category: user.category,
+      },
+      JWT_SECRET,
+      { expiresIn: "24h" }
+    );
+    console.log("[AUTH]", user.role, "login:", accountId, "JWT generated");
 
     return res.json({
       success: true,
       user,
-      authToken: "token_" + employee.employeeId,
+      authToken: token,
     });
   } catch (err) {
     console.error("role-login error:", err);

@@ -1,25 +1,24 @@
 import { useNavigate } from "react-router-dom";
-import { useNotification } from "../../../../hooks/useNotification";
 import logo from "../../../../assets/img/logo.png";
 
 const ROLES = [
   {
-    id: "admin",
-    title: "Admin",
-    subtitle: "Owner + HR + Administrative",
-    description: "Owner, HR demo, admin and administrative Akila access",
-    loginNames: ["Super Admin Owner", "HR Demo User", "Administrative Akila"],
+    id: "management",
+    title: "Management Roles",
+    subtitle: "Level 1 + 2 + 3",
+    description: "Chairman, directors, HR, administration and department heads.",
+    loginNames: ["Chairman", "Managing Director", "Executive Director", "HR", "Administration", "Head of Sales", "Creative Head", "IT Head", "CRM Head"],
     icon: "owner",
     iconStyle: "bg-[#ffe8e8] text-[#ed1c24]",
   },
   {
-    id: "staff",
-    title: "Staff",
-    subtitle: "Managers + Employees",
-    description: "Managers and employees can sign in from one login form",
-    loginNames: ["IT Manager", "Creative", "Sales", "CRM", "Thanga Durai", "Vignesh", "Praveen", "Anbarasan"],
-    icon: "management",
-    iconStyle: "bg-[#e7f1ff] text-[#075ab5]",
+    id: "employees",
+    title: "Employee Roles",
+    subtitle: "Level 4",
+    description: "All employees including senior and junior login users.",
+    loginNames: ["BDE", "CRM", "Graphic Designer", "Video Editor", "Content Creator", "Cinematographer", "Web Developer", "IT Technician", "SEO", "Social Media", "Performance Marketer", "Senior", "Junior"],
+    icon: "employee",
+    iconStyle: "bg-[#ecfdf5] text-[#059669]",
   },
 ];
 
@@ -105,30 +104,30 @@ export default function WelcomePage() {
             </p>
           </section>
 
-          <section aria-label="Choose your role" className="gb-welcome-role-grid mx-auto mt-3 grid w-full max-w-3xl grid-cols-2 gap-2 overflow-hidden sm:mt-5 sm:gap-4">
+          <section aria-label="Choose your role" className="gb-welcome-role-grid mx-auto mt-3 grid w-full max-w-4xl grid-cols-1 gap-3 overflow-hidden sm:mt-5 md:grid-cols-2 md:gap-4">
             {ROLES.map((role) => (
               <article
                 key={`${role.id}-${role.title}`}
-                className="gb-welcome-card flex min-w-0 overflow-hidden flex-col items-center rounded-[5px] border border-[#e8e8e8] bg-white px-1.5 py-1.5 text-center shadow-[0_4px_14px_rgba(17,17,17,0.05)] sm:rounded-xl sm:px-3 sm:py-3.5"
+                className="gb-welcome-card flex min-w-0 overflow-hidden flex-col items-center rounded-xl border border-[#e8e8e8] bg-white px-3 py-3 text-center shadow-[0_4px_14px_rgba(17,17,17,0.05)] sm:px-4 sm:py-4"
               >
                 <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full sm:h-16 sm:w-16 ${role.iconStyle}`}>
                   <RoleIcon name={role.icon} />
                 </span>
 
-                <div className="mt-1 flex min-h-[34px] flex-col justify-center sm:mt-2 sm:min-h-[44px]">
-                  <h2 className="text-[10px] font-black leading-[1.12] sm:text-[16px]">
+                <div className="mt-2 flex min-h-[44px] flex-col justify-center">
+                  <h2 className="text-base font-black leading-tight sm:text-xl">
                     {role.title}
                     {role.subtitle ? <span className="block">{role.subtitle}</span> : null}
                   </h2>
                 </div>
 
-                <p className="gb-welcome-description mt-0.5 min-h-[26px] text-[7.5px] font-medium leading-[1.3] text-[#555] sm:mt-1 sm:min-h-[38px] sm:text-[12px] sm:leading-[1.35]">
+                <p className="gb-welcome-description mt-1 min-h-[48px] text-sm font-semibold leading-6 text-[#555]">
                   {role.description}
                 </p>
 
-                <div className="mt-1.5 flex min-h-[42px] w-full flex-wrap justify-center gap-1 sm:mt-2 sm:min-h-[48px]">
+                <div className="mt-2 flex min-h-[74px] w-full flex-wrap justify-center gap-1.5">
                   {role.loginNames.map((name) => (
-                    <span key={name} className="max-w-full truncate rounded-full bg-[#f4f4f4] px-1.5 py-0.5 text-[7px] font-black text-[#555] sm:px-2 sm:text-[10px]">
+                    <span key={name} className="max-w-full rounded-full bg-[#f4f4f4] px-2 py-1 text-xs font-black text-[#555]">
                       {name}
                     </span>
                   ))}
@@ -137,7 +136,7 @@ export default function WelcomePage() {
                 <button
                   type="button"
                   onClick={() => navigate(`/login/${role.id}`)}
-                  className="mt-1.5 flex min-h-7 w-full items-center justify-center gap-1 rounded-[3px] bg-[#e50914] px-1 text-[9px] font-black text-white shadow-[0_3px_8px_rgba(229,9,20,0.24)] transition hover:bg-[#c80811] focus:outline-none focus:ring-4 focus:ring-red-100 sm:mt-2.5 sm:min-h-10 sm:gap-2 sm:rounded-md sm:text-[13px]"
+                  className="mt-2.5 flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-[#e50914] px-3 text-sm font-black text-white shadow-[0_3px_8px_rgba(229,9,20,0.24)] transition hover:bg-[#c80811] focus:outline-none focus:ring-4 focus:ring-red-100"
                 >
                   <LoginIcon />
                   Login
@@ -149,7 +148,7 @@ export default function WelcomePage() {
 
         <footer className="gb-welcome-footer flex shrink-0 items-center justify-center gap-1.5 border-t border-[#e5e5e5] px-2 py-2 text-center text-[8px] font-medium text-[#666] sm:gap-3 sm:px-6 sm:py-3 sm:text-[11px]">
           <BuildingIcon />
-          <span>© 2026 <strong className="text-[#e32028]">GoBright</strong> Solutions. All rights reserved.</span>
+          <span>Copyright 2026 <strong className="text-[#e32028]">GoBright</strong> Solutions. All rights reserved.</span>
           <span className="h-3 w-px bg-[#d8d8d8]" />
           <span>Smart Management. Better Workplace.</span>
         </footer>

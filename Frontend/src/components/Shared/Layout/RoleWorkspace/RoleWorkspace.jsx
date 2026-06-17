@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { getSectionPath } from "../../Routing/roleRoutes";
+import { getItemPath, getSectionPath } from "../../Routing/roleRoutes";
 import WorkspaceHeader from "../WorkspaceHeader/WorkspaceHeader";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
@@ -46,7 +46,22 @@ function isSalesEmployee(user = {}) {
     user.reportsTo,
   ].join(" ").toLowerCase();
   return user.role === "employee"
-    && (identity.includes("sales") || String(user.reportsTo || "").toUpperCase() === "SALES001");
+    && (identity.includes("sales")
+      || identity.includes("crm")
+      || identity.includes("business development")
+      || String(user.reportsTo || "").toUpperCase() === "SALES001"
+      || String(user.reportsTo || "").toUpperCase() === "CRM001");
+}
+
+function canShowFeature(feature = {}, context = {}) {
+  return (
+    !(feature.ownerOnly && context.activeUser.role !== "super_admin")
+    && !(feature.salesManagerOnly && !context.isSalesManager)
+    && !(feature.hideForSalesManager && context.isSalesManager)
+    && !(feature.salesEmployeeOnly && !context.hasSalesEmployeeAccess)
+    && !(feature.hideForSalesEmployee && context.hasSalesEmployeeAccess)
+    && !(feature.creativeOnly && !context.canUseVideos)
+  );
 }
 
 function authHeaders(user = {}) {
@@ -134,6 +149,27 @@ export default function RoleWorkspace({ config }) {
     && !(section.approvalAccessOnly && activeUser.role !== "super_admin" && !isDelegatedCategoryOne)
     && !(section.creativeOnly && !canUseVideos)
   ));
+  const visibilityContext = {
+    activeUser,
+    canUseVideos,
+    hasSalesEmployeeAccess,
+    isSalesManager,
+  };
+
+  function visibleItemsFor(section) {
+    return (section.items || []).filter((item) => canShowFeature(item, visibilityContext));
+  }
+
+  function isPathActive(path) {
+    return location.pathname === path || location.pathname.startsWith(`${path}/`);
+  }
+
+  function isSectionPathActive(section) {
+    const path = getSectionPath(config, section);
+    return section.id === (config.defaultSectionId || "overview")
+      ? location.pathname === path
+      : isPathActive(path);
+  }
 
   useEffect(() => {
     const activeRole = sessionStorage.getItem("gb_role");
@@ -194,12 +230,9 @@ export default function RoleWorkspace({ config }) {
     };
   }, [activeUser, config.role]);
 
-  const activeSection = visibleSections.find((section) => {
-    const path = getSectionPath(config, section);
-    return section.id === (config.defaultSectionId || "overview")
-      ? location.pathname === path
-      : location.pathname.startsWith(path);
-  }) || visibleSections[0] || config.sections[0];
+  const activeSection = visibleSections.find((section) => (
+    visibleItemsFor(section).some((item) => isPathActive(getItemPath(config, section, item)))
+  )) || visibleSections.find(isSectionPathActive) || visibleSections[0] || config.sections[0];
 
   function handleLogout() {
     sessionStorage.removeItem("gb_role");

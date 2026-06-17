@@ -22,7 +22,7 @@ const userAccountSchema = new mongoose.Schema(
     team: { type: String, default: "", trim: true },
     folder: { type: String, default: "", trim: true },
     profileImage: { type: String, default: "" },
-    category: { type: Number, enum: [1, 2, 3], index: true },
+    category: { type: Number, enum: [1, 2, 3, 4], index: true },
     reportsTo: { type: String, default: "", trim: true, uppercase: true },
     permissions: { type: [String], default: [] },
     status: { type: String, enum: ["active", "inactive"], default: "active", index: true },

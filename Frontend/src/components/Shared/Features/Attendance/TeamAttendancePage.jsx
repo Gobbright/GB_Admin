@@ -72,7 +72,7 @@ function statusClass(status) {
 }
 
 function categoryLabel(category) {
-  return `Category ${Number(category || 3)}`;
+  return `Level ${Number(category || 4)}`;
 }
 
 function workModeFor(row) {
@@ -194,9 +194,9 @@ export default function TeamAttendancePage({ initialMode = "today" }) {
       return {};
     }
   });
-  const category = Number(user.category || sessionStorage.getItem("gb_category") || 3);
+  const category = Number(user.category || sessionStorage.getItem("gb_category") || 4);
   const adminType = user.adminType || "";
-  const authorized = category <= 2;
+  const authorized = category <= 3;
   const todayStr = getTodayIST();
 
   const [records, setRecords] = useState([]);
@@ -221,10 +221,11 @@ export default function TeamAttendancePage({ initialMode = "today" }) {
     ])
       .then(([attendanceData, employeesData]) => {
         const visibleEmployees = (employeesData.employees || []).filter((employee) => {
-          const employeeCategory = Number(employee.category || 3);
+          const employeeCategory = Number(employee.category || 4);
           if (category === 1) return true;
           if (["admin", "hr", "administrative"].includes(adminType)) return true;
-          if (category === 2) return employeeCategory === 3 && (!user.department || employee.department === user.department);
+          if (category === 2) return true;
+          if (category === 3) return employeeCategory === 4 && (!user.department || employee.department === user.department);
           return false;
         });
         const visibleEmployeeIds = new Set(visibleEmployees.map((employee) => employee.employeeId));
@@ -256,7 +257,7 @@ export default function TeamAttendancePage({ initialMode = "today" }) {
         position: record?.position || employee.position || "--",
         department: employee.department || "",
         team: employee.team || "",
-        category: Number(employee.category || 3),
+        category: Number(employee.category || 4),
         record,
         status: statusFor(record),
       };
@@ -313,7 +314,7 @@ export default function TeamAttendancePage({ initialMode = "today" }) {
           </span>
           <h1 className="mt-4 text-xl font-black text-[#171717]">Access restricted</h1>
           <p className="mt-2 text-sm font-medium text-[#777]">
-            Category 3 users cannot view team attendance. Contact the super admin if you need access.
+            Level 4 users cannot view team attendance. Contact the super admin if you need access.
           </p>
         </section>
       </div>
@@ -400,16 +401,17 @@ export default function TeamAttendancePage({ initialMode = "today" }) {
             </select>
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-black text-[#555]">Category Filter</label>
+            <label className="mb-1.5 block text-xs font-black text-[#555]">Level Filter</label>
             <select
               value={categoryFilter}
               onChange={(event) => setCategoryFilter(event.target.value)}
               className="min-h-11 w-full rounded-xl border border-[#dddddd] px-3 text-sm font-semibold outline-none focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
             >
-              <option value="all">All Categories</option>
-              {category === 1 ? <option value="1">Category 1</option> : null}
-              {category === 1 ? <option value="2">Category 2</option> : null}
-              <option value="3">Category 3</option>
+              <option value="all">All Levels</option>
+              {category === 1 ? <option value="1">Level 1</option> : null}
+              {category <= 2 ? <option value="2">Level 2</option> : null}
+              {category <= 3 ? <option value="3">Level 3</option> : null}
+              <option value="4">Level 4</option>
             </select>
           </div>
           <div>

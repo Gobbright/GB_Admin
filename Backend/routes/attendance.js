@@ -510,7 +510,7 @@ router.get("/manager/team-attendance/:managerId", async (req, res) => {
     if (!manager) return res.status(404).json({ success: false, message: "Manager not found." });
 
     let query = {};
-    if (manager.category === 1) {
+    if (Number(manager.category || 4) <= 2) {
       query = {};
     } else {
       query = { team: manager.team };
