@@ -12,6 +12,11 @@ const ALL_EMPLOYEES = [
   { id: "GB2026004", name: "Bala Ganesan", position: "Video Editor" },
 ];
 
+const SALES_TEAM = [
+  { id: "GB2026001", name: "Thanga Durai" },
+  { id: "GB2026002", name: "Vignesh" },
+];
+
 function authHeaders() {
   let user = {};
   try {
@@ -78,9 +83,8 @@ function AssignLeadModal({ isOpen, onClose, lead, onAssign }) {
   if (!isOpen || !lead) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 animate-fade-in">
-      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl animate-slide-up max-h-[90vh] overflow-y-auto">
-        {/* Header */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="border-b border-[#e8e8e8] bg-gradient-to-r from-blue-50 to-blue-100 px-6 py-4 flex justify-between items-center sticky top-0">
           <div>
             <h2 className="text-xl font-black text-[#171717]">Assign Lead</h2>
@@ -94,10 +98,8 @@ function AssignLeadModal({ isOpen, onClose, lead, onAssign }) {
           </button>
         </div>
 
-        {/* Content */}
         <div className="p-6 space-y-6">
-          {/* Lead Details */}
-          <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-4 border border-blue-200 animate-fade-in">
+          <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-4 border border-blue-200">
             <h3 className="text-xs font-black text-blue-600 uppercase mb-3">Lead Details</h3>
             <div className="space-y-2">
               <div className="flex justify-between">
@@ -115,8 +117,7 @@ function AssignLeadModal({ isOpen, onClose, lead, onAssign }) {
             </div>
           </div>
 
-          {/* Employee Selection */}
-          <div className="animate-fade-in animation-delay-100">
+          <div>
             <label className="block text-xs font-black text-[#555] mb-3 uppercase">
               Select Employee *
             </label>
@@ -125,10 +126,10 @@ function AssignLeadModal({ isOpen, onClose, lead, onAssign }) {
                 <button
                   key={emp.id}
                   onClick={() => setSelectedEmployee(emp)}
-                  className={`w-full rounded-lg border-2 p-3 text-left transition-all duration-200 transform hover:scale-102 ${
+                  className={`w-full rounded-lg border-2 p-3 text-left transition-all duration-200 ${
                     selectedEmployee?.id === emp.id
-                      ? "border-[#e32028] bg-red-50 scale-102 shadow-md"
-                      : "border-[#e8e8e8] bg-white hover:border-[#e32028] hover:shadow-sm"
+                      ? "border-[#e32028] bg-red-50"
+                      : "border-[#e8e8e8] bg-white hover:border-[#e32028]"
                   }`}
                 >
                   <p className="font-black text-[#171717] text-sm">{emp.name}</p>
@@ -139,8 +140,7 @@ function AssignLeadModal({ isOpen, onClose, lead, onAssign }) {
             </div>
           </div>
 
-          {/* Notes */}
-          <div className="animate-fade-in animation-delay-200">
+          <div>
             <label className="block text-xs font-black text-[#555] mb-2 uppercase">
               Notes (Optional)
             </label>
@@ -155,18 +155,17 @@ function AssignLeadModal({ isOpen, onClose, lead, onAssign }) {
           </div>
         </div>
 
-        {/* Buttons */}
         <div className="mt-6 flex gap-3 border-t border-[#e8e8e8] p-6 bg-gradient-to-r from-gray-50 to-gray-100">
           <button
             onClick={onClose}
-            className="flex-1 rounded-lg border border-[#ddd] px-4 py-2 text-sm font-black text-[#555] transition hover:bg-gray-100 transform hover:scale-105"
+            className="flex-1 rounded-lg border border-[#ddd] px-4 py-2 text-sm font-black text-[#555] transition hover:bg-gray-100"
           >
             Cancel
           </button>
           <button
             onClick={handleAssign}
             disabled={assigning || !selectedEmployee}
-            className="flex-1 rounded-lg bg-gradient-to-r from-[#e32028] to-[#c91d24] px-4 py-2 text-sm font-black text-white transition hover:shadow-lg disabled:opacity-60 transform hover:scale-105 active:scale-95"
+            className="flex-1 rounded-lg bg-gradient-to-r from-[#e32028] to-[#c91d24] px-4 py-2 text-sm font-black text-white transition hover:shadow-lg disabled:opacity-60"
           >
             {assigning ? "Assigning..." : "✓ Assign"}
           </button>
@@ -176,89 +175,14 @@ function AssignLeadModal({ isOpen, onClose, lead, onAssign }) {
   );
 }
 
-// Lead Card
-function LeadCard({ lead, onAssign }) {
-  const [assignModalOpen, setAssignModalOpen] = useState(false);
-
-  const statusBadge = (status) => {
-    const styles = {
-      lost: "bg-red-100 text-red-700",
-      closed: "bg-green-100 text-green-700",
-      default: "bg-blue-100 text-blue-700",
-    };
-    const labels = {
-      lost: "❌ Lost",
-      closed: "✅ Won",
-      default: "📋 Assigned",
-    };
-    return (
-      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-black ${styles[status] || styles.default}`}>
-        {labels[status] || labels.default}
-      </span>
-    );
-  };
-
-  return (
-    <>
-      <div className="rounded-xl border border-[#e8e8e8] bg-white shadow-sm hover:shadow-lg transition-all duration-300 transform hover:scale-105 hover:-translate-y-1 animate-slide-up overflow-hidden">
-        {/* Card Header */}
-        <div className="border-b border-[#e8e8e8] bg-gradient-to-r from-gray-50 to-gray-100 px-4 py-3 flex justify-between items-start">
-          <div className="flex-1">
-            <p className="font-black text-[#171717] text-sm line-clamp-1">
-              {lead.companyName || lead.leadName || "Unknown"}
-            </p>
-            <p className="text-[10px] text-[#999] mt-1">Lead ID: {lead._id?.slice(-6)}</p>
-          </div>
-          {statusBadge(lead.status)}
-        </div>
-
-        {/* Card Content */}
-        <div className="p-4 space-y-3">
-          <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">📞</span>
-              <div>
-                <p className="text-[10px] text-[#999] uppercase">Phone</p>
-                <p className="font-black text-[#171717] text-sm">{lead.phone || "-"}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-lg">📅</span>
-              <div>
-                <p className="text-[10px] text-[#999] uppercase">Required Meeting</p>
-                <p className="font-black text-[#171717] text-sm">
-                  {lead.requiredMeetingDate ? new Date(lead.requiredMeetingDate).toLocaleDateString("en-IN") : "-"}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Assign Button */}
-          <button
-            onClick={() => setAssignModalOpen(true)}
-            className="w-full mt-4 bg-gradient-to-r from-blue-500 to-blue-600 text-white font-black py-2 rounded-lg transition-all duration-200 hover:shadow-lg transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2"
-          >
-            👉 View & Assign
-          </button>
-        </div>
-      </div>
-
-      <AssignLeadModal
-        isOpen={assignModalOpen}
-        onClose={() => setAssignModalOpen(false)}
-        lead={lead}
-        onAssign={onAssign}
-      />
-    </>
-  );
-}
-
 export default function Assign() {
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("assigned"); // assigned, schedule, meeting, negotiation, proposal
-  const [statusFilter, setStatusFilter] = useState("all"); // all, lost, won
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [selectedSalesperson, setSelectedSalesperson] = useState("all");
+  const [sortBy, setSortBy] = useState("date-desc"); // date-desc, date-asc, name-az, name-za
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [selectedLead, setSelectedLead] = useState(null);
 
   useEffect(() => {
     loadLeads();
@@ -278,159 +202,185 @@ export default function Assign() {
     }
   }
 
-  const getFilteredLeads = () => {
+  const getFilteredAndSortedLeads = () => {
     let filtered = leads;
 
-    // Filter by status
+    // Status filter
     if (statusFilter === "lost") {
       filtered = filtered.filter((l) => l.status === "lost");
     } else if (statusFilter === "won") {
       filtered = filtered.filter((l) => l.status === "closed");
     } else {
-      // All - show assigned/active leads (not lost/won)
       filtered = filtered.filter((l) => l.status !== "lost" && l.status !== "closed");
     }
 
-    // Filter by tab (followUpStage)
-    switch (activeTab) {
-      case "schedule":
-        filtered = filtered.filter((l) => l.followUpStage === 1);
-        break;
-      case "meeting":
-        filtered = filtered.filter((l) => l.followUpStage === 2);
-        break;
-      case "negotiation":
-        filtered = filtered.filter((l) => l.followUpStage === 3);
-        break;
-      case "proposal":
-        filtered = filtered.filter((l) => l.followUpStage === 4);
-        break;
-      case "assigned":
-      default:
-        // All assigned leads (stages 0-4)
-        break;
+    // Salesperson filter
+    if (selectedSalesperson !== "all") {
+      filtered = filtered.filter((l) => l.assignedToName === selectedSalesperson || l.salesExecutive === selectedSalesperson);
     }
 
-    return filtered.slice(0, 5); // Show 5 leads per view
+    // Sorting
+    filtered.sort((a, b) => {
+      switch (sortBy) {
+        case "date-asc":
+          return new Date(a.leadDate || 0) - new Date(b.leadDate || 0);
+        case "date-desc":
+          return new Date(b.leadDate || 0) - new Date(a.leadDate || 0);
+        case "name-az":
+          return (a.companyName || "").localeCompare(b.companyName || "");
+        case "name-za":
+          return (b.companyName || "").localeCompare(a.companyName || "");
+        default:
+          return 0;
+      }
+    });
+
+    return filtered;
   };
 
-  const filteredLeads = getFilteredLeads();
-
-  const TabButton = ({ id, label, icon }) => (
-    <button
-      onClick={() => setActiveTab(id)}
-      className={`px-4 py-2 rounded-lg font-black transition-all duration-200 transform hover:scale-105 flex items-center gap-2 ${
-        activeTab === id
-          ? "bg-[#e32028] text-white shadow-lg"
-          : "bg-white text-[#555] border border-[#e8e8e8] hover:border-[#e32028]"
-      }`}
-    >
-      <span>{icon}</span>
-      {label}
-    </button>
-  );
-
-  const StatusButton = ({ id, label, icon }) => (
-    <button
-      onClick={() => setStatusFilter(id)}
-      className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all duration-200 ${
-        statusFilter === id
-          ? "bg-[#171717] text-white"
-          : "bg-white text-[#555] border border-[#ddd] hover:border-[#171717]"
-      }`}
-    >
-      <span>{icon}</span> {label}
-    </button>
-  );
+  const filteredLeads = getFilteredAndSortedLeads();
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#f7f7f7] to-[#efefef] p-4 sm:p-6">
-      {/* Header with Status Filter */}
-      <div className="mb-6 animate-fade-in">
-        <div className="flex justify-between items-start mb-4">
-          <div>
-            <h1 className="text-3xl font-black text-[#171717]">Lead Management</h1>
-            <p className="mt-1 text-sm font-semibold text-[#666]">View & Assign Leads</p>
-          </div>
-        </div>
-
-        {/* Status Filter - Top Navigation */}
-        <div className="flex gap-2 flex-wrap animate-fade-in animation-delay-100 bg-white rounded-lg p-3 shadow-sm">
-          <StatusButton id="all" label="All Leads" icon="📊" />
-          <StatusButton id="lost" label="Lost" icon="❌" />
-          <StatusButton id="won" label="Won" icon="✅" />
-        </div>
+      {/* Top Status Navigation */}
+      <div className="mb-4 flex gap-2 flex-wrap bg-white rounded-lg p-3 shadow-sm">
+        <button
+          onClick={() => setStatusFilter("all")}
+          className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all ${
+            statusFilter === "all"
+              ? "bg-[#171717] text-white"
+              : "bg-white text-[#555] border border-[#ddd] hover:border-[#171717]"
+          }`}
+        >
+          📊 All
+        </button>
+        <button
+          onClick={() => setStatusFilter("lost")}
+          className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all ${
+            statusFilter === "lost"
+              ? "bg-[#171717] text-white"
+              : "bg-white text-[#555] border border-[#ddd] hover:border-[#171717]"
+          }`}
+        >
+          ❌ Lost
+        </button>
+        <button
+          onClick={() => setStatusFilter("won")}
+          className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all ${
+            statusFilter === "won"
+              ? "bg-[#171717] text-white"
+              : "bg-white text-[#555] border border-[#ddd] hover:border-[#171717]"
+          }`}
+        >
+          ✅ Won
+        </button>
       </div>
 
-      {/* Tab Navigation */}
-      <div className="mb-6 flex gap-2 flex-wrap animate-fade-in animation-delay-100">
-        <TabButton id="assigned" label="All Assigned" icon="📌" />
-        <TabButton id="schedule" label="Schedule" icon="📅" />
-        <TabButton id="meeting" label="Meeting" icon="🤝" />
-        <TabButton id="negotiation" label="Negotiation" icon="💬" />
-        <TabButton id="proposal" label="Proposal" icon="📋" />
+      {/* Sales Person Filter */}
+      <div className="mb-4 flex gap-2 flex-wrap bg-white rounded-lg p-3 shadow-sm">
+        <select
+          value={selectedSalesperson}
+          onChange={(e) => setSelectedSalesperson(e.target.value)}
+          className="px-3 py-1.5 rounded-lg border border-[#ddd] text-xs font-bold text-[#555] outline-none"
+        >
+          <option value="all">👥 All Sales Team</option>
+          {SALES_TEAM.map((emp) => (
+            <option key={emp.id} value={emp.name}>
+              {emp.name}
+            </option>
+          ))}
+        </select>
+
+        {/* Sort Options */}
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          className="px-3 py-1.5 rounded-lg border border-[#ddd] text-xs font-bold text-[#555] outline-none"
+        >
+          <option value="date-desc">📅 Latest First</option>
+          <option value="date-asc">📅 Oldest First</option>
+          <option value="name-az">A-Z</option>
+          <option value="name-za">Z-A</option>
+        </select>
       </div>
 
-      {/* Leads Grid */}
+      {/* Leads Table */}
       {loading ? (
         <div className="flex justify-center items-center py-12">
           <div className="animate-spin h-8 w-8 border-4 border-[#e32028] border-t-transparent rounded-full" />
         </div>
       ) : filteredLeads.length === 0 ? (
-        <div className="rounded-2xl border border-[#e8e8e8] bg-white p-12 text-center shadow-sm">
-          <p className="text-lg font-black text-[#555]">No leads found</p>
-          <p className="text-sm text-[#999] mt-2">Try adjusting your filters or status selection</p>
+        <div className="rounded-2xl border border-[#e8e8e8] bg-white p-8 text-center shadow-sm">
+          <p className="text-sm font-black text-[#555]">No leads found</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 animate-fade-in animation-delay-200">
-          {filteredLeads.map((lead, idx) => (
-            <div
-              key={lead._id}
-              style={{ animationDelay: `${idx * 50}ms` }}
-            >
-              <LeadCard lead={lead} onAssign={loadLeads} />
-            </div>
-          ))}
+        <div className="rounded-xl border border-[#e8e8e8] bg-white shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-[#f9f9f9] border-b border-[#e8e8e8]">
+                <tr>
+                  <th className="px-4 py-3 text-left font-black text-[#555] text-xs">Company</th>
+                  <th className="px-4 py-3 text-left font-black text-[#555] text-xs">Phone</th>
+                  <th className="px-4 py-3 text-left font-black text-[#555] text-xs">Date</th>
+                  <th className="px-4 py-3 text-left font-black text-[#555] text-xs">Status</th>
+                  <th className="px-4 py-3 text-left font-black text-[#555] text-xs">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#e8e8e8]">
+                {filteredLeads.map((lead) => (
+                  <tr key={lead._id} className="hover:bg-[#f9f9f9] transition-colors">
+                    <td className="px-4 py-3 font-semibold text-[#171717]">
+                      {lead.companyName || lead.leadName || "-"}
+                    </td>
+                    <td className="px-4 py-3 text-[#666]">{lead.phone || "-"}</td>
+                    <td className="px-4 py-3 text-[#666]">
+                      {lead.leadDate ? new Date(lead.leadDate).toLocaleDateString("en-IN") : "-"}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex items-center px-2 py-1 rounded text-xs font-black ${
+                          lead.status === "lost"
+                            ? "bg-red-100 text-red-700"
+                            : lead.status === "closed"
+                            ? "bg-green-100 text-green-700"
+                            : "bg-blue-100 text-blue-700"
+                        }`}
+                      >
+                        {lead.status === "lost" ? "❌" : lead.status === "closed" ? "✅" : "📋"} {lead.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <button
+                        onClick={() => {
+                          setSelectedLead(lead);
+                          setAssignModalOpen(true);
+                        }}
+                        className="bg-blue-600 text-white px-3 py-1 rounded text-xs font-black hover:bg-blue-700 transition-colors"
+                      >
+                        Assign
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      {/* Animations */}
-      <style>{`
-        @keyframes fade-in {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        @keyframes slide-up {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-        .animate-fade-in {
-          animation: fade-in 0.5s ease-out forwards;
-          opacity: 0;
-        }
-        .animate-slide-up {
-          animation: slide-up 0.5s ease-out forwards;
-          opacity: 0;
-        }
-        .animation-delay-100 {
-          animation-delay: 100ms;
-        }
-        .animation-delay-200 {
-          animation-delay: 200ms;
-        }
-        .hover\:scale-102:hover {
-          transform: scale(1.02);
-        }
-        .scale-102 {
-          transform: scale(1.02);
-        }
-      `}</style>
+      <div className="mt-4 text-center text-xs font-bold text-[#999]">
+        Showing {filteredLeads.length} leads
+      </div>
+
+      <AssignLeadModal
+        isOpen={assignModalOpen}
+        onClose={() => {
+          setAssignModalOpen(false);
+          setSelectedLead(null);
+        }}
+        lead={selectedLead}
+        onAssign={loadLeads}
+      />
     </div>
   );
 }
