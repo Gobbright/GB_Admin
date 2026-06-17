@@ -145,153 +145,285 @@ function AssignLeadModal({ isOpen, onClose, lead, onAssign }) {
   );
 }
 
+function LeadDetailModal({ isOpen, onClose, lead }) {
+  if (!isOpen || !lead) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-lg rounded-2xl bg-white shadow-2xl">
+        <div className="border-b border-[#e8e8e8] bg-gradient-to-r from-green-50 to-green-100 px-6 py-4 flex justify-between items-center">
+          <div>
+            <h2 className="text-lg font-black text-[#171717]">Lead Details</h2>
+            <p className="text-xs text-[#666] mt-1">{lead.companyName}</p>
+          </div>
+          <button onClick={onClose} className="text-[#999] hover:text-[#171717] text-2xl">✕</button>
+        </div>
+
+        <div className="p-6 space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-[#f9f9f9] p-3 rounded">
+              <p className="text-xs text-[#666] mb-1">Company</p>
+              <p className="font-black text-[#171717]">{lead.companyName}</p>
+            </div>
+            <div className="bg-[#f9f9f9] p-3 rounded">
+              <p className="text-xs text-[#666] mb-1">Phone</p>
+              <p className="font-black text-[#171717]">{lead.phone || "-"}</p>
+            </div>
+            <div className="bg-[#f9f9f9] p-3 rounded">
+              <p className="text-xs text-[#666] mb-1">Meeting Date</p>
+              <p className="font-black text-[#171717]">{lead.requiredMeetingDate || "-"}</p>
+            </div>
+            <div className="bg-[#f9f9f9] p-3 rounded">
+              <p className="text-xs text-[#666] mb-1">Status</p>
+              <p className="font-black text-[#171717]">{lead.status}</p>
+            </div>
+            <div className="col-span-2 bg-[#f9f9f9] p-3 rounded">
+              <p className="text-xs text-[#666] mb-1">Contact Person</p>
+              <p className="font-black text-[#171717]">{lead.contactPerson || "-"}</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex gap-2 border-t border-[#e8e8e8] p-4 bg-gray-50">
+          <button onClick={onClose} className="flex-1 border border-[#ddd] px-3 py-2 text-xs font-black text-[#555] rounded hover:bg-gray-100">
+            Close
+          </button>
+          {lead.phone && (
+            <a href={`tel:${lead.phone}`} className="flex-1 bg-green-600 text-white px-3 py-2 text-xs font-black rounded hover:bg-green-700 text-center">
+              📞 Call
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LeadCard({ lead, onView, onAssign }) {
+  return (
+    <div className="rounded-lg border border-[#e8e8e8] bg-white p-4 hover:shadow-md transition-shadow">
+      <div className="flex items-start gap-4">
+        {/* Left: View */}
+        <button
+          onClick={() => onView(lead)}
+          className="flex-shrink-0 flex flex-col items-center gap-1 p-2 rounded hover:bg-[#f9f9f9] transition-colors"
+          title="View details"
+        >
+          <span className="text-lg">👁️</span>
+          <span className="text-[10px] font-black text-[#666]">View</span>
+        </button>
+
+        {/* Middle: Lead Info */}
+        <div className="flex-1">
+          <p className="font-black text-[#171717] text-sm">{lead.companyName || lead.leadName}</p>
+          <div className="mt-2 space-y-1">
+            <div className="flex items-center gap-2 text-xs">
+              <span>📞</span>
+              <span className="text-[#666]">{lead.phone || "-"}</span>
+              {lead.phone && (
+                <a href={`tel:${lead.phone}`} className="text-blue-600 hover:text-blue-700 font-bold">
+                  Call
+                </a>
+              )}
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <span>📅</span>
+              <span className="text-[#666]">{lead.requiredMeetingDate ? new Date(lead.requiredMeetingDate).toLocaleDateString("en-IN") : "-"}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Assign */}
+        <button
+          onClick={() => onAssign(lead)}
+          className="flex-shrink-0 bg-[#e32028] text-white px-3 py-2 rounded text-xs font-black hover:bg-[#c91d24] transition-colors"
+        >
+          → Assign
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export default function Assign() {
   const [leads, setLeads] = useState([]);
+  const [yesterdayWork, setYesterdayWork] = useState([]);
+  const [todayWork, setTodayWork] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("all"); // all, assigned, won, lost
   const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [viewModalOpen, setViewModalOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState(null);
 
   useEffect(() => {
-    loadLeads();
+    loadData();
   }, []);
 
-  async function loadLeads() {
+  async function loadData() {
     setLoading(true);
     try {
-      const res = await fetch(`${API}/leads`, { headers: authHeaders() });
-      const data = await res.json();
-      setLeads(data.leads || []);
+      // Get all leads
+      const leadsRes = await fetch(`${API}/leads`, { headers: authHeaders() });
+      const leadsData = await leadsRes.json();
+      setLeads(leadsData.leads || []);
+
+      // Get manager's assigned work
+      const workRes = await fetch(`${API}/work/manager/assigned`, { headers: authHeaders() });
+      const workData = await workRes.json();
+
+      if (workData.workItems) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const yesterday = new Date(today);
+        yesterday.setDate(yesterday.getDate() - 1);
+
+        const todayItems = workData.workItems.filter((w) => {
+          const wDate = new Date(w.createdAt);
+          wDate.setHours(0, 0, 0, 0);
+          return wDate.getTime() === today.getTime();
+        });
+
+        const yesterdayItems = workData.workItems.filter((w) => {
+          const wDate = new Date(w.createdAt);
+          wDate.setHours(0, 0, 0, 0);
+          return wDate.getTime() === yesterday.getTime();
+        });
+
+        setTodayWork(todayItems);
+        setYesterdayWork(yesterdayItems);
+      }
     } catch (error) {
-      console.error("Error loading leads:", error);
-      showErrorToast("Failed to load leads");
+      console.error("Error loading data:", error);
+      showErrorToast("Failed to load data");
     } finally {
       setLoading(false);
     }
   }
 
-  const getFilteredLeads = () => {
-    switch (activeTab) {
-      case "won":
-        return leads.filter(l => l.status === "closed");
-      case "lost":
-        return leads.filter(l => l.status === "lost");
-      case "assigned":
-        return leads.filter(l => l.status !== "lost" && l.status !== "closed");
-      default: // all
-        return leads;
-    }
+  const handleAssignClick = (lead) => {
+    setSelectedLead(lead);
+    setAssignModalOpen(true);
   };
 
-  const filteredLeads = getFilteredLeads();
-
-  const getStatusBadge = (status) => {
-    if (status === "closed") return <span className="inline-flex px-2 py-0.5 rounded text-xs font-black bg-green-100 text-green-700">✅ won</span>;
-    if (status === "lost") return <span className="inline-flex px-2 py-0.5 rounded text-xs font-black bg-red-100 text-red-700">❌ lost</span>;
-    return <span className="inline-flex px-2 py-0.5 rounded text-xs font-black bg-blue-100 text-blue-700">📋 {status}</span>;
+  const handleViewClick = (lead) => {
+    setSelectedLead(lead);
+    setViewModalOpen(true);
   };
 
   return (
-    <div className="min-h-screen bg-white p-4 sm:p-6">
-      {/* Tabs */}
-      <div className="mb-4 flex gap-2 flex-wrap">
-        <button
-          onClick={() => setActiveTab("all")}
-          className={`px-3 py-1.5 rounded text-xs font-black transition-all ${
-            activeTab === "all"
-              ? "bg-[#171717] text-white"
-              : "bg-[#f0f0f0] text-[#555] hover:bg-[#e0e0e0]"
-          }`}
-        >
-          All ({leads.length})
-        </button>
-        <button
-          onClick={() => setActiveTab("assigned")}
-          className={`px-3 py-1.5 rounded text-xs font-black transition-all ${
-            activeTab === "assigned"
-              ? "bg-[#171717] text-white"
-              : "bg-[#f0f0f0] text-[#555] hover:bg-[#e0e0e0]"
-          }`}
-        >
-          Assigned ({leads.filter(l => l.status !== "lost" && l.status !== "closed").length})
-        </button>
-        <button
-          onClick={() => setActiveTab("won")}
-          className={`px-3 py-1.5 rounded text-xs font-black transition-all ${
-            activeTab === "won"
-              ? "bg-green-600 text-white"
-              : "bg-green-100 text-green-700 hover:bg-green-200"
-          }`}
-        >
-          Won ({leads.filter(l => l.status === "closed").length})
-        </button>
-        <button
-          onClick={() => setActiveTab("lost")}
-          className={`px-3 py-1.5 rounded text-xs font-black transition-all ${
-            activeTab === "lost"
-              ? "bg-red-600 text-white"
-              : "bg-red-100 text-red-700 hover:bg-red-200"
-          }`}
-        >
-          Lost ({leads.filter(l => l.status === "lost").length})
-        </button>
+    <div className="min-h-screen bg-gradient-to-br from-[#f7f7f7] to-[#efefef] p-4 sm:p-6">
+      <div className="max-w-6xl mx-auto">
+        <h1 className="text-3xl font-black text-[#171717] mb-6">Lead Assignment</h1>
+
+        {loading ? (
+          <div className="flex justify-center items-center py-12">
+            <div className="animate-spin h-8 w-8 border-4 border-[#e32028] border-t-transparent rounded-full" />
+          </div>
+        ) : (
+          <div className="space-y-8">
+            {/* Yesterday's Work Section */}
+            <div className="rounded-2xl border border-[#e8e8e8] bg-white shadow-sm overflow-hidden">
+              <div className="bg-gradient-to-r from-orange-50 to-orange-100 border-b border-[#e8e8e8] px-6 py-4">
+                <h2 className="text-lg font-black text-[#171717]">📅 Yesterday's Assigned Leads ({yesterdayWork.length})</h2>
+              </div>
+              <div className="p-4">
+                {yesterdayWork.length === 0 ? (
+                  <p className="text-sm text-[#999] py-4">No leads assigned yesterday</p>
+                ) : (
+                  <div className="space-y-3">
+                    {yesterdayWork.map((work) => {
+                      const lead = leads.find((l) => l._id === work.leadId) || { companyName: work.title, _id: work.leadId };
+                      return (
+                        <div
+                          key={work.id}
+                          className="rounded-lg border border-[#e8e8e8] bg-[#f9f9f9] p-4"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="font-black text-[#171717]">{lead.companyName}</p>
+                              <p className="text-xs text-[#666] mt-1">Status: <span className="font-bold">{work.status}</span></p>
+                              {work.completionPoints > 0 && (
+                                <p className="text-xs text-green-600 mt-1">Points: <span className="font-bold">{work.completionPoints}</span></p>
+                              )}
+                            </div>
+                            <span className={`px-3 py-1 rounded text-xs font-black ${
+                              work.status === "completed"
+                                ? "bg-green-100 text-green-700"
+                                : "bg-blue-100 text-blue-700"
+                            }`}>
+                              {work.status === "completed" ? "✅ Done" : "⏳ Pending"}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Today's Work Section */}
+            <div className="rounded-2xl border border-[#e8e8e8] bg-white shadow-sm overflow-hidden">
+              <div className="bg-gradient-to-r from-blue-50 to-blue-100 border-b border-[#e8e8e8] px-6 py-4">
+                <h2 className="text-lg font-black text-[#171717]">📌 Today's Assigned Leads ({todayWork.length})</h2>
+              </div>
+              <div className="p-4">
+                {todayWork.length === 0 ? (
+                  <p className="text-sm text-[#999] py-4">No leads assigned today</p>
+                ) : (
+                  <div className="space-y-3">
+                    {todayWork.map((work) => {
+                      const lead = leads.find((l) => l._id === work.leadId) || { companyName: work.title, _id: work.leadId };
+                      return (
+                        <div
+                          key={work.id}
+                          className="rounded-lg border border-[#e8e8e8] bg-[#f9f9f9] p-4"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <p className="font-black text-[#171717]">{lead.companyName}</p>
+                              <p className="text-xs text-[#666] mt-1">Assigned to: <span className="font-bold">{work.assignedTo}</span></p>
+                            </div>
+                            <span className={`px-3 py-1 rounded text-xs font-black ${
+                              work.status === "completed"
+                                ? "bg-green-100 text-green-700"
+                                : "bg-yellow-100 text-yellow-700"
+                            }`}>
+                              {work.status === "completed" ? "✅ Done" : "🔄 New"}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* All Available Leads Section */}
+            <div className="rounded-2xl border border-[#e8e8e8] bg-white shadow-sm overflow-hidden">
+              <div className="bg-gradient-to-r from-purple-50 to-purple-100 border-b border-[#e8e8e8] px-6 py-4">
+                <h2 className="text-lg font-black text-[#171717]">🔗 All Available Leads ({leads.length})</h2>
+              </div>
+              <div className="p-4 space-y-3">
+                {leads.length === 0 ? (
+                  <p className="text-sm text-[#999] py-4">No leads found</p>
+                ) : (
+                  leads.map((lead) => (
+                    <LeadCard
+                      key={lead._id}
+                      lead={lead}
+                      onView={handleViewClick}
+                      onAssign={handleAssignClick}
+                    />
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Table */}
-      {loading ? (
-        <div className="flex justify-center items-center py-12">
-          <div className="animate-spin h-8 w-8 border-4 border-[#e32028] border-t-transparent rounded-full" />
-        </div>
-      ) : filteredLeads.length === 0 ? (
-        <div className="rounded border border-[#e8e8e8] bg-[#f9f9f9] p-8 text-center">
-          <p className="text-sm font-black text-[#555]">No leads found</p>
-        </div>
-      ) : (
-        <div className="rounded border border-[#e8e8e8] overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-[#f9f9f9] border-b border-[#e8e8e8]">
-                <tr>
-                  <th className="px-4 py-2 text-left font-black text-[#555] text-xs">Company</th>
-                  <th className="px-4 py-2 text-left font-black text-[#555] text-xs">Phone</th>
-                  <th className="px-4 py-2 text-left font-black text-[#555] text-xs">Date</th>
-                  <th className="px-4 py-2 text-left font-black text-[#555] text-xs">Status</th>
-                  <th className="px-4 py-2 text-center font-black text-[#555] text-xs">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e8e8e8]">
-                {filteredLeads.map((lead) => (
-                  <tr key={lead._id} className="hover:bg-[#f9f9f9]">
-                    <td className="px-4 py-2 font-semibold text-[#171717]">{lead.companyName || lead.leadName}</td>
-                    <td className="px-4 py-2 text-[#666]">{lead.phone || "-"}</td>
-                    <td className="px-4 py-2 text-[#666]">
-                      {lead.leadDate ? new Date(lead.leadDate).toLocaleDateString("en-IN") : "-"}
-                    </td>
-                    <td className="px-4 py-2">{getStatusBadge(lead.status)}</td>
-                    <td className="px-4 py-2 text-center">
-                      {lead.status !== "lost" && lead.status !== "closed" && (
-                        <button
-                          onClick={() => {
-                            setSelectedLead(lead);
-                            setAssignModalOpen(true);
-                          }}
-                          className="bg-blue-600 text-white px-3 py-1 rounded text-xs font-black hover:bg-blue-700"
-                        >
-                          Assign
-                        </button>
-                      )}
-                      {(lead.status === "lost" || lead.status === "closed") && (
-                        <span className="text-[#999] text-xs">—</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
+      {/* Modals */}
       <AssignLeadModal
         isOpen={assignModalOpen}
         onClose={() => {
@@ -299,7 +431,16 @@ export default function Assign() {
           setSelectedLead(null);
         }}
         lead={selectedLead}
-        onAssign={loadLeads}
+        onAssign={loadData}
+      />
+
+      <LeadDetailModal
+        isOpen={viewModalOpen}
+        onClose={() => {
+          setViewModalOpen(false);
+          setSelectedLead(null);
+        }}
+        lead={selectedLead}
       />
     </div>
   );
