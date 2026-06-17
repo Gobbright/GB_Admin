@@ -63,7 +63,7 @@ export default function EmployeeDashboard() {
         fetch(`${API}/attendance/personal/${employeeId}`, { headers }),
         fetch(`${API}/work/assigned/today/${employeeId}`, { headers }),
         fetch(`${API}/work/pending/${employeeId}`, { headers }),
-        fetch(`${API}/target/get/${employeeId}/Current Month`, { headers }),
+        fetch(`${API}/target/get/${employeeId}/${"Current Month"}`, { headers }),
         fetch(`${API}/work/report/daily/${employeeId}`, { headers }),
       ]);
 

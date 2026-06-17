@@ -241,6 +241,51 @@ router.post("/shoot-work-out", async (req, res) => {
   } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
 });
 
+// ── Personal attendance summary ──
+router.get("/personal/:employeeId", async (req, res) => {
+  try {
+    const employeeId = String(req.params.employeeId || "").toUpperCase();
+    const records = await Attendance.find({ employeeId });
+
+    const summary = {
+      presentDays: records.filter(r => !r.isAbsent && !r.isLeave).length,
+      absentDays: records.filter(r => r.isAbsent).length,
+      leaveDays: records.filter(r => r.isLeave).length,
+      totalDays: records.length,
+    };
+
+    return res.json({ success: true, summary, records: records.slice(-30) });
+  } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
+});
+
+// ── Daily attendance for manager ──
+router.get("/daily", async (req, res) => {
+  try {
+    const today = getTodayIST();
+    const records = await Attendance.find({ date: today });
+
+    const stats = {
+      presentCount: records.filter(r => !r.isAbsent && !r.isLeave).length,
+      absentCount: records.filter(r => r.isAbsent).length,
+      leaveCount: records.filter(r => r.isLeave).length,
+      totalCount: records.length,
+    };
+
+    return res.json({
+      success: true,
+      date: today,
+      ...stats,
+      records: records.map(r => ({
+        employeeId: r.employeeId,
+        employeeName: r.employeeName,
+        status: r.isAbsent ? "absent" : r.isLeave ? "leave" : "present",
+        checkInTime: r.inTime,
+        checkOutTime: r.outTime,
+      }))
+    });
+  } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
+});
+
 // ── Today's record ──
 router.get("/today/:employeeId", async (req, res) => {
   try {
