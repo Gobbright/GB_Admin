@@ -176,12 +176,89 @@ function AssignLeadModal({ isOpen, onClose, lead, onAssign }) {
   );
 }
 
+// Lead Card
+function LeadCard({ lead, onAssign }) {
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
+
+  const statusBadge = (status) => {
+    const styles = {
+      lost: "bg-red-100 text-red-700",
+      closed: "bg-green-100 text-green-700",
+      default: "bg-blue-100 text-blue-700",
+    };
+    const labels = {
+      lost: "❌ Lost",
+      closed: "✅ Won",
+      default: "📋 Assigned",
+    };
+    return (
+      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-black ${styles[status] || styles.default}`}>
+        {labels[status] || labels.default}
+      </span>
+    );
+  };
+
+  return (
+    <>
+      <div className="rounded-xl border border-[#e8e8e8] bg-white shadow-sm hover:shadow-lg transition-all duration-300 transform hover:scale-105 hover:-translate-y-1 animate-slide-up overflow-hidden">
+        {/* Card Header */}
+        <div className="border-b border-[#e8e8e8] bg-gradient-to-r from-gray-50 to-gray-100 px-4 py-3 flex justify-between items-start">
+          <div className="flex-1">
+            <p className="font-black text-[#171717] text-sm line-clamp-1">
+              {lead.companyName || lead.leadName || "Unknown"}
+            </p>
+            <p className="text-[10px] text-[#999] mt-1">Lead ID: {lead._id?.slice(-6)}</p>
+          </div>
+          {statusBadge(lead.status)}
+        </div>
+
+        {/* Card Content */}
+        <div className="p-4 space-y-3">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="text-lg">📞</span>
+              <div>
+                <p className="text-[10px] text-[#999] uppercase">Phone</p>
+                <p className="font-black text-[#171717] text-sm">{lead.phone || "-"}</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-lg">📅</span>
+              <div>
+                <p className="text-[10px] text-[#999] uppercase">Required Meeting</p>
+                <p className="font-black text-[#171717] text-sm">
+                  {lead.requiredMeetingDate ? new Date(lead.requiredMeetingDate).toLocaleDateString("en-IN") : "-"}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Assign Button */}
+          <button
+            onClick={() => setAssignModalOpen(true)}
+            className="w-full mt-4 bg-gradient-to-r from-blue-500 to-blue-600 text-white font-black py-2 rounded-lg transition-all duration-200 hover:shadow-lg transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2"
+          >
+            👉 View & Assign
+          </button>
+        </div>
+      </div>
+
+      <AssignLeadModal
+        isOpen={assignModalOpen}
+        onClose={() => setAssignModalOpen(false)}
+        lead={lead}
+        onAssign={onAssign}
+      />
+    </>
+  );
+}
+
 export default function Assign() {
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState("all"); // all, lost, won
-  const [assignModalOpen, setAssignModalOpen] = useState(false);
-  const [selectedLead, setSelectedLead] = useState(null);
+  const [activeTab, setActiveTab] = useState("assigned"); // assigned, schedule, meeting, negotiation, proposal
+  const [statusFilter, setStatusFilter] = useState("all"); // all, lost, won
 
   useEffect(() => {
     loadLeads();
@@ -201,67 +278,97 @@ export default function Assign() {
     }
   }
 
-  const filteredLeads = leads.filter((lead) => {
-    if (filter === "lost") return lead.status === "lost";
-    if (filter === "won") return lead.status === "closed";
-    return true;
-  });
+  const getFilteredLeads = () => {
+    let filtered = leads;
 
-  const handleAssignClick = (lead) => {
-    setSelectedLead(lead);
-    setAssignModalOpen(true);
+    // Filter by status
+    if (statusFilter === "lost") {
+      filtered = filtered.filter((l) => l.status === "lost");
+    } else if (statusFilter === "won") {
+      filtered = filtered.filter((l) => l.status === "closed");
+    } else {
+      // All - show assigned/active leads (not lost/won)
+      filtered = filtered.filter((l) => l.status !== "lost" && l.status !== "closed");
+    }
+
+    // Filter by tab (followUpStage)
+    switch (activeTab) {
+      case "schedule":
+        filtered = filtered.filter((l) => l.followUpStage === 1);
+        break;
+      case "meeting":
+        filtered = filtered.filter((l) => l.followUpStage === 2);
+        break;
+      case "negotiation":
+        filtered = filtered.filter((l) => l.followUpStage === 3);
+        break;
+      case "proposal":
+        filtered = filtered.filter((l) => l.followUpStage === 4);
+        break;
+      case "assigned":
+      default:
+        // All assigned leads (stages 0-4)
+        break;
+    }
+
+    return filtered.slice(0, 5); // Show 5 leads per view
   };
 
-  const handleAssignSuccess = () => {
-    loadLeads();
-  };
+  const filteredLeads = getFilteredLeads();
 
-  const statusBadge = (status) => {
-    const styles = {
-      lost: "bg-red-100 text-red-700",
-      closed: "bg-green-100 text-green-700",
-      default: "bg-blue-100 text-blue-700",
-    };
-    const labels = {
-      lost: "❌ Lost",
-      closed: "✅ Won",
-      default: "📋 Pending",
-    };
-    return (
-      <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-black ${styles[status] || styles.default}`}>
-        {labels[status] || labels.default}
-      </span>
-    );
-  };
+  const TabButton = ({ id, label, icon }) => (
+    <button
+      onClick={() => setActiveTab(id)}
+      className={`px-4 py-2 rounded-lg font-black transition-all duration-200 transform hover:scale-105 flex items-center gap-2 ${
+        activeTab === id
+          ? "bg-[#e32028] text-white shadow-lg"
+          : "bg-white text-[#555] border border-[#e8e8e8] hover:border-[#e32028]"
+      }`}
+    >
+      <span>{icon}</span>
+      {label}
+    </button>
+  );
+
+  const StatusButton = ({ id, label, icon }) => (
+    <button
+      onClick={() => setStatusFilter(id)}
+      className={`px-3 py-1.5 rounded-lg font-bold text-xs transition-all duration-200 ${
+        statusFilter === id
+          ? "bg-[#171717] text-white"
+          : "bg-white text-[#555] border border-[#ddd] hover:border-[#171717]"
+      }`}
+    >
+      <span>{icon}</span> {label}
+    </button>
+  );
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#f7f7f7] to-[#efefef] p-4 sm:p-6">
-      {/* Header */}
+      {/* Header with Status Filter */}
       <div className="mb-6 animate-fade-in">
-        <h1 className="text-3xl font-black text-[#171717]">Lead Management</h1>
-        <p className="mt-2 text-sm font-semibold text-[#666]">View Lost & Won Leads</p>
+        <div className="flex justify-between items-start mb-4">
+          <div>
+            <h1 className="text-3xl font-black text-[#171717]">Lead Management</h1>
+            <p className="mt-1 text-sm font-semibold text-[#666]">View & Assign Leads</p>
+          </div>
+        </div>
+
+        {/* Status Filter - Top Navigation */}
+        <div className="flex gap-2 flex-wrap animate-fade-in animation-delay-100 bg-white rounded-lg p-3 shadow-sm">
+          <StatusButton id="all" label="All Leads" icon="📊" />
+          <StatusButton id="lost" label="Lost" icon="❌" />
+          <StatusButton id="won" label="Won" icon="✅" />
+        </div>
       </div>
 
-      {/* Filter Tabs */}
+      {/* Tab Navigation */}
       <div className="mb-6 flex gap-2 flex-wrap animate-fade-in animation-delay-100">
-        {[
-          { id: "all", label: "📊 All Leads", count: leads.length },
-          { id: "lost", label: "❌ Lost", count: leads.filter((l) => l.status === "lost").length },
-          { id: "won", label: "✅ Won", count: leads.filter((l) => l.status === "closed").length },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setFilter(tab.id)}
-            className={`px-4 py-2 rounded-lg font-black transition-all duration-200 transform hover:scale-105 ${
-              filter === tab.id
-                ? "bg-[#e32028] text-white shadow-lg"
-                : "bg-white text-[#555] border border-[#e8e8e8] hover:border-[#e32028]"
-            }`}
-          >
-            {tab.label}
-            <span className="ml-2 text-xs bg-black/20 px-2 py-0.5 rounded-full">{tab.count}</span>
-          </button>
-        ))}
+        <TabButton id="assigned" label="All Assigned" icon="📌" />
+        <TabButton id="schedule" label="Schedule" icon="📅" />
+        <TabButton id="meeting" label="Meeting" icon="🤝" />
+        <TabButton id="negotiation" label="Negotiation" icon="💬" />
+        <TabButton id="proposal" label="Proposal" icon="📋" />
       </div>
 
       {/* Leads Grid */}
@@ -272,72 +379,20 @@ export default function Assign() {
       ) : filteredLeads.length === 0 ? (
         <div className="rounded-2xl border border-[#e8e8e8] bg-white p-12 text-center shadow-sm">
           <p className="text-lg font-black text-[#555]">No leads found</p>
-          <p className="text-sm text-[#999] mt-2">Try adjusting your filters</p>
+          <p className="text-sm text-[#999] mt-2">Try adjusting your filters or status selection</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 animate-fade-in animation-delay-200">
           {filteredLeads.map((lead, idx) => (
             <div
               key={lead._id}
-              className="rounded-xl border border-[#e8e8e8] bg-white shadow-sm hover:shadow-lg transition-all duration-300 transform hover:scale-105 hover:-translate-y-1 animate-slide-up"
               style={{ animationDelay: `${idx * 50}ms` }}
             >
-              {/* Card Header */}
-              <div className="border-b border-[#e8e8e8] bg-gradient-to-r from-gray-50 to-gray-100 px-4 py-3 flex justify-between items-start">
-                <div className="flex-1">
-                  <p className="font-black text-[#171717] text-sm line-clamp-1">
-                    {lead.companyName || lead.leadName || "Unknown"}
-                  </p>
-                  <p className="text-[10px] text-[#999] mt-1">Lead ID: {lead._id?.slice(-6)}</p>
-                </div>
-                {statusBadge(lead.status)}
-              </div>
-
-              {/* Card Content */}
-              <div className="p-4 space-y-3">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg">📞</span>
-                    <div>
-                      <p className="text-[10px] text-[#999] uppercase">Phone</p>
-                      <p className="font-black text-[#171717] text-sm">{lead.phone || "-"}</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg">📅</span>
-                    <div>
-                      <p className="text-[10px] text-[#999] uppercase">Required Meeting</p>
-                      <p className="font-black text-[#171717] text-sm">
-                        {lead.requiredMeetingDate ? new Date(lead.requiredMeetingDate).toLocaleDateString("en-IN") : "-"}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Assign Button */}
-                <button
-                  onClick={() => handleAssignClick(lead)}
-                  className="w-full mt-4 bg-gradient-to-r from-blue-500 to-blue-600 text-white font-black py-2 rounded-lg transition-all duration-200 hover:shadow-lg transform hover:scale-105 active:scale-95 flex items-center justify-center gap-2"
-                >
-                  👉 View & Assign
-                </button>
-              </div>
+              <LeadCard lead={lead} onAssign={loadLeads} />
             </div>
           ))}
         </div>
       )}
-
-      {/* Assign Modal */}
-      <AssignLeadModal
-        isOpen={assignModalOpen}
-        onClose={() => {
-          setAssignModalOpen(false);
-          setSelectedLead(null);
-        }}
-        lead={selectedLead}
-        onAssign={handleAssignSuccess}
-      />
 
       {/* Animations */}
       <style>{`
