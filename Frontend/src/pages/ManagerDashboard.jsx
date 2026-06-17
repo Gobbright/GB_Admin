@@ -1,0 +1,345 @@
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { showErrorToast, showSuccessToast } from "../components/Shared/UI/Toast";
+
+const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
+
+function authHeaders() {
+  let user = {};
+  try {
+    user = JSON.parse(sessionStorage.getItem("gb_user")) || {};
+  } catch {
+    user = {};
+  }
+  return {
+    "x-user-id": user.employeeId || user.userId || "",
+    "x-user-role": sessionStorage.getItem("gb_role") || "",
+    "x-admin-type": user.adminType || "",
+    "x-user-name": user.name || "",
+    Authorization: `Bearer ${sessionStorage.getItem("gb_auth_token") || ""}`,
+  };
+}
+
+export default function ManagerDashboard() {
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState("overview");
+  const [loading, setLoading] = useState(false);
+  const [attendance, setAttendance] = useState([]);
+  const [workItems, setWorkItems] = useState([]);
+  const [targets, setTargets] = useState([]);
+  const [reports, setReports] = useState([]);
+  const [stats, setStats] = useState({
+    presentToday: 0,
+    totalEmployees: 0,
+    workAssigned: 0,
+    targetsSet: 0,
+  });
+
+  const user = JSON.parse(sessionStorage.getItem("gb_user") || "{}");
+
+  useEffect(() => {
+    loadDashboardData();
+  }, []);
+
+  async function loadDashboardData() {
+    setLoading(true);
+    try {
+      const results = await Promise.all([
+        fetch(`${API}/attendance/daily`, { headers: authHeaders() }),
+        fetch(`${API}/work/assigned/today/${user.employeeId}`, { headers: authHeaders() }),
+        fetch(`${API}/target/manager/dashboard`, { headers: authHeaders() }),
+        fetch(`${API}/portal/reports`, { headers: authHeaders() }),
+      ]);
+
+      const [attendRes, workRes, targetRes, reportRes] = await Promise.all(
+        results.map(r => r.json())
+      );
+
+      setAttendance(attendRes.records || []);
+      setWorkItems(workRes.workItems || []);
+      setTargets(targetRes.targets || []);
+      setReports(reportRes.reports || []);
+
+      // Calculate stats
+      setStats({
+        presentToday: attendRes.presentCount || 0,
+        totalEmployees: attendRes.totalCount || 0,
+        workAssigned: (workRes.workItems || []).length,
+        targetsSet: (targetRes.targets || []).length,
+      });
+    } catch (error) {
+      console.error("Error loading dashboard:", error);
+      showErrorToast("Failed to load dashboard data");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const TabButton = ({ id, label, icon }) => (
+    <button
+      onClick={() => setActiveTab(id)}
+      className={`flex items-center gap-2 px-4 py-2 rounded-lg font-semibold transition ${
+        activeTab === id
+          ? "bg-[#e32028] text-white"
+          : "bg-gray-100 text-[#555] hover:bg-gray-200"
+      }`}
+    >
+      <span className="text-lg">{icon}</span>
+      {label}
+    </button>
+  );
+
+  return (
+    <div className="min-h-screen bg-[#f7f7f7] p-4 sm:p-6">
+      {/* Header */}
+      <div className="mb-6">
+        <h1 className="text-3xl font-black text-[#171717]">Manager Dashboard</h1>
+        <p className="mt-1 text-sm font-semibold text-[#666]">
+          Welcome, {user.name || "Manager"}
+        </p>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-2xl border border-[#e8e8e8] bg-white p-4 shadow-sm">
+          <p className="text-xs font-bold text-[#999]">ATTENDANCE TODAY</p>
+          <p className="mt-2 text-2xl font-black text-[#171717]">
+            {stats.presentToday}/{stats.totalEmployees}
+          </p>
+          <p className="mt-1 text-[11px] font-semibold text-[#666]">Present</p>
+        </div>
+
+        <div className="rounded-2xl border border-[#e8e8e8] bg-white p-4 shadow-sm">
+          <p className="text-xs font-bold text-[#999]">WORK ASSIGNED</p>
+          <p className="mt-2 text-2xl font-black text-[#171717]">{stats.workAssigned}</p>
+          <p className="mt-1 text-[11px] font-semibold text-[#666]">Today's tasks</p>
+        </div>
+
+        <div className="rounded-2xl border border-[#e8e8e8] bg-white p-4 shadow-sm">
+          <p className="text-xs font-bold text-[#999]">TARGETS SET</p>
+          <p className="mt-2 text-2xl font-black text-[#171717]">{stats.targetsSet}</p>
+          <p className="mt-1 text-[11px] font-semibold text-[#666]">This month</p>
+        </div>
+
+        <div className="rounded-2xl border border-[#e8e8e8] bg-white p-4 shadow-sm">
+          <p className="text-xs font-bold text-[#999]">REPORTS</p>
+          <p className="mt-2 text-2xl font-black text-[#171717]">{reports.length}</p>
+          <p className="mt-1 text-[11px] font-semibold text-[#666]">Submitted</p>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="mb-6 flex flex-wrap gap-2 rounded-xl bg-white p-3 shadow-sm">
+        <TabButton id="overview" label="Overview" icon="📊" />
+        <TabButton id="attendance" label="Attendance" icon="📋" />
+        <TabButton id="work" label="Work Management" icon="📝" />
+        <TabButton id="targets" label="Targets" icon="🎯" />
+        <TabButton id="reports" label="Reports" icon="📄" />
+      </div>
+
+      {/* Content */}
+      {loading ? (
+        <div className="flex justify-center items-center py-12">
+          <div className="animate-spin h-8 w-8 border-4 border-[#e32028] border-t-transparent rounded-full" />
+        </div>
+      ) : (
+        <>
+          {/* Overview Tab */}
+          {activeTab === "overview" && (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-[#e8e8e8] bg-white p-6 shadow-sm">
+                <h2 className="text-lg font-black text-[#171717]">Quick Actions</h2>
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <button
+                    onClick={() => navigate("/manager/workspace/work")}
+                    className="rounded-lg bg-[#e32028] px-4 py-3 text-sm font-black text-white transition hover:bg-[#c91d24]"
+                  >
+                    📝 Assign Work
+                  </button>
+                  <button
+                    onClick={() => navigate("/manager/workspace/targets")}
+                    className="rounded-lg bg-blue-500 px-4 py-3 text-sm font-black text-white transition hover:bg-blue-600"
+                  >
+                    🎯 Set Targets
+                  </button>
+                  <button
+                    onClick={() => navigate("/manager/workspace/attendance")}
+                    className="rounded-lg bg-emerald-500 px-4 py-3 text-sm font-black text-white transition hover:bg-emerald-600"
+                  >
+                    📋 View Attendance
+                  </button>
+                  <button
+                    onClick={() => navigate("/manager/workspace/reports")}
+                    className="rounded-lg bg-purple-500 px-4 py-3 text-sm font-black text-white transition hover:bg-purple-600"
+                  >
+                    📄 Review Reports
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Attendance Tab */}
+          {activeTab === "attendance" && (
+            <div className="rounded-2xl border border-[#e8e8e8] bg-white shadow-sm overflow-hidden">
+              <div className="border-b border-[#e8e8e8] bg-[#f9f9f9] p-4">
+                <h2 className="text-lg font-black text-[#171717]">Today's Attendance</h2>
+              </div>
+              <div className="p-4">
+                {attendance.length === 0 ? (
+                  <p className="text-center text-sm text-[#999]">No attendance data</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead className="border-b border-[#e8e8e8] bg-[#f9f9f9]">
+                        <tr>
+                          <th className="px-3 py-2 text-left font-black">Employee</th>
+                          <th className="px-3 py-2 text-left font-black">Status</th>
+                          <th className="px-3 py-2 text-left font-black">Check In</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {attendance.map((att, i) => (
+                          <tr key={i} className="border-b border-[#e8e8e8]">
+                            <td className="px-3 py-2 font-semibold">{att.employeeName}</td>
+                            <td className="px-3 py-2">
+                              <span
+                                className={`inline-flex rounded-full px-2 py-1 text-[11px] font-bold ${
+                                  att.status === "present"
+                                    ? "bg-emerald-100 text-emerald-700"
+                                    : "bg-red-100 text-red-700"
+                                }`}
+                              >
+                                {att.status === "present" ? "✓ Present" : "✗ Absent"}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-[#666]">{att.checkInTime || "-"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Work Management Tab */}
+          {activeTab === "work" && (
+            <div className="rounded-2xl border border-[#e8e8e8] bg-white shadow-sm overflow-hidden">
+              <div className="border-b border-[#e8e8e8] bg-[#f9f9f9] p-4">
+                <h2 className="text-lg font-black text-[#171717]">Assigned Work</h2>
+              </div>
+              <div className="p-4">
+                {workItems.length === 0 ? (
+                  <p className="text-center text-sm text-[#999]">No work assigned today</p>
+                ) : (
+                  <div className="space-y-3">
+                    {workItems.map((work, i) => (
+                      <div key={i} className="rounded-lg border border-[#e8e8e8] p-3">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <p className="font-black text-[#171717]">{work.title}</p>
+                            <p className="mt-1 text-[11px] text-[#666]">{work.description}</p>
+                          </div>
+                          <span
+                            className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${
+                              work.status === "assigned"
+                                ? "bg-blue-100 text-blue-700"
+                                : "bg-emerald-100 text-emerald-700"
+                            }`}
+                          >
+                            {work.status}
+                          </span>
+                        </div>
+                        <div className="mt-2 text-[11px] font-semibold text-[#999]">
+                          Target: ₹{work.targetDetails?.amount || 0}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Targets Tab */}
+          {activeTab === "targets" && (
+            <div className="rounded-2xl border border-[#e8e8e8] bg-white shadow-sm overflow-hidden">
+              <div className="border-b border-[#e8e8e8] bg-[#f9f9f9] p-4">
+                <h2 className="text-lg font-black text-[#171717]">Employee Targets</h2>
+              </div>
+              <div className="p-4">
+                {targets.length === 0 ? (
+                  <p className="text-center text-sm text-[#999]">No targets set</p>
+                ) : (
+                  <div className="space-y-3">
+                    {targets.map((target, i) => (
+                      <div key={i} className="rounded-lg border border-[#e8e8e8] p-3">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="font-black text-[#171717]">{target.employeeName}</p>
+                            <p className="mt-1 text-[11px] text-[#666]">
+                              {target.targetTypeName} - ₹{target.targetAmount}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-black text-[#171717]">{target.progress}</p>
+                            <p className="text-[11px] text-[#666]">{target.status}</p>
+                          </div>
+                        </div>
+                        {/* Progress bar */}
+                        <div className="mt-2 h-2 rounded-full bg-gray-200">
+                          <div
+                            className="h-full rounded-full bg-[#e32028]"
+                            style={{ width: target.progress }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Reports Tab */}
+          {activeTab === "reports" && (
+            <div className="rounded-2xl border border-[#e8e8e8] bg-white shadow-sm overflow-hidden">
+              <div className="border-b border-[#e8e8e8] bg-[#f9f9f9] p-4">
+                <h2 className="text-lg font-black text-[#171717]">Submitted Reports</h2>
+              </div>
+              <div className="p-4">
+                {reports.length === 0 ? (
+                  <p className="text-center text-sm text-[#999]">No reports submitted</p>
+                ) : (
+                  <div className="space-y-3">
+                    {reports.map((report, i) => (
+                      <div key={i} className="rounded-lg border border-[#e8e8e8] p-3">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <p className="font-black text-[#171717]">{report.employeeName}</p>
+                            <p className="mt-1 text-[11px] text-[#666]">{report.period}</p>
+                          </div>
+                          <span
+                            className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${
+                              report.status === "submitted"
+                                ? "bg-emerald-100 text-emerald-700"
+                                : "bg-amber-100 text-amber-700"
+                            }`}
+                          >
+                            {report.status}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

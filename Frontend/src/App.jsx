@@ -12,6 +12,8 @@ const AdminPage = lazy(() => import("./components/Level2/Administration/Admin/Au
 const AttendancePage = lazy(() => import("./components/Level2/HeadOfSales/Manager/Attendance/AttendancePage"));
 const WelcomePage = lazy(() => import("./components/Shared/Auth/WelcomePage/WelcomePage"));
 const RoleLogin = lazy(() => import("./components/Shared/Auth/RoleLogin/RoleLogin"));
+const ManagerDashboard = lazy(() => import("./pages/ManagerDashboard"));
+const EmployeeDashboard = lazy(() => import("./pages/EmployeeDashboard"));
 const EmployeeAttendancePage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Attendance/PersonalAttendancePage"));
 const EmployeeTeamAttendancePage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Attendance/TeamAttendancePage"));
 const EmployeeTaskTrackerPage = lazy(() => import("./components/Level3/ThangaDurai/Employee/Work/TaskTrackerPage"));
@@ -280,6 +282,8 @@ function createRoleRoute({ config, Workspace }) {
       ) : null}
       {config.role === "employee" ? (
         <>
+          <Route index element={<EmployeeDashboard />} />
+          <Route path="dashboard" element={<EmployeeDashboard />} />
           <Route path="work/my-all-work" element={<EmployeeTaskTrackerPage view="notifications" />} />
           <Route path="work/assigned-work" element={<EmployeeTaskTrackerPage view="notifications" />} />
           <Route path="work/today-works" element={<EmployeeTaskTrackerPage view="notifications" />} />
@@ -308,6 +312,8 @@ function createRoleRoute({ config, Workspace }) {
       ) : null}
       {config.role === "admin" ? (
         <>
+          <Route index element={<ManagerDashboard />} />
+          <Route path="dashboard" element={<ManagerDashboard />} />
           <Route path="attendance/team-attendance" element={<ManagerTeamAttendancePage />} />
           <Route path="work/add-client" element={<ManagerWorkManagementPage view="add-client" />} />
           <Route path="work/assign" element={<ManagerWorkManagementPage view="assign" />} />
