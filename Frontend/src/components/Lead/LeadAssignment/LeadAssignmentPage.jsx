@@ -63,14 +63,14 @@ export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
   return (
     <div className="min-h-screen bg-[#f7f7f7] p-4 sm:p-6">
       {/* Page Header */}
-      <div className="mb-6 max-w-full">
-        <div className="rounded-t-lg border border-b-0 border-[#e8e8e8] bg-white px-4 py-4 sm:px-6">
+      <div className="mb-6">
+        <div className="rounded-t-lg border border-b-0 border-[#e8e8e8] bg-white px-6 py-4 sm:px-8">
           <h1 className="text-2xl font-black text-[#171717]">{pageTitle}</h1>
           <p className="mt-1 text-sm font-semibold text-[#666]">{pageDescription}</p>
         </div>
       </div>
 
-      <div className="max-w-full">
+      <div className="w-full">
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#e32028] border-t-transparent" />
