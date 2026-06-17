@@ -110,34 +110,34 @@ export default function SalesTeamAdminLayout({ activePage = "assign" }) {
 
   return (
     <div className="min-h-full bg-[#f7f7f7] text-[#171717]">
-      <div className="sticky top-0 z-20 border-b border-[#eeeeee] bg-white animate-fade-down">
-        <nav className="overflow-x-auto px-3 sm:px-4 md:px-6">
-          <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto sm:gap-2">
+      <div className="sticky top-0 z-20 bg-gradient-to-r from-white to-[#f9f9f9] border-b-2 border-[#e32028] animate-fade-down shadow-md">
+        <nav className="overflow-x-auto px-4 sm:px-6 md:px-8">
+          <div className="mx-auto flex max-w-7xl items-center gap-2 overflow-x-auto sm:gap-3">
             {TABS.map((tab, index) => (
               <NavLink
                 key={tab.to}
                 to={`${workBasePath}/${tab.to}`}
                 className={() =>
-                  `-mb-px flex items-center gap-1 whitespace-nowrap border-b-2 py-2 text-xs sm:gap-2 sm:py-3 sm:text-sm font-black transition-colors animate-fade-up ${
+                  `-mb-px flex items-center gap-2 whitespace-nowrap border-b-3 px-2 sm:px-3 py-4 sm:py-5 text-xs sm:text-sm font-black transition-all animate-fade-up hover:bg-[#f5f5f5] rounded-t-lg ${
                     activePage === tab.to
-                      ? "border-[#e32028] text-[#e32028]"
-                      : "border-transparent text-[#666] hover:text-[#171717]"
+                      ? "border-[#e32028] text-[#e32028] bg-white shadow-sm"
+                      : "border-transparent text-[#777] hover:text-[#171717]"
                   }`
                 }
                 style={{ animationDelay: `${index * 50}ms` }}
               >
-                <span className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-lg text-[10px] sm:h-6 sm:w-6 sm:text-xs ${
+                <span className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-lg text-xs transition-colors ${
                   activePage === tab.to
                     ? "bg-red-50 text-[#e32028]"
-                    : "bg-[#f2f2f2] text-[#777]"
+                    : "bg-[#f0f0f0] text-[#999] group-hover:bg-[#e8e8e8]"
                 }`}>
                   <Icon name={tab.icon} />
                 </span>
                 <span className="hidden sm:inline">{tab.label}</span>
                 <span className="inline sm:hidden text-[10px]">{tab.label.split(" ")[0]}</span>
                 {tab.countKey ? (
-                  <span className={`rounded-full px-1.5 py-0 text-[9px] sm:px-2 sm:py-0.5 sm:text-[10px] font-black leading-none ${
-                    activePage === tab.to ? "bg-[#e32028] text-white" : "bg-[#eeeeee] text-[#555]"
+                  <span className={`rounded-full px-2 py-1 text-[10px] sm:px-2.5 sm:py-1 sm:text-[11px] font-black leading-none transition-colors ${
+                    activePage === tab.to ? "bg-[#e32028] text-white shadow-sm" : "bg-[#f0f0f0] text-[#666]"
                   }`}>
                     {counts[tab.countKey] || 0}
                   </span>
