@@ -2,6 +2,7 @@ import { useState } from "react";
 import { showErrorToast, showSuccessToast } from "../../Shared/UI/Toast";
 import AssignLeadModal from "./AssignLeadModal";
 import LeadAssignmentTable from "./LeadAssignmentTable";
+import TodaysAssignmentsSection from "./TodaysAssignmentsSection";
 import { useLeadAssignment } from "./useLeadAssignment";
 
 export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
@@ -84,6 +85,16 @@ export default function LeadAssignmentPage({ statusFilter = "assignable" }) {
           />
         )}
       </div>
+
+      {statusFilter === "assignable" && (
+        <div className="mt-8">
+          <div className="mb-4 rounded-t-lg border border-b-0 border-[#e8e8e8] bg-white px-6 py-4 sm:px-8">
+            <h2 className="text-xl font-black text-[#171717]">Today's Assigned Work</h2>
+            <p className="mt-1 text-sm font-semibold text-[#666]">Leads assigned to team members today</p>
+          </div>
+          <TodaysAssignmentsSection />
+        </div>
+      )}
 
       <AssignLeadModal
         isOpen={assignModalOpen}

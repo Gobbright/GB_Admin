@@ -356,6 +356,10 @@ function normalizeStatus(value) {
     "meeting scheduled": "meeting_scheduled",
     "follow-up pending": "followup_pending",
     "followup pending": "followup_pending",
+    follow_up: "followup_pending",
+    follow_up_1: "followup_pending",
+    follow_up_2: "followup_pending",
+    follow_up_3: "followup_pending",
     "proposal sent": "proposal_sent",
     "quotation sent": "proposal_sent",
     "proposal / quotation sent": "proposal_sent",
@@ -382,6 +386,10 @@ function normalizeLeadAction(value) {
   const aliases = {
     meeting_scheduled: "meeting_scheduled",
     followup_pending: "followup_pending",
+    follow_up: "followup_pending",
+    follow_up_1: "followup_pending",
+    follow_up_2: "followup_pending",
+    follow_up_3: "followup_pending",
     proposal_sent: "proposal_sent",
     negotiation: "negotiation",
     converted: "converted",
@@ -435,13 +443,14 @@ function normalizeWorkStatus(value) {
     closed: "completed",
     close_won: "completed",
     closed_won: "completed",
-    report: "completed",
+    report: "report",
+    reported: "report",
     lost: "pending",
     close_lost: "pending",
     closed_lost: "pending",
   };
   const normalized = aliases[status] || status;
-  return ["ready", "assigned", "in_process", "follow_up", "pending", "completed"].includes(normalized)
+  return ["ready", "assigned", "in_process", "follow_up", "pending", "report", "completed"].includes(normalized)
     ? normalized
     : undefined;
 }
@@ -1358,6 +1367,27 @@ router.post("/assign", async (req, res) => {
   }
 });
 
+router.get("/assigned-today", async (req, res) => {
+  try {
+    const today = new Date();
+    const startOfToday = new Date(today);
+    startOfToday.setHours(0, 0, 0, 0);
+    const endOfToday = new Date(today);
+    endOfToday.setHours(23, 59, 59, 999);
+
+    const leads = await Lead.find({
+      assignedAt: { $gte: startOfToday, $lte: endOfToday },
+      assignedTo: { $exists: true, $ne: null }
+    })
+      .select("leadName phone city status assignedTo assignedToName assignedAt")
+      .sort({ assignedAt: -1 });
+
+    res.json({ success: true, count: leads.length, leads });
+  } catch (error) {
+    res.status(500).json({ success: false, error: error.message });
+  }
+});
+
 // Get lead by ID
 router.get("/:id", async (req, res) => {
   try {
@@ -1375,8 +1405,10 @@ async function updateLead(req, res) {
     if (!current) return res.status(404).json({ success: false, message: "Lead not found" });
     const actor = getCreatedBy(req).toUpperCase();
     const manager = isLeadManager(req);
-    const createdByActor = current.createdBy === actor;
-    if (!manager && current.assignedTo !== actor) {
+    const currentAssignedTo = String(current.assignedTo || "").trim().toUpperCase();
+    const currentCreatedBy = String(current.createdBy || "").trim().toUpperCase();
+    const createdByActor = currentCreatedBy === actor;
+    if (!manager && currentAssignedTo !== actor) {
       return res.status(403).json({ success: false, message: "You can update only your assigned leads." });
     }
     const payload = leadPayload(req.body);
@@ -1424,13 +1456,13 @@ async function updateLead(req, res) {
         if (!["status", "workStatus", "followUpStage", "lastFollowUpNote", "phone", "contactNumber2", "contactPerson", "additionalContactName", "additionalContactNumber", "address", "requirementDetails", "meetingNotes", "googleMapUrl", "googleMapUrl2", "googleMapUrl3", "googleMapUrl4", "leadDate", "nextMeetingDate"].includes(key)) delete payload[key];
       });
     }
-    if (payload.workStatus === "follow_up") {
+    if (payload.workStatus === "follow_up" || payload.workStatus === "report") {
       const nextStage = Math.min(3, Math.max(1, Number(current.followUpStage || 0) + 1));
       if (!payload.followUpStage || !manager) {
         payload.followUpStage = nextStage;
       }
     }
-    const followUpChanged = payload.workStatus === "follow_up"
+    const followUpChanged = ["follow_up", "report"].includes(payload.workStatus)
       && (payload.followUpStage !== current.followUpStage || payload.lastFollowUpNote);
     if (followUpChanged) payload.lastFollowUpAt = new Date();
     if (payload.workStatus === "completed") payload.completedAt = new Date();
@@ -1446,6 +1478,7 @@ async function updateLead(req, res) {
     }
     const shouldTrackStatus = Boolean(statusAction)
       || payload.workStatus === "follow_up"
+      || payload.workStatus === "report"
       || payload.status === "converted"
       || payload.status === "lost";
     const update = {

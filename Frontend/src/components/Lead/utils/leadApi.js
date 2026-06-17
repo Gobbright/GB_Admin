@@ -46,3 +46,15 @@ export async function assignLead(lead, employeeId, notes) {
     throw error;
   }
 }
+
+export async function getTodaysAssignedLeads() {
+  try {
+    const res = await fetch(`${API_BASE}/leads/assigned-today`, {
+      headers: authHeaders()
+    });
+    return await res.json();
+  } catch (error) {
+    console.error("Error fetching today's assignments:", error);
+    throw error;
+  }
+}
