@@ -309,8 +309,8 @@ export default function RoleLogin() {
           <p className="mt-2 text-sm font-medium leading-6 text-[#666]">{roleConfig.description}</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="grid items-center gap-5 p-4 sm:p-6 lg:grid-cols-[0.9fr_1.1fr]">
-          <div className="mx-auto w-full max-w-sm space-y-4">
+        <form onSubmit={handleSubmit} className="flex justify-center p-4 sm:p-6">
+          <div className="w-full max-w-sm space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-bold text-[#555]" htmlFor="user-id">{roleConfig.userLabel}</label>
               <input
@@ -362,50 +362,50 @@ export default function RoleLogin() {
             </button>
 
           </div>
-
-          {SHOW_DEMO_CREDENTIALS && credentialGroups.length ? (
-            <section className="rounded-2xl border border-[#eeeeee] bg-[#fafafa] p-3 sm:p-4">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <h2 className="text-xs font-black uppercase tracking-[0.12em] text-[#555]">Quick Demo Users</h2>
-                  <p className="mt-1 text-xs font-bold text-[#777]">Click name to view details. Auto-login or enter manually.</p>
-                </div>
-              </div>
-              <div className="mt-3 max-h-[420px] space-y-3 overflow-y-auto pr-1">
-                {credentialGroups.map((group) => (
-                  <div key={group.title} className="rounded-xl border border-[#e8e8e8] bg-white p-3">
-                    <div className="mb-2">
-                      <p className="text-xs font-black text-[#171717]">{group.title}</p>
-                      {group.access ? <p className="mt-1 text-[11px] font-semibold leading-5 text-[#666]">{group.access}</p> : null}
-                    </div>
-                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                      {group.credentials.map((cred) => (
-                        <div key={`${cred[0]}-${cred[1]}`} className="flex gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedCredential(cred)}
-                            className="flex-1 rounded-lg border border-[#efefef] bg-[#fbfbfb] px-2 py-2 text-center text-xs font-black text-[#171717] transition hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-200"
-                          >
-                            {cred[0]}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => loginDemoAccount(cred[1], cred[2])}
-                            disabled={loading}
-                            title="Auto-login"
-                            className="rounded-lg border border-[#efefef] bg-[#fbfbfb] px-2 py-2 text-center text-xs font-black text-[#e32028] transition hover:border-[#e32028] hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-200 disabled:opacity-60"
-                          >
-                            →
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ) : null}
         </form>
+
+        {SHOW_DEMO_CREDENTIALS && credentialGroups.length ? (
+          <section className="rounded-2xl border-t border-[#eeeeee] bg-[#fafafa] p-4 sm:p-6">
+            <div className="flex flex-wrap items-end justify-between gap-2 mb-4">
+              <div>
+                <h2 className="text-xs font-black uppercase tracking-[0.12em] text-[#555]">Quick Demo Users</h2>
+                <p className="mt-1 text-xs font-bold text-[#777]">Click name to view details. Auto-login or enter manually.</p>
+              </div>
+            </div>
+            <div className="max-h-[420px] space-y-3 overflow-y-auto pr-1">
+              {credentialGroups.map((group) => (
+                <div key={group.title} className="rounded-xl border border-[#e8e8e8] bg-white p-3">
+                  <div className="mb-2">
+                    <p className="text-xs font-black text-[#171717]">{group.title}</p>
+                    {group.access ? <p className="mt-1 text-[11px] font-semibold leading-5 text-[#666]">{group.access}</p> : null}
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {group.credentials.map((cred) => (
+                      <div key={`${cred[0]}-${cred[1]}`} className="flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCredential(cred)}
+                          className="flex-1 rounded-lg border border-[#efefef] bg-[#fbfbfb] px-2 py-2 text-center text-xs font-black text-[#171717] transition hover:border-blue-300 hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-200"
+                        >
+                          {cred[0]}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => loginDemoAccount(cred[1], cred[2])}
+                          disabled={loading}
+                          title="Auto-login"
+                          className="rounded-lg border border-[#efefef] bg-[#fbfbfb] px-2 py-2 text-center text-xs font-black text-[#e32028] transition hover:border-[#e32028] hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-200 disabled:opacity-60"
+                        >
+                          →
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <CredentialModal user={selectedCredential} onClose={() => setSelectedCredential(null)} />
       </section>
