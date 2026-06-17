@@ -421,6 +421,7 @@ export default function ManagerDashboard() {
   const [loading, setLoading] = useState(false);
   const [attendance, setAttendance] = useState([]);
   const [workItems, setWorkItems] = useState([]);
+  const [managerAssignedWork, setManagerAssignedWork] = useState([]);
   const [targets, setTargets] = useState([]);
   const [reports, setReports] = useState([]);
   const [assignModalOpen, setAssignModalOpen] = useState(false);
@@ -444,16 +445,18 @@ export default function ManagerDashboard() {
       const results = await Promise.all([
         fetch(`${API}/attendance/daily`, { headers: authHeaders() }),
         fetch(`${API}/work/assigned/today/${user.employeeId}`, { headers: authHeaders() }),
+        fetch(`${API}/work/manager/assigned`, { headers: authHeaders() }),
         fetch(`${API}/target/manager/dashboard`, { headers: authHeaders() }),
         fetch(`${API}/portal/reports`, { headers: authHeaders() }),
       ]);
 
-      const [attendRes, workRes, targetRes, reportRes] = await Promise.all(
+      const [attendRes, workRes, managerWorkRes, targetRes, reportRes] = await Promise.all(
         results.map(r => r.json())
       );
 
       setAttendance(attendRes.records || []);
       setWorkItems(workRes.workItems || []);
+      setManagerAssignedWork(managerWorkRes.workItems || []);
       setTargets(targetRes.targets || []);
       setReports(reportRes.reports || []);
 
@@ -530,6 +533,7 @@ export default function ManagerDashboard() {
         <TabButton id="overview" label="Overview" icon="📊" />
         <TabButton id="attendance" label="Attendance" icon="📋" />
         <TabButton id="work" label="Work Management" icon="📝" />
+        <TabButton id="assigned" label="My Assigned Work" icon="✅" />
         <TabButton id="targets" label="Targets" icon="🎯" />
         <TabButton id="reports" label="Reports" icon="📄" />
       </div>
@@ -698,6 +702,72 @@ export default function ManagerDashboard() {
                             style={{ width: target.progress }}
                           />
                         </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* My Assigned Work Tab */}
+          {activeTab === "assigned" && (
+            <div className="rounded-2xl border border-[#e8e8e8] bg-white shadow-sm overflow-hidden">
+              <div className="border-b border-[#e8e8e8] bg-[#f9f9f9] p-4">
+                <h2 className="text-lg font-black text-[#171717]">Work Assigned by Me</h2>
+                <p className="mt-1 text-[11px] text-[#666]">
+                  Total: {managerAssignedWork.length} | Completed: {managerAssignedWork.filter(w => w.status === "completed").length} | Pending: {managerAssignedWork.filter(w => w.status !== "completed").length}
+                </p>
+              </div>
+              <div className="p-4">
+                {managerAssignedWork.length === 0 ? (
+                  <p className="text-center text-sm text-[#999]">No work assigned yet</p>
+                ) : (
+                  <div className="space-y-3">
+                    {managerAssignedWork.map((work, i) => (
+                      <div key={i} className={`rounded-lg border-2 p-4 ${
+                        work.status === "completed"
+                          ? "border-emerald-200 bg-emerald-50"
+                          : "border-[#e8e8e8] bg-white"
+                      }`}>
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="flex-1">
+                            <p className="font-black text-[#171717]">{work.title}</p>
+                            <p className="mt-1 text-[11px] text-[#666]">{work.description}</p>
+                            <p className="mt-1 text-[10px] font-bold text-[#999]">
+                              Assigned to: <span className="text-[#171717]">{work.assignedTo}</span>
+                            </p>
+                          </div>
+                          <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${
+                            work.status === "completed"
+                              ? "bg-emerald-200 text-emerald-700"
+                              : "bg-blue-100 text-blue-700"
+                          }`}>
+                            {work.status}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-[#e8e8e8]">
+                          <div>
+                            <p className="text-[10px] font-bold text-[#999] uppercase">Priority</p>
+                            <p className="text-xs font-bold text-[#171717] capitalize mt-1">{work.priority}</p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] font-bold text-[#999] uppercase">Due Date</p>
+                            <p className="text-xs font-bold text-[#171717] mt-1">{new Date(work.dueDate).toLocaleDateString()}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-[10px] font-bold text-[#999] uppercase">Points</p>
+                            <p className="text-xs font-black text-[#e32028] mt-1">{work.completionPoints}</p>
+                          </div>
+                        </div>
+
+                        {work.status === "completed" && work.completionSummary && (
+                          <div className="mt-3 pt-3 border-t border-emerald-200">
+                            <p className="text-[10px] font-bold text-emerald-600 uppercase">Completion Summary</p>
+                            <p className="mt-1 text-[11px] text-emerald-700">{work.completionSummary}</p>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>

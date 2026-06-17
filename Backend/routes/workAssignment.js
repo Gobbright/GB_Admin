@@ -274,6 +274,41 @@ router.patch("/complete/:workId", async (req, res) => {
   }
 });
 
+// Get manager's assigned work with employee status
+router.get("/manager/assigned", async (req, res) => {
+  try {
+    const managerId = String(req.headers["x-user-id"] || "").toUpperCase();
+
+    const workItems = await WorkItem.find({ assignedBy: managerId }).sort({ createdAt: -1 });
+
+    const response = workItems.map(work => ({
+      id: work._id,
+      title: work.title,
+      description: work.description,
+      assignedTo: work.assignedTo,
+      status: work.status,
+      priority: work.priority,
+      dueDate: work.dueDate,
+      completionPoints: work.completionPoints || 0,
+      completionSummary: work.completionSummary || "",
+      completedAt: work.completedAt,
+      createdAt: work.createdAt,
+      updatedAt: work.updatedAt,
+    }));
+
+    res.json({
+      success: true,
+      totalAssigned: response.length,
+      completed: response.filter(w => w.status === "completed").length,
+      pending: response.filter(w => w.status !== "completed").length,
+      workItems: response,
+    });
+  } catch (error) {
+    console.error("[MANAGER WORK VIEW ERROR]", error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 // Get target amount for employee today
 router.get("/target/:employeeId/:date", async (req, res) => {
   try {
