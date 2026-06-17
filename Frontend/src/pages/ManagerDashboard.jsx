@@ -20,6 +20,226 @@ function authHeaders() {
   };
 }
 
+// BDE Employees List
+const BDE_EMPLOYEES = [
+  { id: "GB2026001", name: "Thanga Durai", position: "Business Development Executive" },
+  { id: "GB2026002", name: "Vignesh", position: "Web Developer" },
+  { id: "GB2026003", name: "Praveen", position: "Content Creator" },
+  { id: "GB2026004", name: "Bala Ganesan", position: "Video Editor" },
+  { id: "GB2026005", name: "Fradrick", position: "Graphic Designer" },
+  { id: "GB2026006", name: "Anbarasan", position: "IT Technician" },
+];
+
+// Assign Work Modal Component
+function AssignWorkModal({ isOpen, onClose, onAssign }) {
+  const [selectedEmployee, setSelectedEmployee] = useState(null);
+  const [workTitle, setWorkTitle] = useState("");
+  const [workDescription, setWorkDescription] = useState("");
+  const [targetAmount, setTargetAmount] = useState("");
+  const [priority, setPriority] = useState("medium");
+  const [assigning, setAssigning] = useState(false);
+
+  async function handleAssign() {
+    if (!selectedEmployee) {
+      showErrorToast("Select an employee");
+      return;
+    }
+    if (!workTitle.trim()) {
+      showErrorToast("Enter work title");
+      return;
+    }
+
+    setAssigning(true);
+    try {
+      const res = await fetch(`${API}/work/assign`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...authHeaders(),
+        },
+        body: JSON.stringify({
+          title: workTitle,
+          description: workDescription,
+          assignedTo: selectedEmployee.id,
+          targetAmount: targetAmount ? parseInt(targetAmount) : 0,
+          priority,
+          dueDate: new Date().toISOString().split("T")[0],
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        showSuccessToast("Work assigned successfully!");
+        setWorkTitle("");
+        setWorkDescription("");
+        setTargetAmount("");
+        setPriority("medium");
+        setSelectedEmployee(null);
+        onClose();
+        onAssign();
+      } else {
+        showErrorToast(data.message || "Failed to assign");
+      }
+    } catch (error) {
+      showErrorToast("Assignment failed");
+    } finally {
+      setAssigning(false);
+    }
+  }
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl max-h-[90vh] overflow-y-auto">
+        {/* Header */}
+        <div className="border-b border-[#e8e8e8] bg-[#f9f9f9] px-6 py-4 flex justify-between items-center sticky top-0">
+          <h2 className="text-xl font-black text-[#171717]">Assign Work to Employee</h2>
+          <button
+            onClick={onClose}
+            className="text-[#999] hover:text-[#171717] text-2xl"
+          >
+            ✕
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-6">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {/* Employee Selection */}
+            <div className="md:col-span-1">
+              <h3 className="text-sm font-black text-[#555] mb-3 uppercase">
+                Select Employee
+              </h3>
+              <div className="space-y-2 max-h-[400px] overflow-y-auto">
+                {BDE_EMPLOYEES.map((emp) => (
+                  <button
+                    key={emp.id}
+                    onClick={() => setSelectedEmployee(emp)}
+                    className={`w-full rounded-lg border-2 p-3 text-left transition ${
+                      selectedEmployee?.id === emp.id
+                        ? "border-[#e32028] bg-red-50"
+                        : "border-[#e8e8e8] bg-white hover:border-[#e32028]"
+                    }`}
+                  >
+                    <p className="font-black text-[#171717] text-sm">{emp.name}</p>
+                    <p className="text-[11px] text-[#666]">{emp.position}</p>
+                    <p className="text-[10px] text-[#999] mt-1">{emp.id}</p>
+                  </button>
+                ))}
+              </div>
+
+              {selectedEmployee && (
+                <div className="mt-4 rounded-lg bg-emerald-50 p-3 border border-emerald-200">
+                  <p className="text-[10px] font-bold text-emerald-600 uppercase">
+                    Selected
+                  </p>
+                  <p className="mt-2 font-black text-emerald-700 text-sm">
+                    {selectedEmployee.name}
+                  </p>
+                  <p className="text-[10px] text-emerald-600">{selectedEmployee.position}</p>
+                </div>
+              )}
+            </div>
+
+            {/* Work Details Form */}
+            <div className="md:col-span-2">
+              <div className="space-y-4">
+                {/* Work Title */}
+                <div>
+                  <label className="block text-xs font-bold text-[#555] mb-1.5">
+                    Work Title *
+                  </label>
+                  <input
+                    type="text"
+                    value={workTitle}
+                    onChange={(e) => setWorkTitle(e.target.value)}
+                    placeholder="e.g., Close 5 deals, Follow up calls"
+                    className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
+                  />
+                </div>
+
+                {/* Description */}
+                <div>
+                  <label className="block text-xs font-bold text-[#555] mb-1.5">
+                    Description
+                  </label>
+                  <textarea
+                    value={workDescription}
+                    onChange={(e) => setWorkDescription(e.target.value)}
+                    placeholder="Additional details..."
+                    rows="2"
+                    className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
+                  />
+                </div>
+
+                {/* Target Amount & Priority */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-[#555] mb-1.5">
+                      Target Amount (₹)
+                    </label>
+                    <input
+                      type="number"
+                      value={targetAmount}
+                      onChange={(e) => setTargetAmount(e.target.value)}
+                      placeholder="50000"
+                      className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#555] mb-1.5">
+                      Priority
+                    </label>
+                    <select
+                      value={priority}
+                      onChange={(e) => setPriority(e.target.value)}
+                      className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
+                    >
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                      <option value="urgent">Urgent</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Date Display */}
+                <div className="rounded-lg bg-blue-50 p-3 border border-blue-200">
+                  <p className="text-[11px] font-bold text-blue-600 uppercase">
+                    Assignment Date
+                  </p>
+                  <p className="mt-1 font-black text-blue-700">
+                    {new Date().toLocaleDateString("en-IN")}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Buttons */}
+          <div className="mt-6 flex gap-3 border-t border-[#e8e8e8] pt-6">
+            <button
+              onClick={onClose}
+              className="flex-1 rounded-lg border border-[#ddd] px-4 py-2 text-sm font-black text-[#555] transition hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleAssign}
+              disabled={assigning || !selectedEmployee}
+              className="flex-1 rounded-lg bg-[#e32028] px-4 py-2 text-sm font-black text-white transition hover:bg-[#c91d24] disabled:opacity-60"
+            >
+              {assigning ? "Assigning..." : "Assign Work"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ManagerDashboard() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
@@ -28,6 +248,7 @@ export default function ManagerDashboard() {
   const [workItems, setWorkItems] = useState([]);
   const [targets, setTargets] = useState([]);
   const [reports, setReports] = useState([]);
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [stats, setStats] = useState({
     presentToday: 0,
     totalEmployees: 0,
@@ -151,7 +372,7 @@ export default function ManagerDashboard() {
                 <h2 className="text-lg font-black text-[#171717]">Quick Actions</h2>
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <button
-                    onClick={() => navigate("/manager/workspace/work")}
+                    onClick={() => setAssignModalOpen(true)}
                     className="rounded-lg bg-[#e32028] px-4 py-3 text-sm font-black text-white transition hover:bg-[#c91d24]"
                   >
                     📝 Assign Work
@@ -340,6 +561,13 @@ export default function ManagerDashboard() {
           )}
         </>
       )}
+
+      {/* Assign Work Modal */}
+      <AssignWorkModal
+        isOpen={assignModalOpen}
+        onClose={() => setAssignModalOpen(false)}
+        onAssign={loadDashboardData}
+      />
     </div>
   );
 }

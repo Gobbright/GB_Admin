@@ -68,20 +68,27 @@ export default function AddLeadPage() {
 
   async function saveLead(event) {
     event.preventDefault();
-    const payload = normalizeLeadEntryPayload(formData);
-    if (!payload.leadName.trim()) {
-      showErrorToast("Client name or company name is required.");
-      return;
+      const payload = normalizeLeadEntryPayload(formData);
+      if (!payload.leadName.trim()) {
+        showErrorToast("Client name or company name is required.");
+        return;
     }
     if (saving) return;
 
     try {
       setSaving(true);
-      await readResponse(await fetch(`${API}/leads`, {
+      const data = await readResponse(await fetch(`${API}/leads`, {
         method: "POST",
         headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(payload),
       }));
+      if (payload.assignedTo && data.lead?._id) {
+        await readResponse(await fetch(`${API}/leads/assign`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ leadIds: [data.lead._id], assignedTo: payload.assignedTo }),
+        }));
+      }
       showSuccessToast("Lead created successfully!");
       setFormData(EMPTY_FORM);
       setTimeout(() => navigate(-1), 900);

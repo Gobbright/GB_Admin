@@ -5,10 +5,15 @@ import { LEAD_STATUS_OPTIONS, remainingLeadImportRows, validateLeadImportRows } 
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
+const DEFAULT_SALES_EMPLOYEES = [
+  { id: "GB2026001", name: "Thanga Durai" },
+  { id: "GB2026002", name: "Vignesh" },
+];
+
 const IMPORT_COLUMNS = [
   ["rowNumber", "S.No"],
   ["leadDate", "Date"],
-  ["assignedToName", "Sales Executive"],
+  ["assignedTo", "Sales Executive"],
   ["leadName", "Company Name"],
   ["contactPerson", "Client Person 1"],
   ["additionalContactName", "Client Person 2"],
@@ -73,16 +78,24 @@ export default function ManagerImportLeadPage() {
   const [importRows, setImportRows] = useState([]);
   const [importing, setImporting] = useState(false);
   const [importFileName, setImportFileName] = useState("");
-  const [salesEmployees, setSalesEmployees] = useState([]);
+  const [salesEmployees, setSalesEmployees] = useState(DEFAULT_SALES_EMPLOYEES);
   const [importProgress, setImportProgress] = useState(null);
 
   useEffect(() => {
     fetch(`${API}/leads/assignees/list`, { headers: authHeaders() })
       .then((response) => response.json())
       .then((data) => {
-        if (data.success && data.employees?.length) setSalesEmployees(data.employees);
+        const employees = data.success && data.employees?.length ? data.employees : DEFAULT_SALES_EMPLOYEES;
+        const normalized = employees
+          .map((employee) => ({
+            ...employee,
+            id: employee.id || employee.employeeId || employee.userId || "",
+            name: employee.name || employee.employeeName || employee.fullName || employee.id || employee.employeeId || "",
+          }))
+          .filter((employee) => employee.id && employee.name);
+        setSalesEmployees(normalized.length ? normalized : DEFAULT_SALES_EMPLOYEES);
       })
-      .catch(() => {});
+      .catch(() => setSalesEmployees(DEFAULT_SALES_EMPLOYEES));
   }, []);
 
   async function downloadFormat() {

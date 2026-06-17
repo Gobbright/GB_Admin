@@ -1039,11 +1039,13 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
   const managerAssignedLeads = leads.filter((lead) => isManagerAssignedLead(lead, employeeId));
   const allWork = managerAssignedLeads.filter((lead) => lead.workStatus === "assigned");
   const todayKey = offsetDateKey(0);
+  const yesterdayKey = offsetDateKey(-1);
   const tomorrowKey = offsetDateKey(1);
-  const checkedInToday = dateKey(attendance?.inTime) === todayKey;
-  const managerAssignedTodayWork = checkedInToday
-    ? allWork.filter((lead) => isManagerAssignedLead(lead, employeeId))
-    : [];
+  const managerAssignedTodayWork = allWork.filter((lead) => workDateKey(lead) === todayKey);
+  const yesterdayAssignedWork = allWork.filter((lead) => {
+    const key = workDateKey(lead);
+    return key && key <= yesterdayKey;
+  });
   const progressWork = managerAssignedLeads.filter((lead) => lead.workStatus === "in_process");
   const followUpWork = managerAssignedLeads.filter((lead) => lead.workStatus === "follow_up");
   const followUpTomorrowWork = followUpWork.filter((lead) => followUpDateKey(lead) === tomorrowKey);
@@ -1095,13 +1097,15 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
     },
   ];
   const activeReport = reportViews.find((item) => item.key === activeReportView) || reportViews[0];
-  const todayPageTotal = managerAssignedTodayWork.length + followUpTomorrowWork.length;
+  const todayPageTotal = managerAssignedTodayWork.length + yesterdayAssignedWork.length + followUpTomorrowWork.length;
   const todaySummaryCards = [
     { label: "Manager Assign", value: managerAssignedTodayWork.length, tone: "blue" },
+    { label: "Yesterday Work", value: yesterdayAssignedWork.length, tone: "amber" },
     { label: "Tomorrow Follow Up", value: followUpTomorrowWork.length, tone: "violet" },
   ];
   const todayExportSections = [
     { title: "Manager Assigned", leads: managerAssignedTodayWork },
+    { title: "Yesterday Work", leads: yesterdayAssignedWork },
     { title: "Tomorrow Follow Up Work", leads: followUpTomorrowWork },
   ];
   const closeWonWork = managerAssignedLeads.filter((lead) => lead.status === "closed");
@@ -1209,10 +1213,18 @@ export default function SalesTeamEmployeeLayout({ activePage = "notifications" }
         {!loading && (activePage === "today-work" || activePage === "notifications") ? (
           <div className="space-y-8">
             <TodayWorkSection
-              title="Manager Assigned"
+              title="Manager Assigned Today"
               description=""
               leads={managerAssignedTodayWork}
-              emptyText={checkedInToday ? "No manager assigned work." : "Mark In Time to show today work."}
+              emptyText="Today manager assign pannala."
+              onView={setViewingLead}
+              onEdit={openEdit}
+            />
+            <TodayWorkSection
+              title="Yesterday Work"
+              description="Old assigned work not completed yet."
+              leads={yesterdayAssignedWork}
+              emptyText="No yesterday pending assigned work."
               onView={setViewingLead}
               onEdit={openEdit}
             />

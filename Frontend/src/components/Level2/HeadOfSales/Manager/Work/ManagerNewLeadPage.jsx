@@ -5,6 +5,11 @@ import LeadEntryForm, { normalizeLeadEntryPayload } from "../../../../Shared/Fea
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
 
+const DEFAULT_SALES_EMPLOYEES = [
+  { id: "GB2026001", name: "Thanga Durai" },
+  { id: "GB2026002", name: "Vignesh" },
+];
+
 const EMPTY_FORM = {
   leadDate: new Date().toISOString().slice(0, 10),
   assignedTo: "",
@@ -76,15 +81,23 @@ export default function ManagerNewLeadPage() {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({ ...EMPTY_FORM });
   const [savingLead, setSavingLead] = useState(false);
-  const [salesEmployees, setSalesEmployees] = useState([]);
+  const [salesEmployees, setSalesEmployees] = useState(DEFAULT_SALES_EMPLOYEES);
 
   useEffect(() => {
     fetch(`${API}/leads/assignees/list`, { headers: authHeaders() })
       .then((response) => response.json())
       .then((data) => {
-        if (data.success && data.employees?.length) setSalesEmployees(data.employees);
+        const employees = data.success && data.employees?.length ? data.employees : DEFAULT_SALES_EMPLOYEES;
+        const normalized = employees
+          .map((employee) => ({
+            ...employee,
+            id: employee.id || employee.employeeId || employee.userId || "",
+            name: employee.name || employee.employeeName || employee.fullName || employee.id || employee.employeeId || "",
+          }))
+          .filter((employee) => employee.id && employee.name);
+        setSalesEmployees(normalized.length ? normalized : DEFAULT_SALES_EMPLOYEES);
       })
-      .catch(() => {});
+      .catch(() => setSalesEmployees(DEFAULT_SALES_EMPLOYEES));
   }, []);
 
   async function saveLead(event) {

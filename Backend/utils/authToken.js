@@ -1,6 +1,8 @@
 const crypto = require("crypto");
+const jwt = require("jsonwebtoken");
 
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
+const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-key-change-in-production";
 
 function secret() {
   return process.env.AUTH_TOKEN_SECRET || process.env.MONGODB_URI || "gobright-local-auth-secret";
@@ -56,13 +58,31 @@ function readAuthToken(req) {
   const expected = sign(payload);
   const providedBuffer = Buffer.from(signature);
   const expectedBuffer = Buffer.from(expected);
-  if (providedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(providedBuffer, expectedBuffer)) {
-    return null;
+  const hasValidSignature = providedBuffer.length === expectedBuffer.length
+    && crypto.timingSafeEqual(providedBuffer, expectedBuffer);
+
+  if (hasValidSignature) {
+    try {
+      const actor = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+      return actor.expiresAt > Date.now() ? { ...headerActor, ...actor } : null;
+    } catch {
+      return null;
+    }
   }
 
   try {
-    const actor = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    return actor.expiresAt > Date.now() ? actor : null;
+    const actor = jwt.verify(token, JWT_SECRET);
+    const actorId = String(actor.userId || actor.employeeId || headerActor.userId || "").trim().toUpperCase();
+    return {
+      ...headerActor,
+      ...actor,
+      userId: actorId,
+      employeeId: String(actor.employeeId || actorId).trim().toUpperCase(),
+      role: actor.role || headerActor.role,
+      adminType: actor.adminType || headerActor.adminType || "",
+      department: actor.department || headerActor.department || "",
+      name: actor.name || headerActor.name || "",
+    };
   } catch {
     return null;
   }

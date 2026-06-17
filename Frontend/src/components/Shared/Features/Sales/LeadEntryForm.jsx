@@ -67,6 +67,10 @@ export const LEAD_STATUS_OPTIONS_FULL = [
 const fieldClass = "mt-1.5 w-full rounded-md border border-gray-300 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 outline-none transition focus:border-[#e32028] focus:ring-2 focus:ring-red-100 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500";
 const selectClass = `${fieldClass} cursor-pointer`;
 const labelClass = "text-xs font-black uppercase tracking-wide text-gray-600";
+const DEFAULT_SALES_EMPLOYEES = [
+  { id: "GB2026001", name: "Thanga Durai" },
+  { id: "GB2026002", name: "Vignesh" },
+];
 
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
@@ -173,6 +177,8 @@ export function normalizeLeadEntryPayload(formData, fallback = {}) {
     mediaPhotos: photos,
     createdBy: createdByName,
     createdByName,
+    assignedTo: formData.assignedTo || fallback.assignedTo || "",
+    assignedToName: formData.assignedToName || fallback.assignedToName || "",
     ...statusPayload,
   };
 }
@@ -206,6 +212,8 @@ export default function LeadEntryForm({
   saving = false,
   editingLead = null,
   submitLabel,
+  salesEmployees = DEFAULT_SALES_EMPLOYEES,
+  showAssign = false,
 }) {
   const activeUser = useMemo(getActiveUser, []);
   const cameraRefs = useRef([]);
@@ -213,6 +221,14 @@ export default function LeadEntryForm({
   const contacts = getContacts(formData);
   const photos = getPhotos(formData);
   const createdByName = activeUser.name || formData.createdByName || "-";
+  const assignableEmployees = showAssign
+    ? (Array.isArray(salesEmployees) && salesEmployees.length ? salesEmployees : DEFAULT_SALES_EMPLOYEES)
+      .map((employee) => ({
+        id: employee.id || employee.employeeId || employee.userId || "",
+        name: employee.name || employee.employeeName || employee.fullName || employee.id || employee.employeeId || "",
+      }))
+      .filter((employee) => employee.id && employee.name)
+    : [];
 
   function update(field, value) {
     setFormData((current) => ({ ...current, [field]: value }));
@@ -451,6 +467,24 @@ export default function LeadEntryForm({
           <Field label="Created By">
             <input value={createdByName} readOnly disabled className={fieldClass} />
           </Field>
+          {showAssign ? (
+            <Field label="Assign To Employee">
+              <select
+                value={formData.assignedTo || ""}
+                onChange={(event) => {
+                  const employee = assignableEmployees.find((item) => item.id === event.target.value);
+                  update("assignedTo", event.target.value);
+                  update("assignedToName", employee?.name || "");
+                }}
+                className={selectClass}
+              >
+                <option value="">Unassigned</option>
+                {assignableEmployees.map((employee) => (
+                  <option key={employee.id} value={employee.id}>{employee.name}</option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
         </div>
       </Section>
 

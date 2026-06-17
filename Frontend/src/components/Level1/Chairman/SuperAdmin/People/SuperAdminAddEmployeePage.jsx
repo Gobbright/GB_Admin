@@ -21,6 +21,13 @@ const ACCESS_ROLES = [
   { label: "Administrative", value: "administrative" },
 ];
 
+function dateInputValue(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toISOString().slice(0, 10);
+}
+
 function accessRoleFor(person = {}, fallback = "employee") {
   if (person.role === "admin") return person.adminType || "admin";
   return fallback;
@@ -67,6 +74,8 @@ export default function SuperAdminAddEmployeePage({ accountType = "employee", mo
     email: "",
     salary: "",
     address: "",
+    joiningDate: "",
+    bde: "",
     profileImage: "",
     password: "",
     accessRole: isManager ? "manager" : "employee",
@@ -104,6 +113,8 @@ export default function SuperAdminAddEmployeePage({ accountType = "employee", mo
           email: person.email || "",
           salary: person.salary || "",
           address: person.address || "",
+          joiningDate: dateInputValue(person.joiningDate),
+          bde: person.bde || "",
           profileImage: person.profileImage || "",
           password: "",
           accessRole: accessRoleFor(person, isManager ? "manager" : "employee"),
@@ -264,6 +275,8 @@ export default function SuperAdminAddEmployeePage({ accountType = "employee", mo
           <Field label="Mobile" name="mobile" value={form.mobile} onChange={change} />
           <Field label="Email" name="email" value={form.email} onChange={change} type="email" />
           <Field label="Salary" name="salary" value={form.salary} onChange={change} />
+          <Field label="Joining Date" name="joiningDate" value={form.joiningDate} onChange={change} type="date" />
+          <Field label="BDE / Reporting Tag" name="bde" value={form.bde} onChange={change} />
           <Field label={isEdit ? "New Password" : "Password"} name="password" value={form.password} onChange={change} type="password" required={!isEdit} />
         </div>
         <label className="mt-4 block">

@@ -16,7 +16,17 @@ function formatMoney(value) {
 
 function adminTypeLabel(value) {
   if (value === "manager") return "Manager";
+  if (value === "hr") return "HR";
+  if (value === "admin") return "Admin";
+  if (value === "administrative") return "Administrative";
   return "Employee";
+}
+
+function editPathFor(person = {}) {
+  const isManager = person.role === "admin" && person.adminType === "manager";
+  return isManager
+    ? `/super-admin/workspace/admins/edit-manager/${person.employeeId}`
+    : `/super-admin/workspace/employees/edit-employee/${person.employeeId}`;
 }
 
 export default function SuperAdminPersonDetailPage() {
@@ -32,6 +42,7 @@ export default function SuperAdminPersonDetailPage() {
   });
   const authorized = activeUser.role === "super_admin"
     || (activeUser.role === "admin" && ["admin", "hr", "administrative"].includes(activeUser.adminType || ""));
+  const canEditPerson = activeUser.role === "super_admin";
   const [allPeople, setAllPeople] = useState([]);
   const [attendance, setAttendance] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -120,6 +131,7 @@ export default function SuperAdminPersonDetailPage() {
                 ["Department", person.department || "--"],
                 ["Joining", formatDate(person.joiningDate)],
                 ["Salary", `Rs. ${formatMoney(person.salary)}`],
+                ["BDE", person.bde || "--"],
                 ["Status", person.status || "active"],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-2xl bg-[#f7f7f7] p-3">
@@ -133,6 +145,16 @@ export default function SuperAdminPersonDetailPage() {
               <p className="text-[0.62rem] font-black uppercase tracking-[0.12em] text-[#888]">Address</p>
               <p className="mt-1 text-xs font-bold leading-5 text-[#555]">{person.address || "--"}</p>
             </div>
+
+            {canEditPerson && person.role !== "super_admin" ? (
+              <button
+                type="button"
+                onClick={() => navigate(editPathFor(person))}
+                className="mt-4 min-h-11 w-full rounded-xl bg-[#171717] px-4 text-sm font-black text-white transition hover:bg-[#333]"
+              >
+                Edit Full Details
+              </button>
+            ) : null}
           </aside>
 
           <section className="rounded-3xl border border-[#e8e8e8] bg-white p-5 shadow-sm">

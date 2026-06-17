@@ -3,6 +3,10 @@ import Avatar3D from "../../../../../Shared/UI/Avatar3D";
 import { showErrorToast, showSuccessToast } from "../../../../../Shared/UI/Toast";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
+const DEFAULT_SALES_EMPLOYEES = [
+  { id: "GB2026001", name: "Thanga Durai" },
+  { id: "GB2026002", name: "Vignesh" },
+];
 
 function authHeaders(extra = {}) {
   let user = {};
@@ -36,7 +40,7 @@ export default function Assign({ view = "assign-work" }) {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterEmployee, setFilterEmployee] = useState("all");
-  const [salesEmployees, setSalesEmployees] = useState([]);
+  const [salesEmployees, setSalesEmployees] = useState(DEFAULT_SALES_EMPLOYEES);
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [assignLead, setAssignLead] = useState(null);
   const [assignEmployee, setAssignEmployee] = useState("");
@@ -52,22 +56,20 @@ export default function Assign({ view = "assign-work" }) {
       setLoading(true);
       const [leadsRes, employeesRes] = await Promise.all([
         fetch(`${API}/leads`, { headers: authHeaders() }),
-        fetch(`${API}/employees`, { headers: authHeaders() }),
+        fetch(`${API}/leads/assignees/list`, { headers: authHeaders() }),
       ]);
       const leadsData = await leadsRes.json();
       const employeesData = await employeesRes.json();
       setLeads(leadsData.leads || []);
 
-      let employees = [];
-      if (employeesData.success && employeesData.employees) {
-        employees = employeesData.employees;
-      } else if (employeesData.data && Array.isArray(employeesData.data)) {
-        employees = employeesData.data;
-      } else if (Array.isArray(employeesData)) {
-        employees = employeesData;
-      }
-
-      setSalesEmployees(employees.filter(e => e.id && e.name));
+      const employees = employeesData.success && employeesData.employees?.length
+        ? employeesData.employees
+        : DEFAULT_SALES_EMPLOYEES;
+      setSalesEmployees(employees.map((employee) => ({
+        ...employee,
+        id: employee.id || employee.employeeId || employee.userId,
+        name: employee.name || employee.employeeName || employee.id || employee.employeeId,
+      })).filter((employee) => employee.id && employee.name));
     } catch (error) {
       console.error("Error loading data:", error);
       showErrorToast("Failed to load data");
@@ -78,13 +80,16 @@ export default function Assign({ view = "assign-work" }) {
 
   const employeesList = useMemo(() => {
     const map = new Map();
+    salesEmployees.forEach((employee) => {
+      map.set(employee.id, employee.name);
+    });
     leads.forEach((lead) => {
       if (lead.assignedTo && lead.assignedToName) {
         map.set(lead.assignedTo, lead.assignedToName);
       }
     });
     return Array.from(map.entries());
-  }, [leads]);
+  }, [leads, salesEmployees]);
 
   const filteredLeads = useMemo(() => {
     let result = leads;
@@ -126,20 +131,6 @@ export default function Assign({ view = "assign-work" }) {
         if (updated) {
           setLeads(current => current.map(l => l._id === updated._id ? updated : l));
         }
-        const emp = salesEmployees.find(e => e.id === assignEmployee);
-        fetch(`${API}/notifications`, {
-          method: "POST",
-          headers: authHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify({
-            executive: emp?.name || "Employee",
-            title: "New Work Assigned",
-            message: `${assignLead.leadName} assigned${assignNotes ? ` - ${assignNotes}` : ""}`,
-            clientName: assignLead.leadName || "",
-            areaLocality: assignLead.city || "",
-            visitId: assignLead._id || "",
-            type: "work_assigned",
-          }),
-        }).catch(e => console.error("Notification error:", e));
         setAssignModalOpen(false);
         setAssignLead(null);
         setAssignEmployee("");
@@ -170,6 +161,28 @@ export default function Assign({ view = "assign-work" }) {
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Assign Work</h1>
           <p className="text-sm md:text-base mt-1 md:mt-2 text-gray-600">Manage and assign leads to your team</p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {salesEmployees.map((employee) => {
+            const count = leads.filter((lead) => lead.assignedTo === employee.id).length;
+            return (
+              <button
+                key={employee.id}
+                type="button"
+                onClick={() => setFilterEmployee(employee.id)}
+                className={`rounded-xl border p-4 text-left transition ${
+                  filterEmployee === employee.id
+                    ? "border-[#e32028] bg-red-50 shadow-sm"
+                    : "border-gray-200 bg-white hover:border-red-100 hover:bg-red-50/40"
+                }`}
+              >
+                <p className="text-base font-black text-gray-900">{employee.name}</p>
+                <p className="mt-1 font-mono text-xs font-bold text-[#e32028]">{employee.id}</p>
+                <p className="mt-2 text-xs font-bold text-gray-600">{count} assigned lead{count === 1 ? "" : "s"}</p>
+              </button>
+            );
+          })}
         </div>
 
         <div className="bg-white rounded-lg border border-gray-200 p-3 md:p-4">
@@ -342,9 +355,10 @@ export default function Assign({ view = "assign-work" }) {
                           }`}
                         >
                           <p className="font-bold text-gray-900">{emp.name || "-"}</p>
-                          {emp.phone && <p className="text-xs text-gray-600 mt-0.5">📱 {emp.phone}</p>}
-                          {emp.designation && <p className="text-xs text-gray-500 mt-0.5">🎯 {emp.designation}</p>}
-                          {emp.bde && <p className="text-xs text-blue-600 mt-0.5">👤 BDE: {emp.bde}</p>}
+                          <p className="mt-0.5 font-mono text-xs text-[#e32028]">{emp.id}</p>
+                          {emp.department && <p className="text-xs text-gray-600 mt-0.5">{emp.department}</p>}
+                          {emp.designation && <p className="text-xs text-gray-500 mt-0.5">{emp.designation}</p>}
+                          {emp.bde && <p className="text-xs text-blue-600 mt-0.5">BDE: {emp.bde}</p>}
                         </button>
                       ))
                     )}
