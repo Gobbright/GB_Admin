@@ -225,6 +225,196 @@ function AssignWorkModal({ isOpen, onClose, onAssign }) {
   );
 }
 
+// Assign Lead Modal Component
+function AssignLeadModal({ isOpen, onClose, employees }) {
+  const [selectedEmployee, setSelectedEmployee] = useState(null);
+  const [assignmentType, setAssignmentType] = useState("employee"); // "employee" or "team"
+  const [selectedTeam, setSelectedTeam] = useState(null);
+  const [leadData, setLeadData] = useState("");
+  const [assigning, setAssigning] = useState(false);
+
+  async function handleAssignLead() {
+    if (assignmentType === "employee" && !selectedEmployee) {
+      showErrorToast("Select an employee");
+      return;
+    }
+    if (assignmentType === "team" && !selectedTeam) {
+      showErrorToast("Select a team");
+      return;
+    }
+    if (!leadData.trim()) {
+      showErrorToast("Enter lead information");
+      return;
+    }
+
+    setAssigning(true);
+    try {
+      const endpoint = assignmentType === "employee"
+        ? `/leads/assign/employee/${selectedEmployee.id}`
+        : `/leads/assign/team/${selectedTeam}`;
+
+      const res = await fetch(`${API}${endpoint}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...authHeaders(),
+        },
+        body: JSON.stringify({
+          leadData,
+          assignmentType,
+          assignedBy: JSON.parse(sessionStorage.getItem("gb_user") || "{}").employeeId,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        showSuccessToast("Lead assigned successfully!");
+        setLeadData("");
+        setSelectedEmployee(null);
+        setSelectedTeam(null);
+        setAssignmentType("employee");
+        onClose();
+      } else {
+        showErrorToast(data.message || "Failed to assign lead");
+      }
+    } catch (error) {
+      showErrorToast("Assignment failed");
+    } finally {
+      setAssigning(false);
+    }
+  }
+
+  if (!isOpen) return null;
+
+  const teams = [
+    { id: "BDE", name: "BDE Team", color: "blue" },
+    { id: "IT", name: "IT Team", color: "green" },
+    { id: "Marketing", name: "Marketing Team", color: "purple" },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl max-h-[90vh] overflow-y-auto">
+        {/* Header */}
+        <div className="border-b border-[#e8e8e8] bg-[#f9f9f9] px-6 py-4 flex justify-between items-center sticky top-0">
+          <h2 className="text-xl font-black text-[#171717]">Assign Lead</h2>
+          <button
+            onClick={onClose}
+            className="text-[#999] hover:text-[#171717] text-2xl"
+          >
+            ✕
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-6">
+          {/* Assignment Type Selection */}
+          <div className="mb-6">
+            <p className="text-sm font-black text-[#555] mb-3 uppercase">Assignment Type</p>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                onClick={() => {
+                  setAssignmentType("employee");
+                  setSelectedTeam(null);
+                }}
+                className={`rounded-lg border-2 p-3 transition font-black ${
+                  assignmentType === "employee"
+                    ? "border-[#e32028] bg-red-50 text-[#e32028]"
+                    : "border-[#ddd] bg-white text-[#555] hover:border-[#e32028]"
+                }`}
+              >
+                👤 Assign to Employee
+              </button>
+              <button
+                onClick={() => {
+                  setAssignmentType("team");
+                  setSelectedEmployee(null);
+                }}
+                className={`rounded-lg border-2 p-3 transition font-black ${
+                  assignmentType === "team"
+                    ? "border-[#e32028] bg-red-50 text-[#e32028]"
+                    : "border-[#ddd] bg-white text-[#555] hover:border-[#e32028]"
+                }`}
+              >
+                👥 Assign to Team
+              </button>
+            </div>
+          </div>
+
+          {/* Selection Panel */}
+          <div className="mb-6">
+            <p className="text-sm font-black text-[#555] mb-3 uppercase">
+              {assignmentType === "employee" ? "Select Employee" : "Select Team"}
+            </p>
+            <div className="grid grid-cols-2 gap-3 max-h-[300px] overflow-y-auto">
+              {assignmentType === "employee"
+                ? employees.map((emp) => (
+                    <button
+                      key={emp.id}
+                      onClick={() => setSelectedEmployee(emp)}
+                      className={`rounded-lg border-2 p-3 text-left transition ${
+                        selectedEmployee?.id === emp.id
+                          ? "border-[#e32028] bg-red-50"
+                          : "border-[#e8e8e8] bg-white hover:border-[#e32028]"
+                      }`}
+                    >
+                      <p className="font-black text-[#171717] text-sm">{emp.name}</p>
+                      <p className="text-[11px] text-[#666]">{emp.position}</p>
+                      <p className="text-[10px] text-[#999] mt-1">{emp.id}</p>
+                    </button>
+                  ))
+                : teams.map((team) => (
+                    <button
+                      key={team.id}
+                      onClick={() => setSelectedTeam(team.id)}
+                      className={`rounded-lg border-2 p-3 text-left transition font-black ${
+                        selectedTeam === team.id
+                          ? "border-[#e32028] bg-red-50 text-[#e32028]"
+                          : "border-[#e8e8e8] bg-white text-[#171717] hover:border-[#e32028]"
+                      }`}
+                    >
+                      {team.name}
+                    </button>
+                  ))}
+            </div>
+          </div>
+
+          {/* Lead Data Input */}
+          <div className="mb-6">
+            <label className="block text-xs font-bold text-[#555] mb-2">
+              Lead Information *
+            </label>
+            <textarea
+              value={leadData}
+              onChange={(e) => setLeadData(e.target.value)}
+              placeholder="Paste or enter lead details (company name, contact, phone, email, etc.)"
+              rows="4"
+              className="w-full rounded-lg border border-[#ddd] px-3 py-2 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
+            />
+          </div>
+
+          {/* Buttons */}
+          <div className="flex gap-3 border-t border-[#e8e8e8] pt-6">
+            <button
+              onClick={onClose}
+              className="flex-1 rounded-lg border border-[#ddd] px-4 py-2 text-sm font-black text-[#555] transition hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleAssignLead}
+              disabled={assigning || (assignmentType === "employee" && !selectedEmployee) || (assignmentType === "team" && !selectedTeam)}
+              className="flex-1 rounded-lg bg-[#e32028] px-4 py-2 text-sm font-black text-white transition hover:bg-[#c91d24] disabled:opacity-60"
+            >
+              {assigning ? "Assigning..." : "Assign Lead"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ManagerDashboard() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
@@ -234,6 +424,7 @@ export default function ManagerDashboard() {
   const [targets, setTargets] = useState([]);
   const [reports, setReports] = useState([]);
   const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [assignLeadModalOpen, setAssignLeadModalOpen] = useState(false);
   const [stats, setStats] = useState({
     presentToday: 0,
     totalEmployees: 0,
@@ -361,6 +552,12 @@ export default function ManagerDashboard() {
                     className="rounded-lg bg-[#e32028] px-4 py-3 text-sm font-black text-white transition hover:bg-[#c91d24]"
                   >
                     📝 Assign Work
+                  </button>
+                  <button
+                    onClick={() => setAssignLeadModalOpen(true)}
+                    className="rounded-lg bg-orange-500 px-4 py-3 text-sm font-black text-white transition hover:bg-orange-600"
+                  >
+                    👥 Assign Lead
                   </button>
                   <button
                     onClick={() => navigate("/manager/workspace/targets")}
@@ -545,6 +742,15 @@ export default function ManagerDashboard() {
             </div>
           )}
         </>
+      )}
+
+      {/* Assign Lead Modal */}
+      {assignLeadModalOpen && (
+        <AssignLeadModal
+          isOpen={assignLeadModalOpen}
+          onClose={() => setAssignLeadModalOpen(false)}
+          employees={ALL_EMPLOYEES}
+        />
       )}
 
       {/* Assign Work Modal */}
