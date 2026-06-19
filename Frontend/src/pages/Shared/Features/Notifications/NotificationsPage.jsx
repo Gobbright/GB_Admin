@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import BackButton from "../../components/Shared/Navigation/BackButton";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
 
@@ -182,11 +183,14 @@ export default function NotificationsPage() {
           <h1 className="mt-1 text-2xl font-black text-[#171717] sm:text-3xl">Notifications</h1>
           <p className="mt-1 text-sm font-medium text-[#777]">{unreadCount} unread</p>
         </div>
-        {unreadCount > 0 ? (
-          <button type="button" onClick={markAllRead} className="min-h-11 rounded-xl bg-[#171717] px-4 text-sm font-black text-white">
-            Mark all as read
-          </button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {unreadCount > 0 ? (
+            <button type="button" onClick={markAllRead} className="min-h-11 rounded-xl bg-[#171717] px-4 text-sm font-black text-white">
+              Mark all as read
+            </button>
+          ) : null}
+          <BackButton />
+        </div>
       </header>
 
       {loading ? (

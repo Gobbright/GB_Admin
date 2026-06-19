@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { showErrorToast, showSuccessToast } from "../components/Shared/UI/Toast";
+import UnifiedDashboard from "../components/Shared/Dashboard/UnifiedDashboard";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
 
@@ -417,7 +418,7 @@ function AssignLeadModal({ isOpen, onClose, employees }) {
 
 export default function ManagerDashboard() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState("unified");
   const [loading, setLoading] = useState(false);
   const [attendance, setAttendance] = useState([]);
   const [todayAttendance, setTodayAttendance] = useState(null);
@@ -436,6 +437,7 @@ export default function ManagerDashboard() {
   });
 
   const user = JSON.parse(sessionStorage.getItem("gb_user") || "{}");
+  const userRole = sessionStorage.getItem("gb_role") || "manager";
 
   useEffect(() => {
     loadDashboardData();
@@ -527,7 +529,15 @@ export default function ManagerDashboard() {
   );
 
   return (
-    <div className="min-h-screen bg-[#f7f7f7] p-4 sm:p-6">
+    <>
+      {/* Unified Dashboard - Primary View */}
+      {activeTab === "unified" && (
+        <UnifiedDashboard userRole={userRole} />
+      )}
+
+      {/* Legacy Tabbed Interface - Below for reference */}
+      {activeTab !== "unified" && (
+      <div className="min-h-screen bg-[#f7f7f7] p-4 sm:p-6">
       {/* Header */}
       <div className="mb-6">
         <h1 className="text-3xl font-black text-[#171717]">Manager Dashboard</h1>
@@ -919,6 +929,8 @@ export default function ManagerDashboard() {
         onClose={() => setAssignModalOpen(false)}
         onAssign={loadDashboardData}
       />
-    </div>
+      </div>
+      )}
+    </>
   );
 }

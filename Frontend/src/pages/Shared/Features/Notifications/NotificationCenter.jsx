@@ -170,12 +170,17 @@ export default function NotificationCenter() {
                 </article>
               ))}
             </div>
-            {activeRole === "admin" ? (
+            {["super_admin", "admin", "employee"].includes(activeRole) ? (
               <button
                 type="button"
                 onClick={() => {
                   setShowDropdown(false);
-                  navigate("/manager/workspace/notifications");
+                  const basePath = activeRole === "super_admin"
+                    ? "/super-admin/workspace"
+                    : activeRole === "admin"
+                    ? "/manager/workspace"
+                    : "/employee/workspace";
+                  navigate(`${basePath}/notifications`);
                 }}
                 className="min-h-11 w-full border-t border-gray-200 px-4 text-sm font-black text-[#e32028] transition hover:bg-red-50"
               >

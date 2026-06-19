@@ -26,10 +26,8 @@ export const superAdminConfig = {
     {
       id: "attendance", label: "Attendance", icon: "attendance", description: "All employee attendance monitoring across organization.",
       items: [
-        { label: "Daily Attendance", target: "/super-admin/workspace/attendance/daily-attendance" },
-        { label: "Today Attendance Report", page: "today-attendance-report" },
-        { label: "Monthly Attendance Report", page: "monthly-attendance-report" },
-        { label: "Overall Day View", page: "team-attendance-overall" },
+        { label: "Daily Attendance", page: "daily-attendance" },
+        { label: "Monthly Attendance", page: "monthly-attendance" },
       ],
     },
     {
@@ -41,11 +39,9 @@ export const superAdminConfig = {
       ],
     },
     {
-      id: "my-details", label: "My Details", icon: "profile", description: "View your personal and employment details.",
-      delegatedOnly: true,
-      page: "employee-profile",
+      id: "my-details", label: "My Details", icon: "profile", description: "View your personal and employment details with email verification.",
       items: [
-        { label: "My Full Details", page: "employee-profile" },
+        { label: "My Full Details", target: "/super-admin/workspace/my-details", page: "my-profile" },
       ],
     },
     {
@@ -55,52 +51,6 @@ export const superAdminConfig = {
         { label: "All Employees (By Role)", page: "super-admin-all-employees-box" },
         { label: "All Users", page: "super-admin-all-users" },
         { label: "Add Employee", page: "super-admin-add-employee" },
-      ],
-    },
-    {
-      id: "work", label: "All Work", icon: "work", description: "Company-wide assigned and completed work.",
-      page: "super-admin-all-work",
-      items: [
-        { label: "Assign Work", page: "super-admin-assign-work", ownerOnly: true },
-        { label: "Assign Sales Manager Work", page: "super-admin-assign-sales-manager-work", ownerOnly: true },
-        { label: "Assign BDE Employee Work", page: "super-admin-assign-bde-work", ownerOnly: true },
-        { label: "Assign Target", page: "super-admin-assign-target", ownerOnly: true },
-        { label: "All Work", page: "super-admin-all-work" },
-        { label: "Today All Employee Work", page: "super-admin-today-work" },
-        { label: "Assigned Work", page: "super-admin-assigned-work" },
-        { label: "In Progress", page: "super-admin-in-progress-work" },
-        { label: "Completed Work", page: "super-admin-completed-work" },
-      ],
-    },
-    {
-      id: "reports", label: "Daily Reports", icon: "reports", description: "Daily employee work reports and date-wise submissions.",
-      page: "daily-report",
-      items: [
-        { label: "Submit Daily Report", page: "daily-report" },
-        { label: "All Daily Reports", page: "all-reports" },
-        { label: "Today All Employee Work", page: "super-admin-today-work" },
-      ],
-    },
-    {
-      id: "my-leads",
-      label: "Leads Assign",
-      icon: "work",
-      description: "Assign sales leads and review employee lead updates.",
-      page: "super-admin-assign-lead-work",
-      items: [
-        { label: "Leads Assign", page: "super-admin-assign-lead-work", ownerOnly: true },
-        { label: "Assigned Leads List", page: "super-admin-assigned-leads-list" },
-        { label: "Employee Status Report", page: "super-admin-lead-status-reports" },
-        { label: "All Leads", page: "super-admin-all-leads" },
-        { label: "Sales Team Leads", page: "super-admin-all-leads" },
-        { label: "CRM Team Leads", page: "super-admin-all-leads" },
-      ],
-    },
-    {
-      id: "videos", label: "Videos", icon: "reports", description: "Upload and view company videos.",
-      page: "videos",
-      items: [
-        { label: "Videos", page: "videos" },
       ],
     },
     {
@@ -116,6 +66,12 @@ export const superAdminConfig = {
       items: [
         { label: "Salary Details", target: "/super-admin/workspace/payroll/salary-details", page: "super-admin-salary-details" },
         { label: "Payslips", target: "/super-admin/workspace/payroll/payslips", page: "super-admin-payslips" },
+      ],
+    },
+    {
+      id: "notifications", label: "Notifications", icon: "notifications", description: "Work assignments, approvals and updates.",
+      items: [
+        { label: "All Notifications", page: "notifications" },
       ],
     },
     {

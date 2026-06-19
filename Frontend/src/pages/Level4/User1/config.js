@@ -56,9 +56,8 @@ export const employeeConfig = {
     },
     {
       id: "profile", label: "My Details", icon: "profile", description: "Personal and contact information.",
-      page: "employee-profile",
       items: [
-        { label: "My Full Details", page: "employee-profile" },
+        { label: "My Full Details", target: "/employee/workspace/my-details", page: "my-profile" },
       ],
     },
     {

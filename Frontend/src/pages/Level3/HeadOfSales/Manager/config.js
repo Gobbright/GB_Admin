@@ -77,9 +77,15 @@ export const adminConfig = {
       ],
     },
     {
+      id: "notifications", label: "Notifications", icon: "notifications", description: "Work assignments, approvals and updates.",
+      items: [
+        { label: "All Notifications", page: "notifications" },
+      ],
+    },
+    {
       id: "my-details", label: "My Details", icon: "profile", description: "Your account and employment details.",
       items: [
-        { label: "My Full Details", page: "employee-profile" },
+        { label: "My Full Details", target: "/manager/workspace/my-details", page: "my-profile" },
       ],
     },
   ],

@@ -3,7 +3,7 @@ require("dotenv").config();
 
 const Lead = require("./models/Lead");
 
-const dummyLeads = [
+          const dummyLeads = [
   {
     leadId: "LD001",
     leadName: "Techno Solution India",

@@ -1,4 +1,5 @@
 const nodemailer = require("nodemailer");
+const emailTemplates = require("../templates/emailTemplates");
 
 const fromAddress = process.env.MAIL_USER || "gobright.growth@gmail.com";
 
@@ -116,139 +117,91 @@ async function sendOtpEmail({ to, name, otp }) {
 }
 
 async function sendWorkAssignedEmail({ to, assigneeName, assignerName, work }) {
-  const completed = String(work.title || "").toLowerCase().startsWith("completed:");
   const appUrl = String(process.env.FRONTEND_URL || process.env.APP_URL || "http://localhost:5173").replace(/\/+$/, "");
-  const workUrl = completed
-    ? `${appUrl}/manager/workspace/work/completed-work`
-    : work.assignmentType === "target"
-      ? `${appUrl}/employee/workspace/work/target`
-      : `${appUrl}/employee/workspace/work/my-all-work`;
+  const completed = String(work.title || "").toLowerCase().startsWith("completed:");
+
+  const html = emailTemplates.workAssignmentEmail({
+    work,
+    assigneeName: assigneeName || work.assignedToName || work.assignedTo || "Team Member",
+    assignerName: assignerName || work.assignedByName || work.assignedBy || "Manager",
+    appUrl,
+  });
+
   return sendMail({
     to,
     subject: completed
       ? `Work Completed - ${String(work.title).replace(/^Completed:\s*/i, "")}`
       : `New ${work.assignmentType === "target" ? "Target" : "Work"} Assigned - ${work.title}`,
-    html: brandTemplate({
-      title: completed ? "Assigned Work Completed" : work.assignmentType === "target" ? "New Target Assigned" : "New Work Assigned",
-      greeting: assigneeName || work.assignedTo || "Team Member",
-      intro: completed
-        ? `${assignerName || work.assignedTo || "Employee"} completed assigned work and submitted notes.`
-        : `${assignerName || work.assignedBy || "Manager"} assigned a new item to you.`,
-      rows: [
-        { label: "Title", value: work.title },
-        { label: "Client", value: work.clientName || "-" },
-        { label: "Assigned By", value: work.assignedByName || assignerName || work.assignedBy || "-" },
-        { label: "Assigned To", value: work.assignedToName || assigneeName || work.assignedTo || "-" },
-        { label: "Priority", value: work.priority || "medium" },
-        { label: "Due Date", value: formatDate(work.dueDate) },
-        { label: "Details", value: work.description || work.targetDetails || "-" },
-        { label: "Images / Files", value: Array.isArray(work.attachments) && work.attachments.length ? work.attachments.join(", ") : "-" },
-      ],
-      cta: completed ? "Open completed work" : "Open assigned work",
-      ctaUrl: workUrl,
-    }),
+    html,
   });
 }
 
 async function sendLeadAssignedEmail({ to, assigneeName, assignerName, lead }) {
   const appUrl = String(process.env.FRONTEND_URL || process.env.APP_URL || "http://localhost:5173").replace(/\/+$/, "");
+
+  const html = emailTemplates.leadAssignmentEmail({
+    lead,
+    assigneeName: assigneeName || lead.assignedToName || "Sales Team",
+    assignerName: assignerName || lead.assignedBy || "Sales Manager",
+    appUrl,
+  });
+
   return sendMail({
     to,
     subject: `New Lead Assigned - ${lead.leadName || lead.companyName || "Lead"}`,
-    html: brandTemplate({
-      title: "New Sales Lead Assigned",
-      greeting: assigneeName || lead.assignedToName || "Sales Team",
-      intro: `${assignerName || lead.assignedBy || "Sales Manager"} assigned a sales lead to you.`,
-      rows: [
-        { label: "Lead", value: lead.leadName || lead.companyName || "-" },
-        { label: "Company", value: lead.companyName || "-" },
-        { label: "Contact Person", value: lead.contactPerson || "-" },
-        { label: "Contact 1", value: lead.phone || lead.clientNumber || "-" },
-        { label: "Contact 2", value: lead.contactNumber2 || lead.additionalContactNumber || "-" },
-        { label: "Mail 1", value: lead.email || "-" },
-        { label: "Mail 2", value: lead.email2 || "-" },
-        { label: "City / Area", value: [lead.city, lead.areaLocality].filter(Boolean).join(" / ") || "-" },
-        { label: "Address", value: lead.address || lead.fullAddress || "-" },
-        { label: "Google Map", value: lead.googleMapUrl || lead.googleMapLocationLink || "-" },
-        { label: "Next Meeting", value: formatDate(lead.nextMeetingDate) },
-        { label: "Requirement", value: lead.requirementDetails || lead.meetingNotes || "-" },
-      ],
-      cta: "Check today's assigned leads",
-      ctaUrl: `${appUrl}/employee/workspace/work/assigned-work`,
-    }),
+    html,
   });
 }
 
 async function sendLeadStatusUpdateEmail({ to, superAdminName, actorName, lead }) {
   const appUrl = String(process.env.FRONTEND_URL || process.env.APP_URL || "http://localhost:5173").replace(/\/+$/, "");
+
+  const html = emailTemplates.leadStatusUpdateEmail({
+    lead,
+    actorName: actorName || lead.assignedToName || "Sales team",
+    superAdminName: superAdminName || "Super Admin",
+    appUrl,
+  });
+
   return sendMail({
     to,
     subject: `Lead Updated - ${lead.leadName || lead.companyName || "Lead"}`,
-    html: brandTemplate({
-      title: "Sales Lead Updated",
-      greeting: superAdminName || "Super Admin",
-      intro: `${actorName || lead.assignedToName || "Sales team"} updated an assigned lead.`,
-      rows: [
-        { label: "Lead", value: lead.leadName || lead.companyName || "-" },
-        { label: "Assigned To", value: lead.assignedToName || lead.assignedTo || "-" },
-        { label: "Lead Status", value: lead.status || "-" },
-        { label: "Work Status", value: lead.workStatus || "-" },
-        { label: "Next Meeting", value: formatDate(lead.nextMeetingDate) },
-        { label: "Latest Notes", value: lead.lastFollowUpNote || lead.meetingNotes || "-" },
-      ],
-      cta: "Open all leads",
-      ctaUrl: `${appUrl}/super-admin/workspace/my-leads/all-leads`,
-    }),
+    html,
   });
 }
 
-async function sendSalesDailyReportEmail({ to, managerName, employeeName, employeeId, reportDate, summary = {}, changedLead, content }) {
+async function sendSalesDailyReportEmail({ to, managerName, employeeLeads, reportDate }) {
   const appUrl = String(process.env.FRONTEND_URL || process.env.APP_URL || "http://localhost:5173").replace(/\/+$/, "");
+
+  const html = emailTemplates.salesManagerDailyReportEmail({
+    managerName: managerName || "Sales Manager",
+    employeeLeads: employeeLeads || [],
+    appUrl,
+    reportDate: reportDate || new Date(),
+  });
+
   return sendMail({
     to,
-    subject: `Sales Daily Report - ${employeeName || employeeId || "Sales Team"} - ${reportDate}`,
-    html: brandTemplate({
-      title: "Sales Lead Status Report",
-      greeting: managerName || "Manager",
-      intro: `${employeeName || employeeId || "Sales employee"} updated sales lead work. The daily report was saved in GoBright Admin.`,
-      rows: [
-        { label: "Employee", value: `${employeeName || "-"}${employeeId ? ` (${employeeId})` : ""}` },
-        { label: "Report Date", value: reportDate },
-        { label: "Total Leads", value: summary.total ?? 0 },
-        { label: "Assigned", value: summary.assigned ?? 0 },
-        { label: "In Progress", value: summary.in_process ?? 0 },
-        { label: "Follow-up", value: summary.follow_up ?? 0 },
-        { label: "Pending", value: summary.pending ?? 0 },
-        { label: "Report", value: summary.report ?? 0 },
-        { label: "Completed", value: summary.completed ?? 0 },
-        { label: "Last Updated Lead", value: changedLead?.leadName || changedLead?.companyName || "-" },
-        { label: "Latest Notes", value: changedLead?.lastFollowUpNote || changedLead?.meetingNotes || content || "-" },
-      ],
-      cta: "Open reports",
-      ctaUrl: `${appUrl}/manager/workspace/reports/create-report`,
-    }),
+    subject: `Sales Daily Report - ${new Date(reportDate || new Date()).toLocaleDateString("en-IN")}`,
+    html,
   });
 }
 
 async function sendFollowUpReminderEmail({ to, name, managerName, leads = [], scope = "employee" }) {
-  const leadRows = leads.slice(0, 10).map((lead, index) => ({
-    label: `Lead ${index + 1}`,
-    value: `${lead.leadName || lead.companyName || "Lead"} | ${lead.city || "No city"} | ${formatDate(lead.nextMeetingDate)}`,
-  }));
+  const appUrl = String(process.env.FRONTEND_URL || process.env.APP_URL || "http://localhost:5173").replace(/\/+$/, "");
+
+  const html = emailTemplates.leadFollowUpReminderEmail({
+    recipientName: name || "Team Member",
+    leads: leads || [],
+    recipientRole: scope === "employee" ? "employee" : "manager",
+    appUrl,
+    reportDate: new Date(),
+  });
+
   return sendMail({
     to,
     subject: `Today Follow-up Leads Reminder (${leads.length})`,
-    html: brandTemplate({
-      title: "Today Follow-up Leads",
-      eyebrow: "6 AM Reminder",
-      greeting: name || "Team Member",
-      intro: scope === "employee"
-        ? `You have ${leads.length} follow-up lead(s) today. Please review and update the lead after the call or meeting.`
-        : `${managerName || "Your team"} has ${leads.length} follow-up lead(s) scheduled today.`,
-      rows: leadRows,
-      cta: "Open GoBright Admin notifications",
-      footer: "This reminder was sent automatically by GoBright Admin.",
-    }),
+    html,
   });
 }
 
@@ -282,12 +235,93 @@ async function sendPermissionApprovalEmail(employee, status, managerName) {
   });
 }
 
+async function sendLeaveRequestEmail({
+  employeeEmail,
+  employeeName,
+  managerEmail,
+  managerName,
+  superAdminEmail,
+  fromDate,
+  toDate,
+  leaveType,
+  reason,
+  recipientRole,
+  employee = {},
+}) {
+  const appUrl = String(process.env.FRONTEND_URL || process.env.APP_URL || "http://localhost:5173").replace(/\/+$/, "");
+
+  // Calculate number of days
+  const from = new Date(fromDate);
+  const to = new Date(toDate);
+  const diffTime = Math.abs(to - from);
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+
+  if (recipientRole === "manager") {
+    // Email to manager when employee submits leave
+    const html = emailTemplates.leaveRequestEmail({
+      employee: employee || { name: employeeName, employeeId: "" },
+      leaveType: leaveType || "-",
+      fromDate,
+      toDate,
+      reason: reason || "-",
+      managerName: managerName || "Manager",
+      appUrl,
+      diffDays,
+    });
+
+    return sendMail({
+      to: managerEmail,
+      subject: `Leave Request from ${employeeName}`,
+      html,
+    });
+  } else if (recipientRole === "superadmin") {
+    // Email to super admin for approval chain
+    const html = emailTemplates.leaveApprovalEmail({
+      employee: employee || { name: employeeName },
+      leaveType: leaveType || "-",
+      fromDate,
+      toDate,
+      status: "pending",
+      approverName: managerName || "Manager",
+      appUrl,
+      diffDays,
+    });
+
+    return sendMail({
+      to: superAdminEmail,
+      subject: `Leave Approval - ${employeeName}`,
+      html,
+    });
+  } else if (recipientRole === "employee") {
+    // Confirmation email to employee after final approval
+    const html = emailTemplates.leaveApprovalEmail({
+      employee: employee || { name: employeeName },
+      leaveType: leaveType || "-",
+      fromDate,
+      toDate,
+      status: "approved",
+      approverName: managerName || "Manager",
+      appUrl,
+      diffDays,
+    });
+
+    return sendMail({
+      to: employeeEmail,
+      subject: `Leave Request Approved - ${leaveType}`,
+      html,
+    });
+  }
+
+  return false;
+}
+
 module.exports = {
   sendFollowUpReminderEmail,
   sendLeadAssignedEmail,
   sendLeadStatusUpdateEmail,
   sendSalesDailyReportEmail,
   sendLeaveApprovalEmail,
+  sendLeaveRequestEmail,
   sendOtpEmail,
   sendPermissionApprovalEmail,
   sendWorkAssignedEmail,

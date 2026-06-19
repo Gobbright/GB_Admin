@@ -5,6 +5,23 @@ const ExcelJS = require("exceljs");
 const UserAccount = require("../models/UserAccount");
 const { readAuthToken } = require("../utils/authToken");
 
+// Simple in-memory cache for /all endpoint (5-minute TTL)
+const responseCache = {
+  data: null,
+  timestamp: 0,
+  TTL: 5 * 60 * 1000,
+  get() {
+    if (Date.now() - this.timestamp < this.TTL && this.data) {
+      return this.data;
+    }
+    return null;
+  },
+  set(data) {
+    this.data = data;
+    this.timestamp = Date.now();
+  },
+};
+
 function getTodayIST() {
   const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
   return ist.toISOString().split("T")[0];
@@ -294,12 +311,134 @@ router.get("/today/:employeeId", async (req, res) => {
   } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
 });
 
-// ── All records (owner) ──
+// ── All records (owner) - with caching & pagination ──
 router.get("/all", async (req, res) => {
   try {
-    const records = await Attendance.find().sort({ date: -1, employeeId: 1 });
-    return res.json({ success: true, records });
-  } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
+    // Check cache first
+    const cached = responseCache.get();
+    if (cached) {
+      return res.json({ success: true, records: cached });
+    }
+
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 100));
+    const skip = (page - 1) * limit;
+
+    // Build query filters
+    const query = {};
+    if (req.query.date && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date)) {
+      query.date = req.query.date;
+    }
+    if (req.query.employeeId) {
+      query.employeeId = req.query.employeeId.toUpperCase();
+    }
+
+    // Execute optimized query
+    const records = await Attendance.find(query)
+      .select("employeeId employeeName position date isAbsent isLeave inTime outTime totalBreakMinutes totalLunchMinutes")
+      .sort({ date: -1, employeeId: 1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
+
+    const total = await Attendance.countDocuments(query);
+
+    // Cache only if no filters (full dataset)
+    if (!req.query.date && !req.query.employeeId) {
+      responseCache.set(records);
+    }
+
+    return res.json({
+      success: true,
+      records,
+      pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+    });
+  } catch (e) {
+    return res.status(500).json({ success: false, message: e.message });
+  }
+});
+
+// ── Fast summary endpoint ──
+router.get("/summary/:date", async (req, res) => {
+  try {
+    const { date } = req.params;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return res.status(400).json({ success: false, message: "Invalid date format (YYYY-MM-DD)" });
+    }
+
+    const records = await Attendance.find({ date })
+      .select("isAbsent isLeave inTime outTime totalBreakMinutes totalLunchMinutes")
+      .lean();
+
+    const stats = {
+      date,
+      total: records.length,
+      present: records.filter((a) => a.inTime && a.outTime).length,
+      active: records.filter((a) => a.inTime && !a.outTime).length,
+      absent: records.filter((a) => a.isAbsent).length,
+      leave: records.filter((a) => a.isLeave).length,
+    };
+
+    res.json({ success: true, stats });
+  } catch (e) {
+    return res.status(500).json({ success: false, message: e.message });
+  }
+});
+
+// ── Monthly summary endpoint ──
+router.get("/monthly/:month", async (req, res) => {
+  try {
+    const { month } = req.params;
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      return res.status(400).json({ success: false, message: "Invalid month format (YYYY-MM)" });
+    }
+
+    const records = await Attendance.find({ date: { $regex: `^${month}` } })
+      .select("employeeId employeeName position isAbsent isLeave inTime outTime totalBreakMinutes totalLunchMinutes")
+      .lean();
+
+    const grouped = {};
+    records.forEach((record) => {
+      if (!grouped[record.employeeId]) {
+        grouped[record.employeeId] = {
+          employeeId: record.employeeId,
+          employeeName: record.employeeName,
+          position: record.position,
+          presentDays: 0,
+          absentDays: 0,
+          leaveDays: 0,
+          totalWorkMinutes: 0,
+          daysWorked: 0,
+        };
+      }
+
+      if (record.isAbsent) {
+        grouped[record.employeeId].absentDays += 1;
+      } else if (record.isLeave) {
+        grouped[record.employeeId].leaveDays += 1;
+      } else if (record.inTime) {
+        grouped[record.employeeId].presentDays += 1;
+        grouped[record.employeeId].daysWorked += 1;
+        const work = record.outTime
+          ? Math.max(
+              0,
+              Math.round(
+                (new Date(record.outTime) - new Date(record.inTime)) / 60000
+                  - Number(record.totalBreakMinutes || 0)
+                  - Number(record.totalLunchMinutes || 0),
+              ),
+            )
+          : 0;
+        grouped[record.employeeId].totalWorkMinutes += work;
+      }
+    });
+
+    const data = Object.values(grouped).sort((a, b) => a.employeeId.localeCompare(b.employeeId));
+
+    res.json({ success: true, month, employees: data });
+  } catch (e) {
+    return res.status(500).json({ success: false, message: e.message });
+  }
 });
 
 router.post("/export", async (req, res) => {

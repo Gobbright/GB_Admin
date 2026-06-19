@@ -10,7 +10,7 @@ const Employee = require("../models/Employee");
 const UserAccount = require("../models/UserAccount");
 const { readAuthToken } = require("../utils/authToken");
 const { createNotification, findReportingManager, notifyRole } = require("../utils/notifications");
-const { sendLeaveApprovalEmail, sendPermissionApprovalEmail, sendWorkAssignedEmail } = require("../utils/emailService");
+const { sendLeaveApprovalEmail, sendPermissionApprovalEmail, sendWorkAssignedEmail, sendLeaveRequestEmail } = require("../utils/emailService");
 
 const resources = {
   activities: { model: ActivityLog, sort: { createdAt: -1 } },
@@ -500,6 +500,38 @@ router.post("/:resource", async (req, res) => {
             recipientRole: "admin",
             link: "/manager/workspace/leave/employee-leave-requests",
           }).catch(() => null);
+
+          // Send email to manager
+          try {
+            // Fetch employee email from UserAccount
+            const employee = await UserAccount.findOne({
+              $or: [{ employeeId: record.employeeId }, { userId: record.employeeId }],
+            }).select("email").lean();
+
+            const manager = await UserAccount.findOne({
+              $or: [{ employeeId: managerId }, { userId: managerId }],
+            }).select("name email").lean();
+
+            if (manager?.email) {
+              await sendLeaveRequestEmail({
+                employeeEmail: employee?.email || "",
+                employeeName: record.employeeName,
+                managerEmail: manager.email,
+                managerName: manager.name || managerId,
+                superAdminEmail: process.env.SUPER_ADMIN_EMAIL || "",
+                fromDate: record.fromDate,
+                toDate: record.toDate,
+                leaveType: record.leaveType || record.type || "leave",
+                reason: record.reason || "",
+                recipientRole: "manager",
+              }).catch((err) => {
+                console.error("Error sending leave request email to manager:", err.message);
+                return false;
+              });
+            }
+          } catch (emailError) {
+            console.error("Error fetching manager for email:", emailError.message);
+          }
         }
       }
     }
@@ -788,6 +820,22 @@ router.put("/:resource/:id", async (req, res) => {
           if (record.type === "permission") {
             await sendPermissionApprovalEmail(employee, "approved", approverName);
           } else {
+            // Send final approval confirmation email
+            await sendLeaveRequestEmail({
+              employeeEmail: employee.email || record.employeeEmail || "",
+              employeeName: record.employeeName,
+              managerEmail: approver?.email || "",
+              managerName: approverName,
+              superAdminEmail: process.env.SUPER_ADMIN_EMAIL || "",
+              fromDate: record.fromDate,
+              toDate: record.toDate,
+              leaveType: record.leaveType || record.type,
+              reason: record.reason,
+              recipientRole: "employee",
+            }).catch((err) => {
+              console.error("Error sending final leave approval email:", err.message);
+              return false;
+            });
             await sendLeaveApprovalEmail(employee, "approved", approverName);
           }
         }
@@ -855,26 +903,54 @@ router.put("/leaves/:id/manager-approve", async (req, res) => {
     if (finalStatus === "manager_approved") {
       // Notify HR/Admin users - Find HR and Administrative users
       try {
+        // Fetch employee email from UserAccount
+        const employee = await UserAccount.findOne({
+          $or: [{ employeeId: current.employeeId }, { userId: current.employeeId }],
+        }).select("email").lean();
+
+        // Fetch manager email
+        const manager = await UserAccount.findOne({
+          $or: [{ employeeId: actorId(actor) }, { userId: actorId(actor) }],
+        }).select("email name").lean();
+
         const hrAdmins = await UserAccount.find({
           role: "admin",
           adminType: { $in: ["hr", "administrative"] },
           status: "active",
-        }).select("employeeId userId adminType").lean();
+        }).select("employeeId userId adminType email").lean();
 
+        // Send email to each HR/Admin user
         await Promise.all(hrAdmins.map(admin =>
-          createNotification({
-            recipientId: admin.employeeId || admin.userId,
-            recipientRole: "admin",
-            senderId: actorId(actor),
-            type: "leave_manager_approved",
-            title: "Leave request awaiting approval",
-            message: `${current.employeeName} ${current.type} request was approved by manager. Awaiting ${admin.adminType === "hr" ? "HR" : "Admin"} review.`,
-            clientName: current.employeeName,
-            visitId: String(record._id),
-            link: admin.adminType === "hr"
-              ? "/level2/workspace/leave/hr-approval"
-              : "/level2/workspace/leave/admin-approval",
-          }).catch(() => null)
+          Promise.all([
+            createNotification({
+              recipientId: admin.employeeId || admin.userId,
+              recipientRole: "admin",
+              senderId: actorId(actor),
+              type: "leave_manager_approved",
+              title: "Leave request awaiting approval",
+              message: `${current.employeeName} ${current.type === "permission" ? "permission" : "leave"} request was approved by manager. Awaiting ${admin.adminType === "hr" ? "HR" : "Admin"} review.`,
+              clientName: current.employeeName,
+              visitId: String(record._id),
+              link: admin.adminType === "hr"
+                ? "/level2/workspace/leave/hr-approval"
+                : "/level2/workspace/leave/admin-approval",
+            }).catch(() => null),
+            sendLeaveRequestEmail({
+              employeeEmail: employee?.email || "",
+              employeeName: current.employeeName,
+              managerEmail: manager?.email || "",
+              managerName: manager?.name || actor.name || "Manager",
+              superAdminEmail: admin.email,
+              fromDate: current.fromDate,
+              toDate: current.toDate,
+              leaveType: current.leaveType || current.type,
+              reason: current.reason,
+              recipientRole: "superadmin",
+            }).catch((err) => {
+              console.error("Error sending leave approval email:", err.message);
+              return false;
+            }),
+          ])
         ));
       } catch (notifyError) {
         console.error("Error notifying HR/Admin:", notifyError);
@@ -922,11 +998,43 @@ router.put("/leaves/:id/hr-approve", async (req, res) => {
         senderId: actorId(actor),
         type: "leave_hr_approved",
         title: "Leave waiting for Super Admin final approval",
-        message: `${current.employeeName} ${current.type} request was approved by HR.`,
+        message: `${current.employeeName} ${current.type === "permission" ? "permission" : "leave"} request was approved by HR.`,
         clientName: current.employeeName,
         visitId: String(record._id),
         link: "/super-admin/workspace/leave/leave-requests",
       }).catch(() => null);
+
+      // Send email to super admin about HR approval
+      try {
+        // Fetch employee email from UserAccount
+        const employee = await UserAccount.findOne({
+          $or: [{ employeeId: current.employeeId }, { userId: current.employeeId }],
+        }).select("email").lean();
+
+        // Fetch HR user email
+        const hrUser = await UserAccount.findOne({
+          $or: [{ employeeId: actorId(actor) }, { userId: actorId(actor) }],
+        }).select("email name").lean();
+
+        const superAdminEmail = process.env.SUPER_ADMIN_EMAIL || "gobright.growth@gmail.com";
+        await sendLeaveRequestEmail({
+          employeeEmail: employee?.email || "",
+          employeeName: current.employeeName,
+          managerEmail: hrUser?.email || "",
+          managerName: hrUser?.name || actor.name || "HR",
+          superAdminEmail: superAdminEmail,
+          fromDate: current.fromDate,
+          toDate: current.toDate,
+          leaveType: current.leaveType || current.type,
+          reason: current.reason,
+          recipientRole: "superadmin",
+        }).catch((err) => {
+          console.error("Error sending HR approval email:", err.message);
+          return false;
+        });
+      } catch (emailError) {
+        console.error("Error sending HR approval email:", emailError.message);
+      }
     }
 
     await syncApprovedLeaveAttendance(record);
@@ -970,11 +1078,43 @@ router.put("/leaves/:id/admin-approve", async (req, res) => {
         senderId: actorId(actor),
         type: "leave_admin_approved",
         title: "Leave waiting for Super Admin final approval",
-        message: `${current.employeeName} ${current.type} request was approved by administrative user.`,
+        message: `${current.employeeName} ${current.type === "permission" ? "permission" : "leave"} request was approved by administrative user.`,
         clientName: current.employeeName,
         visitId: String(record._id),
         link: "/super-admin/workspace/leave/leave-requests",
       }).catch(() => null);
+
+      // Send email to super admin about admin approval
+      try {
+        // Fetch employee email from UserAccount
+        const employee = await UserAccount.findOne({
+          $or: [{ employeeId: current.employeeId }, { userId: current.employeeId }],
+        }).select("email").lean();
+
+        // Fetch admin user email
+        const adminUser = await UserAccount.findOne({
+          $or: [{ employeeId: actorId(actor) }, { userId: actorId(actor) }],
+        }).select("email name").lean();
+
+        const superAdminEmail = process.env.SUPER_ADMIN_EMAIL || "gobright.growth@gmail.com";
+        await sendLeaveRequestEmail({
+          employeeEmail: employee?.email || "",
+          employeeName: current.employeeName,
+          managerEmail: adminUser?.email || "",
+          managerName: adminUser?.name || actor.name || "Admin",
+          superAdminEmail: superAdminEmail,
+          fromDate: current.fromDate,
+          toDate: current.toDate,
+          leaveType: current.leaveType || current.type,
+          reason: current.reason,
+          recipientRole: "superadmin",
+        }).catch((err) => {
+          console.error("Error sending admin approval email:", err.message);
+          return false;
+        });
+      } catch (emailError) {
+        console.error("Error sending admin approval email:", emailError.message);
+      }
     }
 
     await syncApprovedLeaveAttendance(record);

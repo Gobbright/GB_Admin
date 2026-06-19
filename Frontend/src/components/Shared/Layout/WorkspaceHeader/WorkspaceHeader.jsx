@@ -103,22 +103,7 @@ export default function WorkspaceHeader({
       </div>
 
       <div ref={controlsRef} className="relative flex shrink-0 items-center gap-2">
-        {activeUser.role === "super_admin" ? <NotificationCenter /> : null}
-        {activeUser.role === "employee" ? (
-          <button
-            type="button"
-            aria-label="Open notifications"
-            onClick={openNotification}
-            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#ececec] bg-white text-[#555] transition hover:border-red-200 hover:bg-red-50 hover:text-[#e32028] sm:h-11 sm:w-11 sm:rounded-xl"
-          >
-            <HeaderIcon path={NOTIFICATION_PATH} className="h-5 w-5" />
-            {notificationCount > 0 ? (
-              <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[#e32028] px-1.5 text-center text-[0.62rem] font-black leading-5 text-white ring-2 ring-white">
-                {notificationCount > 9 ? "9+" : notificationCount}
-              </span>
-            ) : null}
-          </button>
-        ) : null}
+        {["super_admin", "admin", "employee"].includes(activeUser.role) ? <NotificationCenter /> : null}
 
         <button
           type="button"

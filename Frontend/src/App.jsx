@@ -13,6 +13,7 @@ const WelcomePage = lazy(() => import("./components/Shared/Auth/WelcomePage/Welc
 const RoleLogin = lazy(() => import("./components/Shared/Auth/RoleLogin/RoleLogin"));
 const ManagerDashboard = lazy(() => import("./pages/ManagerDashboard"));
 const EmployeeDashboard = lazy(() => import("./pages/EmployeeDashboard"));
+const SuperAdminDashboard = lazy(() => import("./pages/Level1/SuperAdmin/SuperAdminDashboard"));
 const AssignWorkPage = lazy(() => import("./pages/AssignWorkPage"));
 const EmployeeAttendancePage = lazy(() => import("./pages/Level4/User1/Attendance/PersonalAttendancePage"));
 const EmployeeTeamAttendancePage = lazy(() => import("./pages/Level4/User1/Attendance/TeamAttendancePage"));
@@ -20,6 +21,7 @@ const EmployeeTaskTrackerPage = lazy(() => import("./pages/Level4/User1/Work/Tas
 const TeamAttendancePage = lazy(() => import("./pages/Shared/Features/Attendance/TeamAttendancePage"));
 const SuperAdminPeoplePage = lazy(() => import("./pages/Level1/SuperAdmin/People/SuperAdminPeoplePage"));
 const SuperAdminPersonDetailPage = lazy(() => import("./pages/Level1/SuperAdmin/People/SuperAdminPersonDetailPage"));
+const SuperAdminDetailsPage = lazy(() => import("./pages/Level1/SuperAdmin/People/SuperAdminDetailsPage"));
 const EmployeeLeavePage = lazy(() => import("./pages/Level4/User1/Leave/EmployeeLeavePage"));
 const EmployeeProfilePage = lazy(() => import("./pages/Level4/User1/Profile/EmployeeProfilePage"));
 const DepartmentEmployeesPage = lazy(() => import("./pages/Level3/HeadOfSales/Manager/Team/DepartmentEmployeesPage"));
@@ -281,6 +283,9 @@ function createRoleRoute({ config, Workspace }) {
     if (page === "super-admin-payslips") return <SuperAdminPayslipsPage />;
     if (page === "super-admin-add-employee") return <SuperAdminAddEmployeePage />;
     if (page === "super-admin-add-manager") return <SuperAdminAddEmployeePage accountType="manager" />;
+    if (page === "super-admin-person-detail") {
+      return <SuperAdminDetailsPage />;
+    }
     if (page === "manager-leave-requests") return <ManagerLeaveApprovalPage />;
     if (page === "manager-permission-requests") return <ManagerLeaveApprovalPage />;
     if (page === "manager-leave-history") return <ManagerLeaveRequestsPage history />;
@@ -438,7 +443,11 @@ export default function App() {
           <Route path="/" element={<WelcomePage />} />
           <Route path="/login/:role" element={<RoleLogin />} />
           <Route path="/role-login" element={<Navigate to="/" replace />} />
+          <Route path="/super-admin/dashboard" element={<SuperAdminDashboard />} />
           <Route path="/super-admin/person/:employeeId" element={<SuperAdminPersonDetailPage />} />
+          <Route path="/super-admin/workspace/my-details" element={<SuperAdminDetailsPage />} />
+          <Route path="/manager/workspace/my-details" element={<EmployeeProfilePage />} />
+          <Route path="/employee/workspace/my-details" element={<EmployeeProfilePage />} />
 
           {ROLE_WORKSPACES.map(createRoleRoute)}
 

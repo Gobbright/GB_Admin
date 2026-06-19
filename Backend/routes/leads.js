@@ -11,6 +11,14 @@ const UserAccount = require("../models/UserAccount");
 const Sequence = require("../models/Sequence");
 const { createNotification, findReportingManager, notifyRole } = require("../utils/notifications");
 const { sendLeadAssignedEmail, sendLeadStatusUpdateEmail, sendSalesDailyReportEmail } = require("../utils/emailService");
+const {
+  getLeadVisibilityFilter,
+  canViewLead,
+  canUpdateLead,
+  canReassignLead,
+  canSetNextMeetingDate,
+  getLeadsDueForFollowUp,
+} = require("../utils/leadAccessControl");
 
 function verifiedEmailRecipients(account = {}) {
   return [...new Set([
@@ -1831,6 +1839,135 @@ router.post("/:id/files/:fileId", async (req, res) => {
 
     if (!lead) return res.status(404).json({ success: false, message: "Lead not found" });
     res.json({ success: true, lead });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message });
+  }
+});
+
+// GET /api/leads/access-controlled
+// Returns leads based on user role with proper access control
+router.get("/access-controlled/list", async (req, res) => {
+  try {
+    const userId = getCreatedBy(req).toUpperCase();
+    const userAccount = await UserAccount.findOne({
+      $or: [{ employeeId: userId }, { userId }],
+    }).select("role adminType").lean();
+
+    const userRole = userAccount?.role || "employee";
+    const userAdminType = userAccount?.adminType || "";
+
+    const filter = await getLeadVisibilityFilter(userId, userRole, userAdminType);
+    const leads = await Lead.find(filter)
+      .select(
+        "leadId leadName companyName contactPerson phone email city nextMeetingDate status workStatus assignedTo assignedToName"
+      )
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.json({ success: true, leads, count: leads.length });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message });
+  }
+});
+
+// GET /api/leads/manager/due-today
+// Get leads due for follow-up today (for sales manager)
+router.get("/manager/due-today", async (req, res) => {
+  try {
+    const managerId = getCreatedBy(req).toUpperCase();
+    const userAccount = await UserAccount.findOne({
+      $or: [{ employeeId: managerId }, { userId: managerId }],
+    }).select("role adminType").lean();
+
+    const userRole = userAccount?.role || "employee";
+
+    // Only managers and super admins can access this
+    if (userRole !== "admin" && userRole !== "super_admin") {
+      return res.status(403).json({ success: false, message: "Only managers can access this endpoint" });
+    }
+
+    const leads = await getLeadsDueForFollowUp(managerId);
+    res.json({ success: true, leads, count: leads.length });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message });
+  }
+});
+
+// PUT /api/leads/:id/next-meeting-date
+// Set next meeting date for a lead (with access control)
+router.put("/:id/next-meeting-date", async (req, res) => {
+  try {
+    const { nextMeetingDate } = req.body;
+    const lead = await Lead.findById(req.params.id);
+
+    if (!lead) return res.status(404).json({ success: false, message: "Lead not found" });
+
+    const userId = getCreatedBy(req).toUpperCase();
+    const userAccount = await UserAccount.findOne({
+      $or: [{ employeeId: userId }, { userId }],
+    }).select("role adminType").lean();
+
+    const canUpdate = await canSetNextMeetingDate(
+      userId,
+      userAccount?.role || "employee",
+      userAccount?.adminType || "",
+      lead.assignedTo
+    );
+
+    if (!canUpdate) {
+      return res.status(403).json({ success: false, message: "You do not have permission to update this lead" });
+    }
+
+    lead.nextMeetingDate = new Date(nextMeetingDate);
+    lead.updatedAt = new Date();
+    await lead.save();
+
+    res.json({ success: true, lead });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message });
+  }
+});
+
+// PUT /api/leads/:id/reassign
+// Reassign lead to another employee (manager/super admin only)
+router.put("/:id/reassign", async (req, res) => {
+  try {
+    const { assignedTo, assignedToName } = req.body;
+    const lead = await Lead.findById(req.params.id);
+
+    if (!lead) return res.status(404).json({ success: false, message: "Lead not found" });
+
+    const userId = getCreatedBy(req).toUpperCase();
+    const userAccount = await UserAccount.findOne({
+      $or: [{ employeeId: userId }, { userId }],
+    }).select("role adminType").lean();
+
+    const canReassign = await canReassignLead(userId, userAccount?.role || "employee", userAccount?.adminType || "");
+
+    if (!canReassign) {
+      return res.status(403).json({ success: false, message: "You do not have permission to reassign leads" });
+    }
+
+    const oldAssignee = lead.assignedTo;
+    lead.assignedTo = String(assignedTo).trim().toUpperCase();
+    lead.assignedToName = assignedToName || "";
+    lead.updatedAt = new Date();
+
+    await lead.save();
+
+    // Create notification for new assignee
+    await createNotification({
+      recipientId: lead.assignedTo,
+      recipientRole: "employee",
+      senderId: userId,
+      type: "lead_reassigned",
+      title: "Lead Reassigned",
+      message: `Lead "${lead.leadName || lead.companyName}" has been reassigned to you.`,
+      visitId: lead._id.toString(),
+      link: "/employee/workspace/my-leads",
+    }).catch(() => null);
+
+    res.json({ success: true, lead, message: `Lead reassigned from ${oldAssignee} to ${lead.assignedTo}` });
   } catch (e) {
     res.status(500).json({ success: false, message: e.message });
   }

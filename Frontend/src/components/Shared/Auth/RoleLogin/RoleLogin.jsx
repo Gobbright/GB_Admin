@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import logo from "../../../../assets/img/logo.png";
+import OtpVerification from "../OtpVerification/OtpVerification";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
 const AUTH_SESSION_KEYS = ["gb_role", "gb_user", "gb_employee_id", "gb_admin", "gb_category", "gb_auth_token"];
 const SHOW_DEMO_CREDENTIALS = import.meta.env.DEV
   || import.meta.env.VITE_SHOW_DEMO_CREDENTIALS === "true";
+const REQUIRE_OTP_FOR_USERS = import.meta.env.VITE_REQUIRE_OTP_FOR_USERS === "true";
+const SUPER_ADMIN_REQUIRE_OTP = import.meta.env.VITE_SUPER_ADMIN_REQUIRE_OTP === "true"; // Default false
 
 // Credential modal for showing demo user details
 function CredentialModal({ user, onClose }) {
@@ -209,6 +212,9 @@ export default function RoleLogin() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [selectedCredential, setSelectedCredential] = useState(null);
+  const [showOtpVerification, setShowOtpVerification] = useState(false);
+  const [otpVerificationUserId, setOtpVerificationUserId] = useState("");
+  const [verifiedUser, setVerifiedUser] = useState(null);
 
   useEffect(() => {
     clearAuthSession();
@@ -216,6 +222,18 @@ export default function RoleLogin() {
 
   if (!roleConfig) {
     return <Navigate to="/" replace />;
+  }
+
+  function shouldRequireOtp(user) {
+    // Super Admin always requires OTP if enabled
+    if (SUPER_ADMIN_REQUIRE_OTP && user.role === "super_admin") {
+      return true;
+    }
+    // Other management users require OTP if enabled
+    if (REQUIRE_OTP_FOR_USERS && ["admin", "super_admin"].includes(user.role)) {
+      return true;
+    }
+    return false;
   }
 
   async function loginWithCredentials(loginUserId, loginPassword) {
@@ -243,25 +261,52 @@ export default function RoleLogin() {
         return;
       }
 
-      sessionStorage.setItem("gb_role", data.user.role);
-      sessionStorage.setItem("gb_user", JSON.stringify(data.user));
-      sessionStorage.setItem("gb_auth_token", data.authToken || "");
-      sessionStorage.setItem("gb_category", String(data.user.category || roleConfig.category));
-      if (data.user.employeeId) sessionStorage.setItem("gb_employee_id", data.user.employeeId);
-      if (data.user.role === "super_admin") sessionStorage.setItem("gb_admin", "1");
-      const dashboard = data.user.role === "super_admin"
-        ? "/super-admin/workspace"
-        : ["admin", "hr", "administrative"].includes(data.user.adminType || "")
-          ? "/super-admin/workspace"
-          : data.user.adminType === "manager"
-          ? "/manager/workspace"
-          : roleConfig.dashboard;
-      navigate(dashboard, { replace: true });
+      // Check if OTP verification is required
+      if (shouldRequireOtp(data.user)) {
+        setVerifiedUser(data);
+        setOtpVerificationUserId(loginUserId.trim());
+        setShowOtpVerification(true);
+        setError("");
+        return;
+      }
+
+      // Complete login without OTP
+      completeLogin(data);
     } catch {
       setError("Cannot connect to server.");
     } finally {
       setLoading(false);
     }
+  }
+
+  function completeLogin(data) {
+    sessionStorage.setItem("gb_role", data.user.role);
+    sessionStorage.setItem("gb_user", JSON.stringify(data.user));
+    sessionStorage.setItem("gb_auth_token", data.authToken || "");
+    sessionStorage.setItem("gb_category", String(data.user.category || roleConfig.category));
+    if (data.user.employeeId) sessionStorage.setItem("gb_employee_id", data.user.employeeId);
+    if (data.user.role === "super_admin") sessionStorage.setItem("gb_admin", "1");
+    const dashboard = data.user.role === "super_admin"
+      ? "/super-admin/workspace"
+      : ["admin", "hr", "administrative"].includes(data.user.adminType || "")
+        ? "/super-admin/workspace"
+        : data.user.adminType === "manager"
+        ? "/manager/workspace"
+        : roleConfig.dashboard;
+    navigate(dashboard, { replace: true });
+  }
+
+  function handleOtpVerified(verificationData) {
+    // After successful OTP verification, complete the login
+    completeLogin(verifiedUser);
+  }
+
+  function handleBackFromOtp() {
+    setShowOtpVerification(false);
+    setVerifiedUser(null);
+    setOtpVerificationUserId("");
+    setError("");
+    clearAuthSession();
   }
 
   function handleSubmit(event) {
@@ -310,58 +355,67 @@ export default function RoleLogin() {
         </div>
 
         <form onSubmit={handleSubmit} className="flex justify-center p-4 sm:p-6">
-          <div className="w-full max-w-sm space-y-4">
-            <div>
-              <label className="mb-1.5 block text-xs font-bold text-[#555]" htmlFor="user-id">{roleConfig.userLabel}</label>
-              <input
-                id="user-id"
-                value={userId}
-                onChange={(event) => setUserId(event.target.value)}
-                placeholder={roleConfig.placeholder}
-                autoComplete="username"
-                className="min-h-12 w-full rounded-xl border border-[#dddddd] px-4 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="mb-1.5 block text-xs font-bold text-[#555]" htmlFor="password">Password</label>
-              <div className="relative">
+          {showOtpVerification ? (
+            <OtpVerification
+              userId={otpVerificationUserId}
+              onVerified={handleOtpVerified}
+              onBack={handleBackFromOtp}
+              isLoading={loading}
+            />
+          ) : (
+            <div className="w-full max-w-sm space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-[#555]" htmlFor="user-id">{roleConfig.userLabel}</label>
                 <input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Enter password"
-                  autoComplete="current-password"
-                  className="min-h-12 w-full rounded-xl border border-[#dddddd] px-4 pr-20 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
+                  id="user-id"
+                  value={userId}
+                  onChange={(event) => setUserId(event.target.value)}
+                  placeholder={roleConfig.placeholder}
+                  autoComplete="username"
+                  className="min-h-12 w-full rounded-xl border border-[#dddddd] px-4 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
                   required
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((visible) => !visible)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#e32028]"
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
               </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-[#555]" htmlFor="password">Password</label>
+                <div className="relative">
+                  <input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="Enter password"
+                    autoComplete="current-password"
+                    className="min-h-12 w-full rounded-xl border border-[#dddddd] px-4 pr-20 text-sm font-semibold outline-none transition focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#e32028]"
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
+              </div>
+
+              {error ? (
+                <p role="alert" className="rounded-xl bg-red-50 px-3 py-2.5 text-xs font-bold text-red-600">
+                  {error}
+                </p>
+              ) : null}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="min-h-12 w-full rounded-xl bg-[#e32028] text-sm font-black text-white shadow-[0_8px_18px_rgba(227,32,40,0.2)] transition hover:bg-[#c91d24] focus:outline-none focus:ring-4 focus:ring-red-100 disabled:opacity-60"
+              >
+                {loading ? "Signing in..." : "Login to Dashboard"}
+              </button>
+
             </div>
-
-            {error ? (
-              <p role="alert" className="rounded-xl bg-red-50 px-3 py-2.5 text-xs font-bold text-red-600">
-                {error}
-              </p>
-            ) : null}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="min-h-12 w-full rounded-xl bg-[#e32028] text-sm font-black text-white shadow-[0_8px_18px_rgba(227,32,40,0.2)] transition hover:bg-[#c91d24] focus:outline-none focus:ring-4 focus:ring-red-100 disabled:opacity-60"
-            >
-              {loading ? "Signing in..." : "Login to Dashboard"}
-            </button>
-
-          </div>
+          )}
         </form>
 
         {SHOW_DEMO_CREDENTIALS && credentialGroups.length ? (

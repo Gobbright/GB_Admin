@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { PROFILE_PHOTOS } from "../../../../components/Shared/Data/profilePhotos";
 import { resolveAssetUrl } from "../../../../components/Shared/Data/assetUrl";
 import { formatDate } from "../../../../utils/codeUtilities";
+import BackButton from "../../../../components/Shared/Navigation/BackButton";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
 
@@ -132,11 +133,12 @@ export default function EmployeeProfilePage() {
 
   return (
     <div className="mx-auto max-w-5xl p-4 sm:p-6">
-      <header className="mb-5">
+      <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-black uppercase tracking-[0.16em] text-[#e32028]">My Account</p>
           <h1 className="mt-1 text-2xl font-black text-[#171717] sm:text-3xl">Full Profile Details</h1>
         </div>
+        <BackButton />
       </header>
 
       {loading ? <p className="py-16 text-center font-bold text-[#777]">Loading profile...</p> : null}

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { showErrorToast, showSuccessToast } from "../components/Shared/UI/Toast";
+import UnifiedDashboard from "../components/Shared/Dashboard/UnifiedDashboard";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
 
@@ -93,7 +94,7 @@ function uniqueWorkItems(items = []) {
 
 export default function EmployeeDashboard() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [activeTab, setActiveTab] = useState("unified");
   const [loading, setLoading] = useState(false);
   const [attendance, setAttendance] = useState({});
   const [todayAttendance, setTodayAttendance] = useState(null);
@@ -117,6 +118,7 @@ export default function EmployeeDashboard() {
 
   const user = JSON.parse(sessionStorage.getItem("gb_user") || "{}");
   const employeeId = user.employeeId || user.userId || "";
+  const userRole = sessionStorage.getItem("gb_role") || "employee";
 
   useEffect(() => {
     loadDashboardData();
@@ -262,7 +264,15 @@ export default function EmployeeDashboard() {
   );
 
   return (
-    <div className="min-h-screen bg-[#f7f7f7] p-4 sm:p-6">
+    <>
+      {/* Unified Dashboard Tab - Primary View */}
+      {activeTab === "unified" && (
+        <UnifiedDashboard userRole={userRole} />
+      )}
+
+      {/* Legacy Tabbed Interface - Below for reference */}
+      {activeTab !== "unified" && (
+      <div className="min-h-screen bg-[#f7f7f7] p-4 sm:p-6">
       {/* Header with Notifications */}
       <div className="mb-6 flex items-center justify-between">
         <div>
@@ -809,6 +819,8 @@ export default function EmployeeDashboard() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+      )}
+    </>
   );
 }

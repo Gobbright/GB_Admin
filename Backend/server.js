@@ -29,6 +29,7 @@ const folderManagementRoutes = require("./routes/folderManagement");
 const leadAutoAssignmentRoutes = require("./routes/leadAutoAssignment");
 const { markAbsentIfDue, markAbsentToday } = require("./jobs/markAbsent");
 const { sendTodayFollowUpReminders } = require("./jobs/followUpReminders");
+const { sendTodayLeadFollowUpReport } = require("./jobs/leadFollowUpReport");
 const { seedRequiredAccounts } = require("./seed");
 const { requestLogger } = require("./utils/logger");
 
@@ -169,6 +170,15 @@ function startCronJobs() {
       await sendTodayFollowUpReminders();
     } catch (e) {
       console.error("[Cron] Follow-up reminder error:", e.message);
+    }
+  }, { timezone: "Asia/Kolkata" });
+
+  cron.schedule("0 18 * * *", async () => {
+    console.log("[Cron] 6PM IST - daily lead follow-up report for managers");
+    try {
+      await sendTodayLeadFollowUpReport();
+    } catch (e) {
+      console.error("[Cron] Lead follow-up report error:", e.message);
     }
   }, { timezone: "Asia/Kolkata" });
 
