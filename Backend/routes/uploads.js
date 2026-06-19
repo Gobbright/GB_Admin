@@ -236,4 +236,96 @@ router.delete("/:id", async (req, res) => {
   }
 });
 
+/**
+ * POST /api/uploads/profile-photo
+ * Upload profile photo for employee profile
+ */
+router.post("/profile-photo", (req, res) => {
+  upload.single("file")(req, res, async (uploadError) => {
+    try {
+      if (uploadError) {
+        const status = uploadError.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+        const message = uploadError.code === "LIMIT_FILE_SIZE"
+          ? "File size must be 2MB or less."
+          : uploadError.message;
+        return res.status(status).json({ success: false, message });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ success: false, message: "No file provided." });
+      }
+
+      const actor = actorFor(req, res);
+      if (!actor) return;
+
+      // Validate file type
+      if (!allowedForCategory("profile", req.file)) {
+        return res.status(400).json({
+          success: false,
+          message: "Only JPG and PNG files are allowed for profile photos.",
+        });
+      }
+
+      // Validate file size (2MB max for profile photos)
+      if (req.file.size > 2 * 1024 * 1024) {
+        return res.status(413).json({
+          success: false,
+          message: "File size must be 2MB or less.",
+        });
+      }
+
+      // Store file and create record
+      const gridFsId = await storeBuffer(req.file.buffer, {
+        filename: req.file.originalname,
+        contentType: req.file.mimetype,
+        metadata: {
+          uploadedBy: actor.employeeId || actor.userId,
+          uploadedAt: new Date(),
+          category: "profile",
+          type: "profile-photo",
+        },
+      });
+
+      const filePath = `profile-photos/${actor.employeeId || actor.userId}/${req.file.originalname}`;
+
+      const fileRecord = new FileUpload({
+        filePath,
+        originalName: req.file.originalname,
+        mimeType: req.file.mimetype,
+        fileSize: req.file.size,
+        fileType: "image",
+        gridFsId,
+        uploadedBy: actor.employeeId || actor.userId,
+        category: "profile",
+        department: departmentKey(actor.department),
+      });
+
+      await fileRecord.save();
+
+      // Update employee profile photo URL
+      const Employee = require("../models/Employee");
+      const photoUrl = `/api/uploads/${fileRecord._id}`;
+
+      await Employee.findOneAndUpdate(
+        { employeeId: actor.employeeId || actor.userId },
+        { profilePhotoUrl: photoUrl },
+        { new: true }
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: "Profile photo uploaded successfully.",
+        url: photoUrl,
+        fileId: fileRecord._id,
+      });
+    } catch (error) {
+      console.error("Profile photo upload error:", error);
+      return res.status(500).json({
+        success: false,
+        message: error.message || "Failed to upload profile photo.",
+      });
+    }
+  });
+});
+
 module.exports = router;

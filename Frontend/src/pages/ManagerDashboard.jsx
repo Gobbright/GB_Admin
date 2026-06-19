@@ -97,9 +97,9 @@ function AssignWorkModal({ isOpen, onClose, onAssign }) {
           <h2 className="text-xl font-black text-[#171717]">Assign Work to Employee</h2>
           <button
             onClick={onClose}
-            className="text-[#999] hover:text-[#171717] text-2xl"
+            className="text-[#999] hover:text-[#171717]"
           >
-            ✕
+            <i className="fas fa-times"></i>
           </button>
         </div>
 
@@ -300,9 +300,9 @@ function AssignLeadModal({ isOpen, onClose, employees }) {
           <h2 className="text-xl font-black text-[#171717]">Assign Lead</h2>
           <button
             onClick={onClose}
-            className="text-[#999] hover:text-[#171717] text-2xl"
+            className="text-[#999] hover:text-[#171717]"
           >
-            ✕
+            <i className="fas fa-times"></i>
           </button>
         </div>
 
@@ -323,7 +323,7 @@ function AssignLeadModal({ isOpen, onClose, employees }) {
                     : "border-[#ddd] bg-white text-[#555] hover:border-[#e32028]"
                 }`}
               >
-                👤 Assign to Employee
+                <i className="fas fa-user mr-2"></i>Assign to Employee
               </button>
               <button
                 onClick={() => {
@@ -336,7 +336,7 @@ function AssignLeadModal({ isOpen, onClose, employees }) {
                     : "border-[#ddd] bg-white text-[#555] hover:border-[#e32028]"
                 }`}
               >
-                👥 Assign to Team
+                <i className="fas fa-users mr-2"></i>Assign to Team
               </button>
             </div>
           </div>
@@ -521,7 +521,7 @@ export default function ManagerDashboard() {
           : "bg-gray-100 text-[#555] hover:bg-gray-200"
       }`}
     >
-      <span className="text-lg">{icon}</span>
+      <i className={`fas ${icon}`}></i>
       {label}
     </button>
   );
@@ -567,12 +567,12 @@ export default function ManagerDashboard() {
 
       {/* Tabs */}
       <div className="mb-6 flex flex-wrap gap-2 rounded-xl bg-white p-3 shadow-sm">
-        <TabButton id="overview" label="Overview" icon="📊" />
-        <TabButton id="attendance" label="Attendance" icon="📋" />
-        <TabButton id="work" label="Work Management" icon="📝" />
-        <TabButton id="assigned" label="My Assigned Work" icon="✅" />
-        <TabButton id="targets" label="Targets" icon="🎯" />
-        <TabButton id="reports" label="Reports" icon="📄" />
+        <TabButton id="overview" label="Overview" icon="fa-chart-pie" />
+        <TabButton id="attendance" label="Attendance" icon="fa-clipboard-list" />
+        <TabButton id="work" label="Work Management" icon="fa-tasks" />
+        <TabButton id="assigned" label="My Assigned Work" icon="fa-check-circle" />
+        <TabButton id="targets" label="Targets" icon="fa-bullseye" />
+        <TabButton id="reports" label="Reports" icon="fa-file-alt" />
       </div>
 
       {/* Content */}
@@ -591,37 +591,37 @@ export default function ManagerDashboard() {
                   <button
                     aria-label="Assign Work"
                     onClick={() => navigate("/manager/workspace/work")}
-                    className="rounded-lg bg-[#e32028] px-4 py-3 text-sm font-black text-transparent transition before:text-white before:content-['Assign_Work'] hover:bg-[#c91d24]"
+                    className="rounded-lg bg-[#e32028] px-4 py-3 text-sm font-black text-white transition hover:bg-[#c91d24] flex items-center gap-2"
                   >
-                    📝 Assign Work
+                    <i className="fas fa-tasks"></i> Assign Work
                   </button>
                   <button
-                    aria-label="Target"
+                    aria-label="Assign Lead"
                     onClick={() => navigate("/manager/workspace/work/target")}
-                    className="rounded-lg bg-orange-500 px-4 py-3 text-sm font-black text-transparent transition before:text-white before:content-['Target'] hover:bg-orange-600"
+                    className="rounded-lg bg-orange-500 px-4 py-3 text-sm font-black text-white transition hover:bg-orange-600 flex items-center gap-2"
                   >
-                    👥 Assign Lead
+                    <i className="fas fa-users"></i> Assign Lead
                   </button>
                   <button
-                    aria-label="Attendance"
+                    aria-label="Set Targets"
                     onClick={() => navigate("/manager/workspace/attendance")}
-                    className="rounded-lg bg-blue-500 px-4 py-3 text-sm font-black text-transparent transition before:text-white before:content-['Attendance'] hover:bg-blue-600"
+                    className="rounded-lg bg-blue-500 px-4 py-3 text-sm font-black text-white transition hover:bg-blue-600 flex items-center gap-2"
                   >
-                    🎯 Set Targets
+                    <i className="fas fa-bullseye"></i> Set Targets
                   </button>
                   <button
-                    aria-label="Report"
+                    aria-label="View Attendance"
                     onClick={() => navigate("/manager/workspace/work/reports")}
-                    className="rounded-lg bg-emerald-500 px-4 py-3 text-sm font-black text-transparent transition before:text-white before:content-['Report'] hover:bg-emerald-600"
+                    className="rounded-lg bg-emerald-500 px-4 py-3 text-sm font-black text-white transition hover:bg-emerald-600 flex items-center gap-2"
                   >
-                    📋 View Attendance
+                    <i className="fas fa-clipboard-list"></i> View Attendance
                   </button>
                   <button
-                    aria-label="Open Work Page"
+                    aria-label="Review Reports"
                     onClick={() => navigate("/manager/workspace/work")}
                     className="hidden"
                   >
-                    📄 Review Reports
+                    <i className="fas fa-file-alt"></i> Review Reports
                   </button>
                 </div>
               </div>
@@ -700,13 +700,14 @@ export default function ManagerDashboard() {
                             <td className="px-3 py-2 font-semibold">{att.employeeName}</td>
                             <td className="px-3 py-2">
                               <span
-                                className={`inline-flex rounded-full px-2 py-1 text-[11px] font-bold ${
+                                className={`inline-flex rounded-full px-2 py-1 text-[11px] font-bold items-center gap-1 ${
                                   att.status === "present"
                                     ? "bg-emerald-100 text-emerald-700"
                                     : "bg-red-100 text-red-700"
                                 }`}
                               >
-                                {att.status === "present" ? "✓ Present" : "✗ Absent"}
+                                <i className={`fas ${att.status === "present" ? "fa-check-circle" : "fa-times-circle"}`}></i>
+                                {att.status === "present" ? "Present" : "Absent"}
                               </span>
                             </td>
                             <td className="px-3 py-2 text-[#666]">{att.checkInTime || "-"}</td>

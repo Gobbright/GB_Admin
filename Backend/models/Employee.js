@@ -24,6 +24,8 @@ const employeeSchema = new mongoose.Schema({
   salary:      { type: Number, default: 0 },
   address:     { type: String, default: "" },
   status:      { type: String, enum: ["active", "inactive"], default: "active" },
+  /* Profile Photo URL for uploaded images */
+  profilePhotoUrl: { type: String, default: "" },
   /* User-specific folder & preferences */
   userFolderId: { type: String, unique: true, sparse: true },
   /* Rate/State tracking */

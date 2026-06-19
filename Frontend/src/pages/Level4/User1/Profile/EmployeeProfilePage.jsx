@@ -1,12 +1,9 @@
 import { useEffect, useState } from "react";
 import { PROFILE_PHOTOS } from "../../../../components/Shared/Data/profilePhotos";
 import { resolveAssetUrl } from "../../../../components/Shared/Data/assetUrl";
+import { formatDate } from "../../../../utils/codeUtilities";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
-
-function formatDate(value) {
-  return value ? new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "long", year: "numeric" }) : "Not provided";
-}
 
 export default function EmployeeProfilePage() {
   const [user] = useState(() => {
@@ -162,7 +159,7 @@ export default function EmployeeProfilePage() {
             <section className="mt-4 rounded-3xl border border-blue-100 bg-blue-50 p-5 shadow-sm">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                  <p className="text-xs font-black uppercase tracking-[0.14em] text-blue-700">Email Verification</p>
+                  <p className="text-xs font-black uppercase tracking-[0.14em] text-blue-700"><i className="fas fa-envelope mr-1"></i>Email Verification</p>
                   <h2 className="mt-1 text-xl font-black text-[#171717]">Add and verify email</h2>
                   <p className="mt-1 text-sm font-semibold text-blue-900">
                     Work assignment mails are sent only to verified mail addresses. Add office mail here and verify it with OTP.
@@ -183,9 +180,17 @@ export default function EmployeeProfilePage() {
                       className="rounded-2xl border border-blue-100 bg-white p-4"
                     >
                       <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-black text-[#171717]">{label}</p>
-                        <span className={`rounded-full px-2.5 py-1 text-[0.65rem] font-black ${verified ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-                          {verified ? "Verified" : "Not Verified"}
+                        <p className="text-sm font-black text-[#171717]"><i className={`fas ${type === "office" ? "fa-building" : "fa-user"} mr-1`}></i>{label}</p>
+                        <span className={`rounded-full px-2.5 py-1 text-[0.65rem] font-black flex items-center gap-1 ${verified ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
+                          {verified ? (
+                            <>
+                              <i className="fas fa-check-circle"></i> Verified
+                            </>
+                          ) : (
+                            <>
+                              <i className="fas fa-exclamation-circle"></i> Not Verified
+                            </>
+                          )}
                         </span>
                       </div>
                       <div className="mt-3 grid gap-3">
@@ -214,7 +219,12 @@ export default function EmployeeProfilePage() {
                         >
                           {emailLoading ? "Please wait..." : form.step === "verify" ? "Verify OTP" : verified ? "Update & Send OTP" : type === "office" && !form.email.trim() ? "Add & Send OTP" : "Send OTP"}
                         </button>
-                        {form.message ? <p className="text-sm font-bold text-blue-900">{form.message}</p> : null}
+                        {form.message ? (
+                          <p className={`text-sm font-bold flex items-center gap-1 ${form.message.includes("successfully") ? "text-emerald-600" : "text-red-600"}`}>
+                            <i className={`fas ${form.message.includes("successfully") ? "fa-check-circle" : "fa-exclamation-circle"}`}></i>
+                            {form.message}
+                          </p>
+                        ) : null}
                       </div>
                     </form>
                   );
