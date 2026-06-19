@@ -1,0 +1,116 @@
+================================================================================
+            QUICK TEST - ASSIGN 3 LEADS TO VIGNESH
+================================================================================
+
+🎯 YOU ALREADY HAVE:
+Modal open with: Vibha Skin Care
+Lead: Vibha Skin Care
+Phone: 6379787868
+Status: follow_up
+Ready to assign!
+
+================================================================================
+⚡ SUPER QUICK TEST (10 MINUTES)
+================================================================================
+
+ASSIGNMENT #1: VIBHA SKIN CARE
+───────────────────────────────────────────────────────────
+1. [ ] Verify Vignesh button is RED/selected
+2. [ ] Click "Assign" button (red button at bottom)
+3. [ ] Wait 2-3 seconds
+4. [ ] GREEN TOAST appears: "Lead assigned successfully" ✓
+5. [ ] Modal closes automatically ✓
+6. [ ] Lead GONE from table ✓
+
+RESULT: ✓ SUCCESS / ✗ FAILED
+
+───────────────────────────────────────────────────────────
+ASSIGNMENT #2: ANOTHER LEAD
+───────────────────────────────────────────────────────────
+1. [ ] Click "Assign" on next lead
+2. [ ] Select Vignesh (button turns RED)
+3. [ ] Click "Assign" button
+4. [ ] Toast appears ✓
+5. [ ] Modal closes ✓
+6. [ ] Lead removed ✓
+
+RESULT: ✓ SUCCESS / ✗ FAILED
+
+───────────────────────────────────────────────────────────
+ASSIGNMENT #3: THIRD LEAD
+───────────────────────────────────────────────────────────
+1. [ ] Click "Assign" on another lead
+2. [ ] Select Vignesh (button turns RED)
+3. [ ] Click "Assign" button
+4. [ ] Toast appears ✓
+5. [ ] Modal closes ✓
+6. [ ] Lead removed ✓
+
+RESULT: ✓ SUCCESS / ✗ FAILED
+
+================================================================================
+✅ QUICK VERIFICATION (5 MINUTES)
+================================================================================
+
+CHECK 1: Database Has All 3
+────────────────────────────────────────────────────────────
+F12 Console → Paste this query:
+
+fetch('http://localhost:5001/api/leads', {
+  headers: {
+    'x-user-id': 'SALES001',
+    'x-user-role': 'admin'
+  }
+})
+.then(r => r.json())
+.then(d => {
+  const vignesh = d.leads.filter(l => l.assignedTo === 'GB2026002');
+  console.log("Assigned to Vignesh:", vignesh.length);
+  vignesh.slice(0, 3).forEach(l => console.log(l.leadName, "→", l.assignedToName));
+})
+
+Expected: Shows 3+ leads with "Vignesh"
+[ ] Shows 3 leads? ✓
+
+────────────────────────────────────────────────────────────
+
+CHECK 2: Vignesh's View
+────────────────────────────────────────────────────────────
+1. Logout from manager
+2. Login as: GB2026002 (Vignesh)
+3. Go to: /employee/workspace/work/assigned-work
+
+Expected: See 3 leads
+
+[ ] Vibha Skin Care visible? ✓
+[ ] Lead #2 visible? ✓
+[ ] Lead #3 visible? ✓
+[ ] Phone numbers show? ✓
+
+────────────────────────────────────────────────────────────
+
+CHECK 3: F12 Console
+────────────────────────────────────────────────────────────
+[ ] NO red errors? ✓
+[ ] NO failed requests? ✓
+[ ] All green/normal logs? ✓
+
+================================================================================
+📊 FINAL RESULT
+================================================================================
+
+✓ ALL PASS = Everything works perfectly!
+   Vignesh has 3 leads
+   System is stable
+   Ready for production
+
+✗ ANY FAIL = Check errors
+   Read: ASSIGNMENT_ERROR_FIX.md
+   Or: LIVE_TEST_VIGNESH_3LEADS.md (full guide)
+
+================================================================================
+⏱️ TOTAL TIME: 15 MINUTES MAX
+🎯 DIFFICULTY: Very Easy (just clicking)
+
+READY? START NOW! 🚀
+================================================================================

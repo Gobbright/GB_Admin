@@ -1,0 +1,136 @@
+================================================================================
+                     ASSIGNMENT TEST CHECKLIST
+================================================================================
+
+✅ QUICK TEST - 5 MINUTES
+Read: SINGLE_LEAD_ASSIGN_TEST.md
+
+================================================================================
+🚀 BEFORE YOU START
+================================================================================
+
+[ ] npm run dev (dev server running)
+[ ] http://localhost:5173 (browser open)
+[ ] Logged in as Manager
+[ ] F12 Console open (watching)
+[ ] Database has at least 1 lead
+
+================================================================================
+5-STEP TEST
+================================================================================
+
+STEP 1: Open Assign Work Page
+URL: http://localhost:5173/manager/workspace/work/assign-work
+Expected: Page loads, table shows leads
+
+STEP 2: Find ONE Lead
+Note the lead name and phone
+
+STEP 3: Click "Assign" Button
+Expected: Modal opens with lead details
+
+STEP 4: Select Employee
+Click "Thanga Durai" button
+Expected: Button turns RED/selected
+
+STEP 5: Click "Assign" Button
+Expected:
+  - Shows "Assigning..."
+  - Success toast appears
+  - Modal closes
+  - Lead removed from table
+
+================================================================================
+✅ VERIFICATION CHECKLIST
+================================================================================
+
+After Assignment:
+[ ] Toast "Lead assigned successfully" appeared
+[ ] Modal closed automatically
+[ ] Lead removed from table
+[ ] Page refreshed
+[ ] No red errors in F12 console
+[ ] Network POST request shows Status 200
+
+Database Check (Paste in F12 console):
+[ ] Lead shows assignedTo: "GB2026001"
+[ ] Lead shows assignedToName: "Thanga Durai"
+[ ] Lead shows assignedAt: (today's date)
+
+Employee View Check:
+[ ] Login as Thanga Durai (GB2026001)
+[ ] Go to /employee/workspace/work/assigned-work
+[ ] See the assigned lead in their list
+
+================================================================================
+📊 RESULT
+================================================================================
+
+✓ PASS = Everything worked, continue to 5-lead test
+✗ FAIL = Check errors, read ASSIGNMENT_ERROR_FIX.md
+
+================================================================================
+🎯 IF PASS - NEXT STEPS
+================================================================================
+
+1. Read: ASSIGN_5_LEADS_TEST.md
+2. Assign 5 leads total
+3. Verify all 5 work correctly
+4. Ready for production!
+
+================================================================================
+🆘 IF FAIL - CHECKLIST
+================================================================================
+
+[ ] Is dev server running?
+   → Run: npm run dev
+
+[ ] Is MongoDB running?
+   → Check MongoDB is accessible
+
+[ ] Any errors in F12 Console?
+   → Take screenshot
+   → Read ASSIGNMENT_ERROR_FIX.md
+
+[ ] Network request failed (not 200)?
+   → Check backend logs
+   → Restart backend
+
+[ ] Toast didn't appear?
+   → Check modal actually opened
+   → Hard refresh: Ctrl+F5
+
+[ ] Lead not removed from table?
+   → Hard refresh: Ctrl+F5
+   → Check if API succeeded (Network tab)
+
+[ ] Employee can't see lead?
+   → Verify logged in with correct ID
+   → Check lead status isn't "converted"/"lost"
+   → Hard refresh: Ctrl+F5
+
+================================================================================
+📞 GETTING HELP
+================================================================================
+
+Issue | File to Read
+------|--------------------
+Setup | 00_START_HERE.md
+Test  | SINGLE_LEAD_ASSIGN_TEST.md (this)
+5-Lead| ASSIGN_5_LEADS_TEST.md
+Errors| ASSIGNMENT_ERROR_FIX.md
+Deploy| READY_FOR_DEPLOYMENT.md
+
+================================================================================
+✨ START NOW!
+================================================================================
+
+1. Open Assign Work page
+2. Follow 5 steps above
+3. Check verification points
+4. Record result
+
+Takes only 5 minutes!
+
+Go test now! 🚀
+================================================================================

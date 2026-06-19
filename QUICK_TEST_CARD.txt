@@ -1,0 +1,145 @@
+================================================================================
+                     QUICK ASSIGN WORK TEST CARD
+================================================================================
+
+🎯 TEST OBJECTIVE
+Assign 2 leads to 2 different employees and verify workflow
+
+================================================================================
+⏱️  TIME REQUIRED: 15-20 minutes
+📋 DIFFICULTY: Easy (just clicking)
+✅ EXPECTED RESULT: Both leads assigned successfully
+
+================================================================================
+📋 QUICK CHECKLIST
+
+BEFORE YOU START:
+[ ] Code pulled - git pull origin main
+[ ] Dev server running - npm run dev
+[ ] Browser cache cleared - Ctrl+Shift+Del
+[ ] Hard refresh - Ctrl+F5
+[ ] Database has 2+ leads
+[ ] 2 employees exist (Thanga Durai, Vignesh)
+
+================================================================================
+🚀 5-STEP TEST PROCESS
+
+STEP 1: Navigate to Assign Work Page
+→ URL: http://localhost:5173/manager/workspace/work/assign-work
+→ Verify: Page loads, shows "Assign Work", table displays
+
+STEP 2: Assign Lead #1 to Employee #1 (Thanga Durai)
+→ Click "Assign" on first lead
+→ Select "Thanga Durai"
+→ Click "Assign" button
+→ Verify: Success toast appears, modal closes, page refreshes
+
+STEP 3: Assign Lead #2 to Employee #2 (Vignesh)
+→ Click "Assign" on second lead (now first in table)
+→ Select "Vignesh"
+→ Click "Assign" button
+→ Verify: Success toast appears, modal closes
+
+STEP 4: Check Assignments in Database
+→ Open F12 Console
+→ Run query from ASSIGN_WORK_TEST.md → Phase 5
+→ Verify: Both leads show assignedTo and assignedToName
+
+STEP 5: Check Employee Views
+→ Login as Thanga Durai (GB2026001)
+→ Go to: /employee/workspace/work/assigned-work
+→ Verify: Lead #1 appears in their list
+→ Login as Vignesh (GB2026002)
+→ Go to: /employee/workspace/work/assigned-work
+→ Verify: Lead #2 appears in their list
+
+================================================================================
+✅ SUCCESS CRITERIA
+
+Manager Side:
+✓ Page loads with "Assign Work" title
+✓ Table shows leads with phone numbers
+✓ Assign button works
+✓ Modal opens with lead details
+✓ Can select employee
+✓ Assignment succeeds (success toast)
+✓ Assigned leads disappear from assign-work page
+✓ No console errors
+
+Database:
+✓ Lead #1 has assignedTo: "GB2026001"
+✓ Lead #1 has assignedToName: "Thanga Durai"
+✓ Lead #2 has assignedTo: "GB2026002"
+✓ Lead #2 has assignedToName: "Vignesh"
+✓ Both have assignedBy and assignedAt
+
+Employee Side:
+✓ Thanga Durai sees Lead #1 in assigned work
+✓ Vignesh sees Lead #2 in assigned work
+✓ Phone numbers visible for both
+✓ Can click to view details
+
+================================================================================
+🆘 IF SOMETHING FAILS
+
+Page doesn't load:
+→ Hard refresh (Ctrl+F5)
+→ Clear cache (Ctrl+Shift+Del)
+→ Check console for errors
+
+Modal doesn't open:
+→ Click Assign button again
+→ Check console for JavaScript errors
+→ Verify SALES_EMPLOYEES has 2 employees
+
+Assignment fails:
+→ Check network tab (F12 → Network)
+→ Look for POST to /api/leads/assign
+→ Check response status
+
+Employee doesn't see lead:
+→ Verify employee ID matches assignedTo
+→ Check lead status isn't "converted" or "lost"
+→ Verify employee is logged in correctly
+
+================================================================================
+📝 TEST RESULTS
+
+Tester: _____________________    Date: _____________________
+
+Assignment #1:
+  Lead: _____________________
+  Assigned To: _____________________
+  Status: ✓ PASS / ✗ FAIL
+
+Assignment #2:
+  Lead: _____________________
+  Assigned To: _____________________
+  Status: ✓ PASS / ✗ FAIL
+
+Database Check: ✓ PASS / ✗ FAIL
+Employee Views: ✓ PASS / ✗ FAIL
+
+OVERALL: ✓ SUCCESS / ✗ FAILED
+
+Notes:
+_________________________________________________________________
+_________________________________________________________________
+
+================================================================================
+📚 FULL GUIDES
+
+For detailed testing: ASSIGN_WORK_TEST.md
+For workflow diagrams: ASSIGNMENT_WORKFLOW.md
+For complete system: COMPLETE_SOLUTION.md
+
+================================================================================
+🎉 IF ALL PASS
+
+Next steps:
+1. Run database migration (FINAL_CLEANUP.md)
+2. Deploy to production (READY_FOR_DEPLOYMENT.md)
+3. Train team on new system
+
+================================================================================
+Ready? Start testing now! 🚀
