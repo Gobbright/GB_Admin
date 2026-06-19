@@ -71,6 +71,10 @@ const AllEmployeesLeaveView = lazy(() => import("./pages/Level1/SuperAdmin/Leave
 const ManagerLeaveApprovalPage = lazy(() => import("./pages/Level3/HeadOfSales/Manager/Leave/ManagerLeaveApprovalPage"));
 const HRLeaveApprovalPage = lazy(() => import("./pages/Level2/HR/Leave/HRLeaveApprovalPage"));
 const AdministrativeLeaveApprovalPage = lazy(() => import("./pages/Level2/Administrative/Leave/AdministrativeLeaveApprovalPage"));
+const TodayAttendanceReport = lazy(() => import("./pages/Level1/SuperAdmin/Attendance/TodayAttendanceReport"));
+const MonthlyAttendanceReport = lazy(() => import("./pages/Level1/SuperAdmin/Attendance/MonthlyAttendanceReport"));
+const HREmployeeListPage = lazy(() => import("./pages/Level2/HR/Employees/HREmployeeListPage"));
+const AdminEmployeeListPage = lazy(() => import("./pages/Level2/Administration/Employees/AdminEmployeeListPage"));
 
 const ROLE_WORKSPACES = [
   { config: superAdminConfig, Workspace: SuperAdminWorkspace },
@@ -259,6 +263,10 @@ function createRoleRoute({ config, Workspace }) {
     if (page === "super-admin-all-users") return <SuperAdminPeoplePage type="all" basePath={config.basePath} />;
     if (page === "super-admin-employees") return <SuperAdminPeoplePage type="employees" basePath={config.basePath} />;
     if (page === "super-admin-admins") return <SuperAdminPeoplePage type="admins" basePath={config.basePath} />;
+    if (page === "today-attendance-report") return <TodayAttendanceReport />;
+    if (page === "monthly-attendance-report") return <MonthlyAttendanceReport />;
+    if (page === "hr-employees") return <HREmployeeListPage />;
+    if (page === "admin-employees") return <AdminEmployeeListPage />;
     if (page === "leave-apply") {
       return config.role === "admin" ? <ManagerMyLeavePage mode="apply" /> : <EmployeeLeavePage mode="apply" />;
     }
