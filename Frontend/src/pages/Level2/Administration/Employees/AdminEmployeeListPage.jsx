@@ -283,7 +283,12 @@ export default function AdminEmployeeListPage() {
                       </div>
                     </div>
 
-                    <p className="mt-3 truncate text-xs font-semibold text-[#777]">{emp.email || "No email added"}</p>
+                    <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-white p-3">
+                      <p className="min-w-0 flex-1 truncate text-xs font-semibold text-[#777]">{emp.email || "No email"}</p>
+                      <span className={`shrink-0 rounded-full px-2 py-1 text-[0.6rem] font-black whitespace-nowrap ${emp.emailVerified ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>
+                        {emp.emailVerified ? "Verified" : "Pending"}
+                      </span>
+                    </div>
 
                     <div className="mt-4 flex flex-wrap gap-2">
                       <button

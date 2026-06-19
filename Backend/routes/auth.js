@@ -168,6 +168,35 @@ router.post("/email/verify-otp", async (req, res) => {
   }
 });
 
+router.get("/email/verification-status/:userId", async (req, res) => {
+  try {
+    const userId = normalizeUserId(req.params.userId);
+    if (!userId) {
+      return res.status(400).json({ success: false, message: "User ID is required." });
+    }
+
+    const account = await findEmailAccount(userId);
+    if (!account) {
+      return res.status(404).json({ success: false, message: "User not found." });
+    }
+
+    const employee = account.employee || {};
+    const userAccount = account.account || {};
+    const data = employee || userAccount || {};
+
+    const verification = {
+      email: data.email || data.personalEmail || "",
+      isVerified: data.emailVerified || data.personalEmailVerified || false,
+      verifiedAt: data.emailVerifiedAt || null,
+    };
+
+    return res.json({ success: true, verification });
+  } catch (err) {
+    console.error("email verification status error:", err);
+    return res.status(500).json({ success: false, message: "Server error." });
+  }
+});
+
 router.post("/employee-login", async (req, res) => {
   try {
     const { employeeId, password } = req.body;

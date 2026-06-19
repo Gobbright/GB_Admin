@@ -119,6 +119,7 @@ export default function SuperAdminPeoplePage({ type = "employees", basePath = "/
         || person.employeeId?.toLowerCase().includes(normalizedQuery)
         || person.position?.toLowerCase().includes(normalizedQuery)
         || person.adminType?.toLowerCase().includes(normalizedQuery)
+        || person.email?.toLowerCase().includes(normalizedQuery)
       ));
   }, [isAdmins, isAllUsers, people, query]);
 
@@ -146,11 +147,11 @@ export default function SuperAdminPeoplePage({ type = "employees", basePath = "/
       </header>
 
       <section className="mb-5 rounded-3xl border border-[#e8e8e8] bg-white p-4 shadow-sm">
-        <label className="mb-1.5 block text-xs font-black text-[#555]">Search Name / ID / Role</label>
+        <label className="mb-1.5 block text-xs font-black text-[#555]">Search Name / ID / Role / Email</label>
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={isAllUsers ? "Search user name, ID, role..." : isAdmins ? "Search manager..." : "Search employee name, ID, role..."}
+          placeholder={isAllUsers ? "Search user name, ID, role, email..." : isAdmins ? "Search manager..." : "Search employee name, ID, role, email..."}
           className="min-h-11 w-full rounded-xl border border-[#dddddd] px-3 text-sm font-semibold outline-none focus:border-[#e32028] focus:ring-4 focus:ring-red-50"
         />
       </section>
@@ -187,6 +188,9 @@ export default function SuperAdminPeoplePage({ type = "employees", basePath = "/
                     <span className="mt-1 block truncate text-xs font-semibold text-[#777]">{person.position || "--"}</span>
                   </span>
                 </span>
+                <span className="mt-3 block text-xs font-semibold text-[#666]">
+                  <span className="font-black text-[#171717]">{person.email || "--"}</span>
+                </span>
                 <span className="mt-4 flex flex-wrap gap-2">
                   <span className="rounded-full bg-[#171717] px-2.5 py-1 text-[0.65rem] font-black text-white">
                     Category {categoryFor(person)}
@@ -194,6 +198,18 @@ export default function SuperAdminPeoplePage({ type = "employees", basePath = "/
                   <span className="rounded-full bg-red-50 px-2.5 py-1 text-[0.65rem] font-black text-[#e32028]">
                     {person.role === "super_admin" ? "Super Admin" : person.role === "admin" ? adminTypeLabel(person.adminType) : "Employee"}
                   </span>
+                  {person.emailVerified ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-1 text-[0.65rem] font-black text-green-700">
+                      <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                      </svg>
+                      Verified
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[0.65rem] font-black text-amber-700">
+                      Pending
+                    </span>
+                  )}
                 </span>
                 </button>
                 <span className="mt-4 flex flex-wrap gap-2">

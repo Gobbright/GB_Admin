@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { PROFILE_PHOTOS } from "../../../../components/Shared/Data/profilePhotos";
 import { resolveAssetUrl } from "../../../../components/Shared/Data/assetUrl";
+import EmailVerificationSection from "../../../../components/Shared/Auth/EmailVerificationSection/EmailVerificationSection";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
 
@@ -170,6 +171,13 @@ export default function SuperAdminPersonDetailPage() {
                   <p className="mt-0.5 text-[0.62rem] font-bold text-[#777]">{label}</p>
                 </div>
               ))}
+            </div>
+
+            <div className="mt-5">
+              <EmailVerificationSection
+                userId={person.employeeId || person.userId}
+                currentEmail={person.email}
+              />
             </div>
 
             <div className="mt-5">
