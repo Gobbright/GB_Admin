@@ -11,10 +11,11 @@ import GlobalLoadingIndicator from "./components/Shared/UI/GlobalLoadingIndicato
 const AdminPage = lazy(() => import("./pages/Level2/Administration/Admin/Auth/AdminPage"));
 const WelcomePage = lazy(() => import("./components/Shared/Auth/WelcomePage/WelcomePage"));
 const RoleLogin = lazy(() => import("./components/Shared/Auth/RoleLogin/RoleLogin"));
-const ManagerDashboard = lazy(() => import("./pages/ManagerDashboard"));
+const ManagerDashboard = lazy(() => import("./pages/Level3/HeadOfSales/Manager/ManagerDashboard"));
 const EmployeeDashboard = lazy(() => import("./pages/EmployeeDashboard"));
 const SuperAdminDashboard = lazy(() => import("./pages/Level1/SuperAdmin/SuperAdminDashboard"));
-const AssignWorkPage = lazy(() => import("./pages/AssignWorkPage"));
+const AssignWorkPageModal = lazy(() => import("./pages/AssignWorkPage"));
+const ManagerAssignWorkPage = lazy(() => import("./pages/Level3/HeadOfSales/Manager/Work/AssignWorkPage"));
 const EmployeeAttendancePage = lazy(() => import("./pages/Level4/User1/Attendance/PersonalAttendancePage"));
 const EmployeeTeamAttendancePage = lazy(() => import("./pages/Level4/User1/Attendance/TeamAttendancePage"));
 const EmployeeTaskTrackerPage = lazy(() => import("./pages/Level4/User1/Work/TaskTrackerPage"));
@@ -388,7 +389,8 @@ function createRoleRoute({ config, Workspace }) {
         <>
           <Route index element={<ManagerDashboard />} />
           <Route path="dashboard" element={<ManagerDashboard />} />
-          <Route path="work/assign-work-modal" element={<AssignWorkPage />} />
+          <Route path="work/assign-work-modal" element={<AssignWorkPageModal />} />
+          <Route path="work/assign-work" element={<ManagerAssignWorkPage />} />
           <Route path="attendance/team-attendance" element={<ManagerAttendancePage />} />
           <Route path="work/add-client" element={<ManagerWorkManagementPage view="add-client" />} />
           <Route path="work/assign" element={<ManagerWorkManagementPage view="assign" />} />

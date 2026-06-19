@@ -1973,6 +1973,64 @@ router.put("/:id/reassign", async (req, res) => {
   }
 });
 
+// GET /api/leads/followup/auto-today
+// Get leads due for auto follow-up today
+router.get("/followup/auto-today", async (req, res) => {
+  try {
+    const userId = getCreatedBy(req).toUpperCase();
+    const userAccount = await UserAccount.findOne({
+      $or: [{ employeeId: userId }, { userId }],
+    }).select("role adminType").lean();
+
+    const userRole = userAccount?.role || "employee";
+
+    // Only managers and super admins can access this
+    if (userRole !== "admin" && userRole !== "super_admin") {
+      return res.status(403).json({ success: false, message: "Only managers can access this endpoint" });
+    }
+
+    const leads = await getLeadsDueForFollowUp(userId);
+    res.json({ success: true, data: leads || [], count: (leads || []).length });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message });
+  }
+});
+
+// PUT /api/leads/:id/status
+// Update lead status
+router.put("/:id/status", async (req, res) => {
+  try {
+    const { status } = req.body;
+    const lead = await Lead.findById(req.params.id);
+
+    if (!lead) return res.status(404).json({ success: false, message: "Lead not found" });
+
+    const userId = getCreatedBy(req).toUpperCase();
+    const userAccount = await UserAccount.findOne({
+      $or: [{ employeeId: userId }, { userId }],
+    }).select("role adminType").lean();
+
+    const canUpdate = await canUpdateLead(
+      userId,
+      userAccount?.role || "employee",
+      userAccount?.adminType || "",
+      lead.assignedTo
+    );
+
+    if (!canUpdate) {
+      return res.status(403).json({ success: false, message: "You do not have permission to update this lead" });
+    }
+
+    lead.status = status || lead.status;
+    lead.updatedAt = new Date();
+    await lead.save();
+
+    res.json({ success: true, lead });
+  } catch (e) {
+    res.status(500).json({ success: false, message: e.message });
+  }
+});
+
 router.use((error, _req, res, _next) => {
   return res.status(400).json({ success: false, message: error.message });
 });

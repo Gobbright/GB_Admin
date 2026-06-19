@@ -248,4 +248,60 @@ router.get("/manager/dashboard", async (req, res) => {
   }
 });
 
+/**
+ * Get all targets (simplified - for AssignWorkPage)
+ */
+router.get("/", async (req, res) => {
+  try {
+    const managerId = String(req.headers["x-user-id"] || "").toUpperCase();
+
+    const targets = await SalesTarget.find({
+      assignedBy: managerId,
+    }).sort({ createdAt: -1 }).lean();
+
+    const formatted = targets.map(t => ({
+      _id: t._id,
+      id: t._id,
+      employeeId: t.employeeId,
+      employeeName: t.employeeName || t.employeeId,
+      targetCount: t.targetAmount || 10,
+      pricePerWon: t.notes ? parseInt(t.notes) : 5000,
+      targetType: t.targetType,
+      targetAmount: t.targetAmount,
+      status: t.status,
+      createdAt: t.createdAt,
+      updatedAt: t.updatedAt,
+    }));
+
+    res.json({
+      success: true,
+      data: formatted,
+    });
+  } catch (error) {
+    console.error("[TARGET GET ERROR]", error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+/**
+ * Get target for specific employee
+ */
+router.get("/employee/:employeeId", async (req, res) => {
+  try {
+    const { employeeId } = req.params;
+
+    const target = await SalesTarget.findOne({
+      employeeId: String(employeeId).toUpperCase(),
+    }).lean();
+
+    res.json({
+      success: true,
+      data: target || null,
+    });
+  } catch (error) {
+    console.error("[TARGET GET EMPLOYEE ERROR]", error.message);
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
 module.exports = router;

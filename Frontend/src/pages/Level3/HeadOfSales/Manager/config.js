@@ -17,7 +17,7 @@ export const adminConfig = {
       id: "dashboard", label: "Dashboard", icon: "dashboard", description: "Overview, attendance and today work.",
       page: "manager-dashboard",
       items: [
-        { label: "Overview", page: "manager-dashboard" },
+        { label: "Dashboard", page: "manager-dashboard" },
       ],
     },
     {
