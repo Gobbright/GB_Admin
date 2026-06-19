@@ -2,7 +2,7 @@ const mongoose = require("mongoose");
 
 const followUpSchema = new mongoose.Schema(
   {
-    stage: { type: Number, required: true, min: 1, max: 3 },
+    stage: { type: Number, required: true, min: 1, max: 10 },
     note: { type: String, default: "", trim: true },
     nextDate: Date,
     updatedBy: { type: String, default: "", trim: true, uppercase: true },
@@ -108,7 +108,7 @@ const leadSchema = new mongoose.Schema({
   }],
   status: { type: String, enum: ["meeting_scheduled", "followup_pending", "proposal_sent", "negotiation", "converted", "lost"], default: "meeting_scheduled" },
   workStatus: { type: String, enum: ["ready", "assigned", "in_process", "follow_up", "pending", "report", "completed"], default: "ready", index: true },
-  followUpStage: { type: Number, default: 0, min: 0, max: 3, index: true },
+  followUpStage: { type: Number, default: 0, min: 0, max: 10, index: true },
   followUps: { type: [followUpSchema], default: [] },
   statusHistory: { type: [statusHistorySchema], default: [] },
   lastFollowUpNote: String,
@@ -118,6 +118,7 @@ const leadSchema = new mongoose.Schema({
   assignedTo: String,
   assignedToName: String,
   assignedBy: String,
+  assignedByName: String,
   assignedAt: Date,
   createdBy: { type: String, required: true },
   importSource: String,

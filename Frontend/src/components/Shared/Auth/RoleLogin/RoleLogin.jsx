@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import logo from "../../../../assets/img/logo.png";
 
-const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
+const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
 const AUTH_SESSION_KEYS = ["gb_role", "gb_user", "gb_employee_id", "gb_admin", "gb_category", "gb_auth_token"];
 const SHOW_DEMO_CREDENTIALS = import.meta.env.DEV
   || import.meta.env.VITE_SHOW_DEMO_CREDENTIALS === "true";

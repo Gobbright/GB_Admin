@@ -20,7 +20,7 @@ async function createNotification({
   executive = "",
 }) {
   if (!title || (!recipientId && !recipientRole && !executive)) return null;
-  return SalesNotification.create({
+  const payload = {
     recipientId: String(recipientId).trim().toUpperCase(),
     recipientRole,
     senderId: String(senderId).trim().toUpperCase(),
@@ -34,7 +34,19 @@ async function createNotification({
     executive,
     date: new Date().toISOString().slice(0, 10),
     read: false,
-  });
+  };
+  if (payload.visitId && payload.recipientId && ["work_assigned", "lead_assigned", "follow_up_due"].includes(payload.type)) {
+    return SalesNotification.findOneAndUpdate(
+      {
+        recipientId: payload.recipientId,
+        type: payload.type,
+        visitId: payload.visitId,
+      },
+      { $set: payload },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+  }
+  return SalesNotification.create(payload);
 }
 
 async function notifyRole(role, notification) {

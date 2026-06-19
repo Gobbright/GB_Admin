@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { PROFILE_PHOTOS } from "../../Data/profilePhotos";
 import { resolveAssetUrl } from "../../Data/assetUrl";
-import NotificationCenter from "../../Features/Notifications/NotificationCenter";
+import NotificationCenter from "../../../../pages/Shared/Features/Notifications/NotificationCenter";
 
 const LOGOUT_PATH = "M17 16l4-4m0 0-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1";
+const NOTIFICATION_PATH = "M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0a3 3 0 01-6 0";
 
 function HeaderIcon({ path, className = "h-5 w-5" }) {
   return (
@@ -40,9 +42,11 @@ export default function WorkspaceHeader({
   activeSection,
   activeUser,
   config,
+  notificationCount = 0,
   onLogout,
   onOpenMenu,
 }) {
+  const navigate = useNavigate();
   const controlsRef = useRef(null);
   const [openPanel, setOpenPanel] = useState(null);
   const notifications = [];
@@ -77,6 +81,7 @@ export default function WorkspaceHeader({
 
   function openNotification() {
     setOpenPanel(null);
+    navigate(`${config.basePath}/notifications`);
   }
 
   return (
@@ -99,6 +104,21 @@ export default function WorkspaceHeader({
 
       <div ref={controlsRef} className="relative flex shrink-0 items-center gap-2">
         {activeUser.role === "super_admin" ? <NotificationCenter /> : null}
+        {activeUser.role === "employee" ? (
+          <button
+            type="button"
+            aria-label="Open notifications"
+            onClick={openNotification}
+            className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#ececec] bg-white text-[#555] transition hover:border-red-200 hover:bg-red-50 hover:text-[#e32028] sm:h-11 sm:w-11 sm:rounded-xl"
+          >
+            <HeaderIcon path={NOTIFICATION_PATH} className="h-5 w-5" />
+            {notificationCount > 0 ? (
+              <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[#e32028] px-1.5 text-center text-[0.62rem] font-black leading-5 text-white ring-2 ring-white">
+                {notificationCount > 9 ? "9+" : notificationCount}
+              </span>
+            ) : null}
+          </button>
+        ) : null}
 
         <button
           type="button"

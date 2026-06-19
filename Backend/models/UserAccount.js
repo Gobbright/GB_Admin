@@ -6,6 +6,11 @@ const userAccountSchema = new mongoose.Schema(
     employeeId: { type: String, default: "", trim: true, uppercase: true, index: true },
     name: { type: String, required: true, trim: true },
     email: { type: String, default: "", trim: true, lowercase: true },
+    emailVerified: { type: Boolean, default: false },
+    personalEmail: { type: String, default: "", trim: true, lowercase: true },
+    personalEmailVerified: { type: Boolean, default: false },
+    officeEmail: { type: String, default: "", trim: true, lowercase: true },
+    officeEmailVerified: { type: Boolean, default: false },
     password: { type: String, required: true, select: false },
     role: {
       type: String,

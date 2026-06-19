@@ -6,5 +6,7 @@
 
 Backend/server.out.log
 Backend/server.err.log
+Backend/local-*.log
 Frontend/vite.out.log
 Frontend/vite.err.log
+Frontend/local-*.log

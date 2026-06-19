@@ -32,4 +32,7 @@ function requireRole(...allowedRoles) {
   };
 }
 
-module.exports = { verifyToken, requireRole };
+// Support both `require("authMiddleware")` and named destructuring imports.
+module.exports = verifyToken;
+module.exports.verifyToken = verifyToken;
+module.exports.requireRole = requireRole;

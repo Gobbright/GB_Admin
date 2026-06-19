@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { showErrorToast, showSuccessToast } from "../components/Shared/UI/Toast";
 
-const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
+const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
 
 function authHeaders() {
   let user = {};

@@ -1,0 +1,326 @@
+.auto-assigned-dashboard {
+  padding: 20px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  min-height: 100vh;
+}
+
+.auto-assigned-dashboard h1 {
+  color: white;
+  text-align: center;
+  margin-bottom: 30px;
+  font-size: 28px;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 15px;
+  margin-bottom: 30px;
+}
+
+.stat-card {
+  background: white;
+  padding: 20px;
+  border-radius: 8px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transition: transform 0.3s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.stat-card.active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.stat-number {
+  font-size: 32px;
+  font-weight: bold;
+  margin-bottom: 10px;
+  color: #667eea;
+}
+
+.stat-card.active .stat-number {
+  color: white;
+}
+
+.stat-label {
+  font-size: 14px;
+  color: #999;
+  font-weight: 600;
+}
+
+.stat-card.active .stat-label {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.filter-section {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 25px;
+  flex-wrap: wrap;
+}
+
+.filter-select {
+  padding: 10px 15px;
+  border: 2px solid white;
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.3s ease;
+}
+
+.filter-select:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.filter-select option {
+  background: white;
+  color: #333;
+}
+
+.leads-section {
+  background: white;
+  border-radius: 10px;
+  padding: 25px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  margin-bottom: 25px;
+}
+
+.leads-section h2 {
+  color: #333;
+  margin-bottom: 20px;
+  border-bottom: 3px solid #667eea;
+  padding-bottom: 10px;
+}
+
+.leads-table {
+  overflow-x: auto;
+}
+
+.leads-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.leads-table thead {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+}
+
+.leads-table th {
+  padding: 15px;
+  text-align: left;
+  font-weight: 600;
+}
+
+.leads-table td {
+  padding: 12px 15px;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.leads-table tbody tr:hover {
+  background: #f5f5f5;
+}
+
+.leads-table tr.priority-urgent {
+  border-left: 4px solid #dc3545;
+}
+
+.leads-table tr.priority-high {
+  border-left: 4px solid #fd7e14;
+}
+
+.leads-table tr.priority-medium {
+  border-left: 4px solid #ffc107;
+}
+
+.leads-table tr.priority-low {
+  border-left: 4px solid #28a745;
+}
+
+.lead-name {
+  font-weight: 600;
+  color: #333;
+}
+
+.meeting-date {
+  color: #666;
+}
+
+.assigned-to {
+  color: #667eea;
+  font-weight: 600;
+}
+
+.priority-badge {
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 11px;
+}
+
+.priority-badge.urgent {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+.priority-badge.high {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.priority-badge.medium {
+  background: #d1ecf1;
+  color: #0c5460;
+}
+
+.priority-badge.low {
+  background: #d4edda;
+  color: #155724;
+}
+
+.status-badge {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  color: white;
+}
+
+.status-badge.assigned {
+  background: #0056b3;
+}
+
+.status-badge.in_progress {
+  background: #fd7e14;
+}
+
+.status-badge.completed {
+  background: #28a745;
+}
+
+.status-badge.rescheduled {
+  background: #6c757d;
+}
+
+.status-badge.cancelled {
+  background: #dc3545;
+}
+
+.actions {
+  text-align: center;
+}
+
+.status-select {
+  padding: 6px 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.status-select:hover {
+  border-color: #667eea;
+}
+
+.no-data {
+  text-align: center;
+  padding: 40px !important;
+  color: #999;
+}
+
+.loader {
+  text-align: center;
+  padding: 40px;
+  color: #666;
+  font-size: 16px;
+}
+
+.employee-distribution {
+  background: white;
+  border-radius: 10px;
+  padding: 25px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+}
+
+.employee-distribution h2 {
+  color: #333;
+  margin-bottom: 20px;
+  border-bottom: 3px solid #667eea;
+  padding-bottom: 10px;
+}
+
+.distribution-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.distribution-item {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.employee-name {
+  min-width: 150px;
+  font-weight: 600;
+  color: #333;
+}
+
+.distribution-bar {
+  flex: 1;
+  height: 30px;
+  background: #f0f0f0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 12px;
+  transition: width 0.3s ease;
+  min-width: 30px;
+}
+
+@media (max-width: 768px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .filter-section {
+    flex-direction: column;
+  }
+
+  .filter-select {
+    width: 100%;
+  }
+
+  .leads-table {
+    font-size: 12px;
+  }
+
+  .leads-table th,
+  .leads-table td {
+    padding: 8px;
+  }
+
+  .employee-name {
+    min-width: 100px;
+  }
+}

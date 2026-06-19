@@ -1,0 +1,5 @@
+import EmployeeLeavePage from "../../../../Level4/User1/Leave/EmployeeLeavePage";
+
+export default function MyLeavePage({ mode = "apply" }) {
+  return <EmployeeLeavePage mode={mode} />;
+}

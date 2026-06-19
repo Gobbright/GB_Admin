@@ -1,3 +1,5 @@
+import * as React from "react";
+
 // Performance optimization utilities
 
 // Debounce function for search/filter
@@ -154,6 +156,91 @@ export async function fetchWithCache(url, options = {}, cacheTtl = 5 * 60 * 1000
   return data;
 }
 
+const DEFAULT_GET_TTL = 20 * 1000;
+const FAST_MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+function normalizeHeaders(headers = {}) {
+  try {
+    return JSON.stringify([...new Headers(headers).entries()].sort());
+  } catch {
+    return "";
+  }
+}
+
+function getFetchMethod(options = {}) {
+  return String(options.method || "GET").toUpperCase();
+}
+
+function isCacheableApiGet(input, options = {}) {
+  if (getFetchMethod(options) !== "GET") return false;
+  if (options.signal) return false;
+  if (options.cache === "no-store" || options.cache === "reload") return false;
+  const url = typeof input === "string" ? input : input?.url || "";
+  return url.includes("/api/") || url.startsWith("/api/");
+}
+
+function fetchCacheKey(input, options = {}) {
+  const url = typeof input === "string" ? input : input?.url || "";
+  return `${url}:${normalizeHeaders(options.headers)}`;
+}
+
+export function installFetchOptimizations({ ttl = DEFAULT_GET_TTL } = {}) {
+  if (typeof window === "undefined" || window.__gbFetchOptimized) return;
+
+  const nativeFetch = window.fetch.bind(window);
+  const responseCache = new Map();
+  const inFlight = new Map();
+
+  function clearApiCache() {
+    responseCache.clear();
+    inFlight.clear();
+    apiCache.clear();
+  }
+
+  window.addEventListener("gb-api-cache-clear", clearApiCache);
+  window.__gbClearApiCache = clearApiCache;
+  window.__gbFetchOptimized = true;
+
+  window.fetch = async (input, options = {}) => {
+    const method = getFetchMethod(options);
+
+    if (FAST_MUTATION_METHODS.has(method)) {
+      clearApiCache();
+      return nativeFetch(input, options);
+    }
+
+    if (!isCacheableApiGet(input, options)) {
+      return nativeFetch(input, options);
+    }
+
+    const key = fetchCacheKey(input, options);
+    const cached = responseCache.get(key);
+    if (cached && cached.expires > Date.now()) {
+      return cached.response.clone();
+    }
+    responseCache.delete(key);
+
+    if (inFlight.has(key)) {
+      return (await inFlight.get(key)).clone();
+    }
+
+    const request = nativeFetch(input, options)
+      .then((response) => {
+        if (response.ok) {
+          responseCache.set(key, {
+            expires: Date.now() + ttl,
+            response: response.clone(),
+          });
+        }
+        return response;
+      })
+      .finally(() => inFlight.delete(key));
+
+    inFlight.set(key, request);
+    return (await request).clone();
+  };
+}
+
 export default {
   debounce,
   throttle,
@@ -163,4 +250,5 @@ export default {
   useVirtualScroll,
   fetchWithCache,
   apiCache,
+  installFetchOptimizations,
 };

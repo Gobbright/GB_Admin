@@ -1,0 +1,305 @@
+═══════════════════════════════════════════════════════════════════════════════
+                    FRONTEND FOLDER STRUCTURE BY LEVELS
+═══════════════════════════════════════════════════════════════════════════════
+
+CURRENT ORGANIZATION:
+═══════════════════════════════════════════════════════════════════════════════
+
+Frontend/
+├── src/
+│   ├── components/
+│   │   ├── Level1/
+│   │   │   ├── Chairman/
+│   │   │   ├── ExecutiveDirector/
+│   │   │   └── ManagingDirector/
+│   │   │
+│   │   ├── Level2/
+│   │   │   ├── HR/
+│   │   │   ├── Directors/
+│   │   │   ├── Administration/
+│   │   │   ├── HeadOfSales/
+│   │   │   ├── ITHead/
+│   │   │   ├── CreativeHead/
+│   │   │   ├── DigitalMarketingHead/
+│   │   │   └── CRMHead/
+│   │   │
+│   │   ├── Level3/
+│   │   │   ├── DepartmentHeads/
+│   │   │   ├── ThangaDurai/
+│   │   │   ├── Vignesh/
+│   │   │   ├── Praveen/
+│   │   │   ├── BalaGanesan/
+│   │   │   ├── Fradrick/
+│   │   │   └── Anbarasan/
+│   │   │
+│   │   ├── Level4/
+│   │   │   ├── SeniorEmployees/
+│   │   │   └── SeniorLoginUser/
+│   │   │
+│   │   ├── Level5/
+│   │   │   ├── JuniorEmployees/
+│   │   │   ├── JuniorLoginUser/
+│   │   │   ├── User1/
+│   │   │   ├── User2/
+│   │   │   ├── User3/
+│   │   │   ├── User4/
+│   │   │   └── User5/
+│   │   │
+│   │   ├── Shared/
+│   │   │   ├── Auth/
+│   │   │   ├── Layout/
+│   │   │   ├── UI/
+│   │   │   ├── Routing/
+│   │   │   ├── Features/
+│   │   │   └── Data/
+│   │   │
+│   │   ├── Lead/
+│   │   │   ├── LeadAssignment/
+│   │   │   ├── LeadNavigation/
+│   │   │   └── utils/
+│   │   │
+│   │   ├── EmployeeManagement/
+│   │   └── Admin/
+│   │
+│   ├── pages/
+│   │   ├── LeaveStatusDashboard.jsx
+│   │   ├── UnifiedDashboard.jsx
+│   │   ├── ApprovalRequests.jsx
+│   │   ├── LeaveManagement.jsx
+│   │   ├── AttendanceTracking.jsx
+│   │   ├── PayrollManagement.jsx
+│   │   └── [Other pages...]
+│   │
+│   ├── hooks/
+│   │   ├── useFastDataFetch.js
+│   │   ├── useAuth.js
+│   │   ├── useHRData.js
+│   │   ├── useTeamData.js
+│   │   └── [Other hooks...]
+│   │
+│   ├── utils/
+│   │   └── [Utility functions...]
+│   │
+│   ├── assets/
+│   │   └── [Images, icons, fonts...]
+│   │
+│   ├── App.jsx
+│   ├── index.jsx
+│   └── main.jsx
+│
+├── public/
+│   └── [Static files...]
+│
+├── dist/
+│   └── [Build output...]
+│
+├── package.json
+├── vite.config.js
+└── folderStructureOrganizer.js
+
+═══════════════════════════════════════════════════════════════════════════════
+
+LEVEL BREAKDOWN:
+═══════════════════════════════════════════════════════════════════════════════
+
+LEVEL 1: CHAIRMAN (Super Admin)
+  Path: components/Level1/
+  Folders:
+    - Chairman/ (Main super admin components)
+    - ExecutiveDirector/
+    - ManagingDirector/
+  Pages:
+    - ApprovalRequests
+    - ExecutiveReports
+    - ComplianceManagement
+  Purpose: System-wide administration and oversight
+
+LEVEL 2: HR ADMIN & DIRECTORS (Department Heads)
+  Path: components/Level2/
+  Folders:
+    - HR/ (Human Resources)
+    - Directors/ (All Directors)
+    - Administration/
+    - HeadOfSales/
+    - ITHead/
+    - CreativeHead/
+    - DigitalMarketingHead/
+    - CRMHead/
+  Pages:
+    - LeaveManagement
+    - AttendanceTracking
+    - PayrollManagement
+  Purpose: Department-level management and operations
+
+LEVEL 3: DEPARTMENT HEADS & TEAM LEADS
+  Path: components/Level3/
+  Folders:
+    - DepartmentHeads/ (General department head components)
+    - ThangaDurai/ (Individual department lead)
+    - Vignesh/ (Individual department lead)
+    - Praveen/ (Individual department lead)
+    - BalaGanesan/ (Individual department lead)
+    - Fradrick/ (Individual department lead)
+    - Anbarasan/ (Individual department lead)
+  Pages:
+    - TeamPerformance
+    - WorkAssignments
+    - LeaveApprovals
+  Purpose: Team management and supervision
+
+LEVEL 4: SENIOR EMPLOYEES
+  Path: components/Level4/
+  Folders:
+    - SeniorEmployees/ (Senior employee components)
+    - SeniorLoginUser/
+  Pages:
+    - MyProjects
+    - MyPerformance
+    - MyDocuments
+  Purpose: Senior staff operations and projects
+
+LEVEL 5: JUNIOR EMPLOYEES
+  Path: components/Level5/
+  Folders:
+    - JuniorEmployees/ (Junior employee components)
+    - JuniorLoginUser/
+    - User1/, User2/, User3/, User4/, User5/ (Individual users)
+  Pages:
+    - MyTasks
+    - MyLearning
+    - MyDocuments
+  Purpose: Junior staff operations and learning
+
+SHARED COMPONENTS (All Levels)
+  Path: components/Shared/
+  Folders:
+    - Auth/ (Authentication components)
+    - Layout/ (Layout wrappers)
+    - UI/ (Reusable UI components)
+    - Routing/ (Routing components)
+    - Features/ (Feature components)
+    - Data/ (Data components)
+  Pages:
+    - Dashboard
+    - LeaveStatusDashboard
+    - UnifiedDashboard
+    - Login
+    - Profile
+  Purpose: Components used across all organizational levels
+
+LEAD MANAGEMENT (Sales/CRM)
+  Path: components/Lead/
+  Folders:
+    - LeadAssignment/
+    - LeadNavigation/
+    - utils/
+  Purpose: Lead tracking, assignment, and management
+
+EMPLOYEE MANAGEMENT
+  Path: components/EmployeeManagement/
+  Purpose: Employee records and hierarchy
+
+ADMIN PANEL
+  Path: components/Admin/
+  Purpose: Admin utilities and controls
+
+═══════════════════════════════════════════════════════════════════════════════
+
+HOOKS ORGANIZATION:
+═══════════════════════════════════════════════════════════════════════════════
+
+Common Hooks (All Levels):
+  - hooks/useFastDataFetch.js (Data fetching with caching)
+  - hooks/useAuth.js (Authentication)
+  - hooks/useNotifications.js (Notifications)
+
+Level 1 Hooks:
+  - hooks/useExecutiveData.js
+  - hooks/useApprovals.js
+
+Level 2 Hooks:
+  - hooks/useHRData.js
+  - hooks/useLeaveManagement.js
+  - hooks/useAttendance.js
+
+Level 3 Hooks:
+  - hooks/useTeamData.js
+  - hooks/useWorkAssignments.js
+
+Employee Hooks (Levels 4-5):
+  - hooks/useEmployeeData.js
+  - hooks/useMyTasks.js
+
+═══════════════════════════════════════════════════════════════════════════════
+
+ROUTING STRUCTURE:
+═══════════════════════════════════════════════════════════════════════════════
+
+/level1/* - Chairman/Super Admin routes
+/level2/* - HR Admin & Directors routes
+/level3/* - Department Heads routes
+/level4/* - Senior Employee routes
+/level5/* - Junior Employee routes
+/shared/* - Shared routes accessible to all
+/leads/* - Lead management routes
+/admin/* - Admin panel routes
+
+═══════════════════════════════════════════════════════════════════════════════
+
+COMPONENT IMPORT EXAMPLES:
+═══════════════════════════════════════════════════════════════════════════════
+
+// Level 1 Components
+import ChairmanDashboard from 'components/Level1/Chairman/ChairmanDashboard';
+
+// Level 2 Components
+import HRPanel from 'components/Level2/HR/HRPanel';
+import DirectorView from 'components/Level2/Directors/DirectorView';
+
+// Level 3 Components
+import DepartmentHeadPanel from 'components/Level3/DepartmentHeads/Panel';
+import TeamMemberView from 'components/Level3/ThangaDurai/TeamView';
+
+// Level 4 Components
+import SeniorDashboard from 'components/Level4/SeniorEmployees/Dashboard';
+
+// Level 5 Components
+import JuniorDashboard from 'components/Level5/JuniorEmployees/Dashboard';
+
+// Shared Components
+import SharedLayout from 'components/Shared/Layout/Layout';
+import AuthGuard from 'components/Shared/Auth/AuthGuard';
+
+// Lead Components
+import LeadAssignment from 'components/Lead/LeadAssignment/LeadAssignment';
+
+// Hooks
+import { useFastDataFetch } from 'hooks/useFastDataFetch';
+import { useTeamData } from 'hooks/useTeamData';
+
+═══════════════════════════════════════════════════════════════════════════════
+
+KEY POINTS:
+═══════════════════════════════════════════════════════════════════════════════
+
+✓ Each level has its own component folder
+✓ Shared components in separate Shared/ folder
+✓ Individual user folders for personalization
+✓ Lead management separate from org hierarchy
+✓ Pages organized by level access
+✓ Hooks organized by level usage
+✓ Clear separation of concerns
+✓ Easy to maintain and scale
+✓ Logical organization for developers
+✓ Role-based access control friendly
+
+═══════════════════════════════════════════════════════════════════════════════
+
+STATUS: ✅ STRUCTURE READY TO USE
+═══════════════════════════════════════════════════════════════════════════════
+
+All frontend folders are already organized by levels!
+No reorganization needed.
+Structure is clean and production-ready.
+
+═══════════════════════════════════════════════════════════════════════════════

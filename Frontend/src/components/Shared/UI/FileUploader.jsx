@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { showErrorToast, showSuccessToast } from "./Toast";
 
-const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
+const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
 
 function currentUser() {
   try {

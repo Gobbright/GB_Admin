@@ -10,6 +10,7 @@ const personDetailSchema = new mongoose.Schema(
     department: { type: String, default: "", trim: true },
     team: { type: String, default: "", trim: true },
     email: { type: String, default: "", trim: true, lowercase: true },
+    emailVerified: { type: Boolean, default: false },
     mobile: { type: String, default: "", trim: true },
     address: { type: String, default: "", trim: true },
     joiningDate: { type: Date },

@@ -10,6 +10,24 @@ const APPROVAL_ADMIN_TYPES = ["hr", "administrative"];
 const DIRECT_ADMIN_TYPES = ["admin", "hr", "administrative"];
 const hierarchyByUserId = new Map(allHierarchyUsers().map((user) => [user.userId, user]));
 
+function topManagementProfile(employeeId) {
+  const hierarchyUser = hierarchyByUserId.get(normalizeEmployeeId(employeeId));
+  if (!hierarchyUser || hierarchyUser.category > 2) return null;
+  return {
+    employeeId: hierarchyUser.userId,
+    userId: hierarchyUser.userId,
+    name: process.env.OWNER_NAME || hierarchyUser.name,
+    position: hierarchyUser.roleTitle,
+    designation: hierarchyUser.roleTitle,
+    role: hierarchyUser.userId === "GB-SA-001" ? "super_admin" : "admin",
+    adminType: "",
+    category: hierarchyUser.category,
+    department: hierarchyUser.department,
+    team: hierarchyUser.department,
+    status: "active",
+  };
+}
+
 function derivedAccountFields(employee) {
   const employeeId = (employee.employeeId || "").toUpperCase();
   const managerIds = ["SALES001", "IT001", "CRE001", "DM001", "CRM001"];
@@ -83,7 +101,7 @@ function roleFieldsFromBody(body, employee) {
 
 function employeePayload(body, existing = {}) {
   const payload = {};
-  const fields = ["name", "mobile", "phone", "email", "department", "joiningDate", "salary", "address", "status", "bde"];
+  const fields = ["name", "mobile", "phone", "email", "personalEmail", "officeEmail", "department", "joiningDate", "salary", "address", "status", "bde"];
   fields.forEach((field) => {
     if (body[field] !== undefined) payload[field] = body[field];
   });
@@ -97,11 +115,17 @@ function employeePayload(body, existing = {}) {
 
 async function syncUserAccount(employee, body, passwordHash, existingPasswordHash = "") {
   const roleFields = roleFieldsFromBody(body, employee);
+  const existing = await UserAccount.findOne({ employeeId: employee.employeeId }).select("+password email emailVerified personalEmail personalEmailVerified officeEmail officeEmailVerified");
   const update = {
     userId: employee.employeeId,
     employeeId: employee.employeeId,
     name: employee.name,
     email: employee.email || "",
+    emailVerified: Boolean(employee.emailVerified),
+    personalEmail: employee.personalEmail || "",
+    personalEmailVerified: Boolean(employee.personalEmailVerified),
+    officeEmail: employee.officeEmail || "",
+    officeEmailVerified: Boolean(employee.officeEmailVerified),
     department: employee.department || "",
     team: body.team || employee.department || "",
     status: employee.status || "active",
@@ -110,8 +134,22 @@ async function syncUserAccount(employee, body, passwordHash, existingPasswordHas
   };
   if (passwordHash) update.password = passwordHash;
   if (body.profileImage !== undefined) update.profileImage = normalizeProfileImage(body.profileImage);
+  if (body.email !== undefined) {
+    const existingEmail = String(existing?.email || "").trim().toLowerCase();
+    const nextEmail = String(employee.email || "").trim().toLowerCase();
+    update.emailVerified = Boolean(existing?.emailVerified && existingEmail && existingEmail === nextEmail);
+  }
+  if (body.personalEmail !== undefined) {
+    const existingEmail = String(existing?.personalEmail || "").trim().toLowerCase();
+    const nextEmail = String(employee.personalEmail || "").trim().toLowerCase();
+    update.personalEmailVerified = Boolean(existing?.personalEmailVerified && existingEmail && existingEmail === nextEmail);
+  }
+  if (body.officeEmail !== undefined) {
+    const existingEmail = String(existing?.officeEmail || "").trim().toLowerCase();
+    const nextEmail = String(employee.officeEmail || "").trim().toLowerCase();
+    update.officeEmailVerified = Boolean(existing?.officeEmailVerified && existingEmail && existingEmail === nextEmail);
+  }
 
-  const existing = await UserAccount.findOne({ employeeId: employee.employeeId }).select("+password");
   if (!existing && !passwordHash && existingPasswordHash) update.password = existingPasswordHash;
   if (!existing && !update.password) return null;
   return UserAccount.findOneAndUpdate(
@@ -180,6 +218,21 @@ async function updateEmployeeFromPayload(employeeId, payload) {
     throw error;
   }
   const update = employeePayload(payload, current);
+  if (payload.email !== undefined) {
+    const existingEmail = String(current.email || "").trim().toLowerCase();
+    const nextEmail = String(payload.email || "").trim().toLowerCase();
+    update.emailVerified = Boolean(current.emailVerified && existingEmail && existingEmail === nextEmail);
+  }
+  if (payload.personalEmail !== undefined) {
+    const existingEmail = String(current.personalEmail || "").trim().toLowerCase();
+    const nextEmail = String(payload.personalEmail || "").trim().toLowerCase();
+    update.personalEmailVerified = Boolean(current.personalEmailVerified && existingEmail && existingEmail === nextEmail);
+  }
+  if (payload.officeEmail !== undefined) {
+    const existingEmail = String(current.officeEmail || "").trim().toLowerCase();
+    const nextEmail = String(payload.officeEmail || "").trim().toLowerCase();
+    update.officeEmailVerified = Boolean(current.officeEmailVerified && existingEmail && existingEmail === nextEmail);
+  }
   let passwordHash = "";
   if (payload.password) {
     passwordHash = await bcrypt.hash(payload.password, 10);
@@ -358,8 +411,15 @@ router.put("/approvals/:id", async (req, res) => {
 router.get("/:employeeId", async (req, res) => {
   try {
     const emp = await Employee.findOne({ employeeId: req.params.employeeId }, "-password");
-    if (!emp) return res.status(404).json({ success: false, message: "Employee not found." });
-    return res.json({ success: true, employee: emp });
+    if (emp) return res.json({ success: true, employee: emp });
+    const account = await UserAccount.findOne({
+      $or: [{ employeeId: normalizeEmployeeId(req.params.employeeId) }, { userId: normalizeEmployeeId(req.params.employeeId) }],
+    }, "-password -profileImage").lean();
+    const fallback = topManagementProfile(req.params.employeeId);
+    if (account || fallback) {
+      return res.json({ success: true, employee: { ...(fallback || {}), ...(account || {}) } });
+    }
+    return res.status(404).json({ success: false, message: "Employee not found." });
   } catch (e) { return res.status(500).json({ success: false, message: e.message }); }
 });
 

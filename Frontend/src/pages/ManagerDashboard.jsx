@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { showErrorToast, showSuccessToast } from "../components/Shared/UI/Toast";
 
-const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
+const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
 
 function authHeaders() {
   let user = {};
@@ -420,6 +420,8 @@ export default function ManagerDashboard() {
   const [activeTab, setActiveTab] = useState("overview");
   const [loading, setLoading] = useState(false);
   const [attendance, setAttendance] = useState([]);
+  const [todayAttendance, setTodayAttendance] = useState(null);
+  const [attendanceBusy, setAttendanceBusy] = useState(false);
   const [workItems, setWorkItems] = useState([]);
   const [managerAssignedWork, setManagerAssignedWork] = useState([]);
   const [targets, setTargets] = useState([]);
@@ -444,17 +446,19 @@ export default function ManagerDashboard() {
     try {
       const results = await Promise.all([
         fetch(`${API}/attendance/daily`, { headers: authHeaders() }),
+        fetch(`${API}/attendance/today/${user.employeeId || user.userId || ""}`, { headers: authHeaders() }),
         fetch(`${API}/work/assigned/today/${user.employeeId}`, { headers: authHeaders() }),
         fetch(`${API}/work/manager/assigned`, { headers: authHeaders() }),
         fetch(`${API}/target/manager/dashboard`, { headers: authHeaders() }),
         fetch(`${API}/portal/reports`, { headers: authHeaders() }),
       ]);
 
-      const [attendRes, workRes, managerWorkRes, targetRes, reportRes] = await Promise.all(
+      const [attendRes, todayAttendRes, workRes, managerWorkRes, targetRes, reportRes] = await Promise.all(
         results.map(r => r.json())
       );
 
       setAttendance(attendRes.records || []);
+      setTodayAttendance(todayAttendRes.record || todayAttendRes.attendance || null);
       setWorkItems(workRes.workItems || []);
       setManagerAssignedWork(managerWorkRes.workItems || []);
       setTargets(targetRes.targets || []);
@@ -472,6 +476,39 @@ export default function ManagerDashboard() {
       showErrorToast("Failed to load dashboard data");
     } finally {
       setLoading(false);
+    }
+  }
+
+  const checkedIn = Boolean(todayAttendance?.inTime);
+  const checkedOut = Boolean(todayAttendance?.outTime);
+
+  function formatTime(value) {
+    if (!value) return "--:--";
+    return new Date(value).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  async function markInTime() {
+    const employeeId = user.employeeId || user.userId || "";
+    if (!employeeId || attendanceBusy || checkedIn || checkedOut) return;
+    setAttendanceBusy(true);
+    try {
+      const response = await fetch(`${API}/attendance/checkin`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...authHeaders(),
+        },
+        body: JSON.stringify({ employeeId }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) throw new Error(data.message || "In Time update failed");
+      setTodayAttendance(data.record || null);
+      showSuccessToast("In Time saved successfully");
+      await loadDashboardData();
+    } catch (error) {
+      showErrorToast(error.message || "In Time update failed");
+    } finally {
+      setAttendanceBusy(false);
     }
   }
 
@@ -552,37 +589,89 @@ export default function ManagerDashboard() {
                 <h2 className="text-lg font-black text-[#171717]">Quick Actions</h2>
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <button
-                    onClick={() => setAssignModalOpen(true)}
-                    className="rounded-lg bg-[#e32028] px-4 py-3 text-sm font-black text-white transition hover:bg-[#c91d24]"
+                    aria-label="Assign Work"
+                    onClick={() => navigate("/manager/workspace/work")}
+                    className="rounded-lg bg-[#e32028] px-4 py-3 text-sm font-black text-transparent transition before:text-white before:content-['Assign_Work'] hover:bg-[#c91d24]"
                   >
                     📝 Assign Work
                   </button>
                   <button
-                    onClick={() => setAssignLeadModalOpen(true)}
-                    className="rounded-lg bg-orange-500 px-4 py-3 text-sm font-black text-white transition hover:bg-orange-600"
+                    aria-label="Target"
+                    onClick={() => navigate("/manager/workspace/work/target")}
+                    className="rounded-lg bg-orange-500 px-4 py-3 text-sm font-black text-transparent transition before:text-white before:content-['Target'] hover:bg-orange-600"
                   >
                     👥 Assign Lead
                   </button>
                   <button
-                    onClick={() => navigate("/manager/workspace/targets")}
-                    className="rounded-lg bg-blue-500 px-4 py-3 text-sm font-black text-white transition hover:bg-blue-600"
+                    aria-label="Attendance"
+                    onClick={() => navigate("/manager/workspace/attendance")}
+                    className="rounded-lg bg-blue-500 px-4 py-3 text-sm font-black text-transparent transition before:text-white before:content-['Attendance'] hover:bg-blue-600"
                   >
                     🎯 Set Targets
                   </button>
                   <button
-                    onClick={() => navigate("/manager/workspace/attendance")}
-                    className="rounded-lg bg-emerald-500 px-4 py-3 text-sm font-black text-white transition hover:bg-emerald-600"
+                    aria-label="Report"
+                    onClick={() => navigate("/manager/workspace/work/reports")}
+                    className="rounded-lg bg-emerald-500 px-4 py-3 text-sm font-black text-transparent transition before:text-white before:content-['Report'] hover:bg-emerald-600"
                   >
                     📋 View Attendance
                   </button>
                   <button
-                    onClick={() => navigate("/manager/workspace/reports")}
-                    className="rounded-lg bg-purple-500 px-4 py-3 text-sm font-black text-white transition hover:bg-purple-600"
+                    aria-label="Open Work Page"
+                    onClick={() => navigate("/manager/workspace/work")}
+                    className="hidden"
                   >
                     📄 Review Reports
                   </button>
                 </div>
               </div>
+              <div className="rounded-2xl border border-[#e8e8e8] bg-white p-6 shadow-sm">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div>
+                    <p className="text-xs font-black uppercase tracking-[0.16em] text-emerald-700">Attendance</p>
+                    <h2 className="mt-1 text-lg font-black text-[#171717]">In Time</h2>
+                    <p className="mt-1 text-sm font-semibold text-[#666]">Today: {formatTime(todayAttendance?.inTime)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={markInTime}
+                    disabled={attendanceBusy || checkedIn || checkedOut}
+                    className="min-h-11 rounded-lg bg-emerald-600 px-5 text-sm font-black text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {checkedIn ? "In Time Done" : attendanceBusy ? "Saving..." : "Mark In Time"}
+                  </button>
+                </div>
+              </div>
+              {checkedIn ? (
+                <div className="rounded-2xl border border-[#e8e8e8] bg-white p-6 shadow-sm">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-xs font-black uppercase tracking-[0.16em] text-[#e32028]">Assigned Work</p>
+                      <h2 className="mt-1 text-lg font-black text-[#171717]">Today's Work</h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate("/manager/workspace/work")}
+                      className="min-h-10 rounded-lg border border-[#dddddd] bg-white px-4 text-sm font-black text-[#555] hover:bg-[#f7f7f7]"
+                    >
+                      Open Work Page
+                    </button>
+                  </div>
+                  {workItems.length === 0 ? (
+                    <p className="mt-4 rounded-lg border border-dashed border-[#dddddd] bg-[#fbfbfb] p-5 text-center text-sm font-bold text-[#777]">No assigned work today.</p>
+                  ) : (
+                    <div className="mt-4 grid gap-3 md:grid-cols-2">
+                      {workItems.slice(0, 4).map((work) => (
+                        <article key={work.id || work._id || work.title} className="rounded-xl border border-[#eeeeee] bg-[#fbfbfb] p-4">
+                          <p className="text-sm font-black text-[#171717]">{work.title}</p>
+                          {work.description ? <p className="mt-1 text-xs font-semibold leading-5 text-[#666]">{work.description}</p> : null}
+                          <span className="mt-3 inline-flex rounded-full bg-blue-50 px-2.5 py-1 text-[0.68rem] font-black capitalize text-blue-700">{work.status || "assigned"}</span>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : null}
             </div>
           )}
 

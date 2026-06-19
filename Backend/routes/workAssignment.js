@@ -2,6 +2,9 @@ const router = require("express").Router();
 const WorkItem = require("../models/WorkItem");
 const Report = require("../models/Report");
 const SalesTarget = require("../models/SalesTarget");
+const UserAccount = require("../models/UserAccount");
+const { createNotification, notifyRole } = require("../utils/notifications");
+const { sendWorkAssignedEmail } = require("../utils/emailService");
 
 function getToday() {
   const d = new Date();
@@ -14,21 +17,73 @@ function getYesterday() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+function verifiedEmailRecipients(account = {}) {
+  return [...new Set([
+    account.emailVerified ? account.email : "",
+    account.personalEmailVerified ? account.personalEmail : "",
+    account.officeEmailVerified ? account.officeEmail : "",
+  ].map((email) => String(email || "").trim().toLowerCase()).filter(Boolean))];
+}
+
+function todayKey() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
+async function saveWorkCompletionReport(workItem, assignee = {}, manager = {}) {
+  const employeeId = String(workItem.assignedTo || "").toUpperCase();
+  const employeeName = workItem.assignedToName || assignee.name || employeeId;
+  const period = `${todayKey()}:work:${workItem._id}`;
+  const content = [
+    `Work: ${workItem.title}`,
+    `Employee: ${employeeName} (${employeeId})`,
+    `Assigned By: ${workItem.assignedByName || manager.name || workItem.assignedBy || "-"}`,
+    "Status: Completed",
+    `Completed At: ${workItem.completedAt ? new Date(workItem.completedAt).toLocaleString("en-IN") : new Date().toLocaleString("en-IN")}`,
+    "",
+    "Completion Notes:",
+    workItem.completionSummary || "-",
+  ].join("\n");
+  await Report.findOneAndUpdate(
+    { employeeId, type: "work_completion", period },
+    {
+      $set: {
+        employeeId,
+        employeeName,
+        type: "work_completion",
+        period,
+        title: `Work Completed - ${workItem.title}`,
+        content,
+        status: "submitted",
+        reviewedBy: String(workItem.assignedBy || "").toUpperCase(),
+      },
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  );
+}
+
 // Manager assigns work to employee
 router.post("/assign", async (req, res) => {
   try {
     const { title, description, assignedTo, targetAmount, dueDate, priority = "medium" } = req.body;
     const assignedBy = String(req.headers["x-user-id"] || req.body.assignedBy || "").toUpperCase();
+    const assigneeId = String(assignedTo || "").toUpperCase();
 
     if (!title || !assignedTo) {
       return res.status(400).json({ success: false, message: "Title and assignedTo are required" });
     }
 
+    const assignee = await UserAccount.findOne({
+      $or: [{ employeeId: assigneeId }, { userId: assigneeId }],
+      status: "active",
+    }).select("employeeId userId name email emailVerified personalEmail personalEmailVerified officeEmail officeEmailVerified role adminType").lean();
+
     const workItem = new WorkItem({
       title: title.trim(),
       description: (description || "").trim(),
-      assignedTo: String(assignedTo).toUpperCase(),
+      assignedTo: assigneeId,
+      assignedToName: assignee?.name || assigneeId,
       assignedBy,
+      assignedByName: String(req.headers["x-user-name"] || req.body.assignedByName || assignedBy),
       status: "assigned",
       priority,
       dueDate: dueDate ? new Date(dueDate) : new Date(),
@@ -36,6 +91,37 @@ router.post("/assign", async (req, res) => {
     });
 
     await workItem.save();
+    await createNotification({
+      recipientId: workItem.assignedTo,
+      recipientRole: assignee?.role || "employee",
+      senderId: assignedBy,
+      type: "work_assigned",
+      title: "New work assigned",
+      message: workItem.description || "A new item was assigned to you.",
+      clientName: workItem.title,
+      visitId: String(workItem._id),
+      link: assignee?.role === "admin"
+        ? "/manager/workspace/work/assigned-work"
+        : "/employee/workspace/work/my-all-work",
+    }).catch(() => null);
+    await notifyRole("super_admin", {
+      senderId: assignedBy,
+      type: "work_assigned",
+      title: "New work assigned",
+      message: `${assignedBy || "Manager"} assigned ${workItem.title} to ${assignee?.name || workItem.assignedTo}.`,
+      clientName: workItem.title,
+      visitId: String(workItem._id),
+      link: "/super-admin/workspace/work/assigned-work",
+    }).catch(() => null);
+    const recipients = verifiedEmailRecipients(assignee);
+    if (recipients.length) {
+      await sendWorkAssignedEmail({
+        to: recipients,
+        assigneeName: assignee.name,
+        assignerName: assignedBy,
+        work: workItem,
+      }).catch(() => null);
+    }
     console.log(`[WORK] Assigned to ${assignedTo}: ${title}`);
 
     res.json({
@@ -66,7 +152,10 @@ router.get("/assigned/today/:employeeId", async (req, res) => {
 
     const workItems = await WorkItem.find({
       assignedTo: employeeId,
-      createdAt: { $gte: today, $lt: tomorrow },
+      $or: [
+        { createdAt: { $gte: today, $lt: tomorrow } },
+        { dueDate: { $gte: today, $lt: tomorrow } },
+      ],
     }).sort({ createdAt: -1 });
 
     res.json({
@@ -256,6 +345,24 @@ router.patch("/complete/:workId", async (req, res) => {
     workItem.completionPoints = parseInt(completionPoints) || 0;
 
     await workItem.save();
+    const [assignee, manager] = await Promise.all([
+      UserAccount.findOne({ $or: [{ employeeId: workItem.assignedTo }, { userId: workItem.assignedTo }] }).lean(),
+      UserAccount.findOne({ $or: [{ employeeId: workItem.assignedBy }, { userId: workItem.assignedBy }] }).lean(),
+    ]);
+    await saveWorkCompletionReport(workItem, assignee, manager).catch(() => null);
+    const recipients = verifiedEmailRecipients(manager);
+    if (recipients.length) {
+      await sendWorkAssignedEmail({
+        to: recipients,
+        assigneeName: manager?.name || workItem.assignedBy,
+        assignerName: assignee?.name || workItem.assignedTo,
+        work: {
+          ...workItem.toObject(),
+          title: `Completed: ${workItem.title}`,
+          description: workItem.completionSummary || workItem.description,
+        },
+      }).catch(() => null);
+    }
     console.log(`[WORK] Completed: ${workItem.title} with ${completionPoints} points`);
 
     res.json({
@@ -286,6 +393,7 @@ router.get("/manager/assigned", async (req, res) => {
       title: work.title,
       description: work.description,
       assignedTo: work.assignedTo,
+      assignedToName: work.assignedToName || work.assignedTo,
       status: work.status,
       priority: work.priority,
       dueDate: work.dueDate,

@@ -4,7 +4,7 @@ const reportSchema = new mongoose.Schema(
   {
     employeeId: { type: String, required: true, trim: true, uppercase: true, index: true },
     employeeName: { type: String, required: true, trim: true },
-    type: { type: String, enum: ["daily", "monthly", "employee"], required: true, index: true },
+    type: { type: String, enum: ["daily", "monthly", "employee", "work_completion", "sales_daily"], required: true, index: true },
     period: { type: String, required: true, trim: true, index: true },
     title: { type: String, required: true, trim: true },
     content: { type: String, required: true, trim: true },

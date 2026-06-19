@@ -44,20 +44,23 @@ function requestLogger(req, res, next) {
 
   res.send = function(data) {
     const duration = Date.now() - startTime;
+    const requestPath = String(req.originalUrl || req.path || "").split("?")[0];
     const logData = {
       method: req.method,
-      path: req.path,
+      path: requestPath,
       status: res.statusCode,
       duration: `${duration}ms`,
       userId: req.headers["x-user-id"] || "anonymous",
     };
 
-    if (res.statusCode >= 400) {
-      logError(`API Error: ${req.method} ${req.path}`, null, logData);
+    if (res.statusCode >= 500) {
+      logError(`API Error: ${req.method} ${requestPath}`, null, logData);
+    } else if (res.statusCode >= 400) {
+      logDebug(`API Client Error: ${req.method} ${requestPath}`, logData);
     } else if (duration > 1000) {
-      logWarn(`Slow API: ${req.method} ${req.path}`, logData);
+      logWarn(`Slow API: ${req.method} ${requestPath}`, logData);
     } else {
-      logDebug(`API Call: ${req.method} ${req.path}`, logData);
+      logDebug(`API Call: ${req.method} ${requestPath}`, logData);
     }
 
     originalSend.call(this, data);

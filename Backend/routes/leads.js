@@ -4,11 +4,114 @@ const ExcelJS = require("exceljs");
 const PDFDocument = require("pdfkit");
 const Lead = require("../models/Lead");
 const FileUpload = require("../models/FileUpload");
+const Report = require("../models/Report");
 const SalesNotification = require("../models/SalesNotification");
 const SalesTarget = require("../models/SalesTarget");
 const UserAccount = require("../models/UserAccount");
 const Sequence = require("../models/Sequence");
-const { createNotification, findReportingManager } = require("../utils/notifications");
+const { createNotification, findReportingManager, notifyRole } = require("../utils/notifications");
+const { sendLeadAssignedEmail, sendLeadStatusUpdateEmail, sendSalesDailyReportEmail } = require("../utils/emailService");
+
+function verifiedEmailRecipients(account = {}) {
+  return [...new Set([
+    account.emailVerified ? account.email : "",
+    account.personalEmailVerified ? account.personalEmail : "",
+    account.officeEmailVerified ? account.officeEmail : "",
+  ].map((email) => String(email || "").trim().toLowerCase()).filter(Boolean))];
+}
+
+async function superAdminEmailRecipients() {
+  const accounts = await UserAccount.find({ role: "super_admin", status: "active" })
+    .select("name email emailVerified personalEmail personalEmailVerified officeEmail officeEmailVerified")
+    .lean();
+  const verified = accounts.flatMap(verifiedEmailRecipients);
+  const envEmail = String(process.env.OWNER_EMAIL || process.env.SUPER_ADMIN_EMAIL || "").trim().toLowerCase();
+  return {
+    name: accounts[0]?.name || process.env.OWNER_NAME || "Super Admin",
+    recipients: [...new Set([...verified, envEmail].filter(Boolean))],
+  };
+}
+
+function todayKey() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
+function leadStatusSummary(leads = []) {
+  return leads.reduce((summary, lead) => {
+    const key = String(lead.workStatus || "ready").toLowerCase();
+    summary.total += 1;
+    summary[key] = (summary[key] || 0) + 1;
+    return summary;
+  }, { total: 0, ready: 0, assigned: 0, in_process: 0, follow_up: 0, pending: 0, report: 0, completed: 0 });
+}
+
+function salesDailyReportContent({ employeeName, employeeId, summary, changedLead }) {
+  return [
+    `Sales Executive: ${employeeName || employeeId}`,
+    `Employee ID: ${employeeId}`,
+    `Date: ${todayKey()}`,
+    "",
+    "Lead Status Summary:",
+    `Total: ${summary.total || 0}`,
+    `Ready: ${summary.ready || 0}`,
+    `Assigned: ${summary.assigned || 0}`,
+    `In Progress: ${summary.in_process || 0}`,
+    `Follow-up: ${summary.follow_up || 0}`,
+    `Pending: ${summary.pending || 0}`,
+    `Report: ${summary.report || 0}`,
+    `Completed: ${summary.completed || 0}`,
+    "",
+    "Last Updated Lead:",
+    `Lead: ${changedLead.leadName || changedLead.companyName || "-"}`,
+    `Status: ${changedLead.workStatus || changedLead.status || "-"}`,
+    `Notes: ${changedLead.lastFollowUpNote || changedLead.meetingNotes || "-"}`,
+  ].join("\n");
+}
+
+async function saveAndSendSalesDailyReport({ lead, actor, actorName }) {
+  const employeeId = String(lead.assignedTo || actor || "").trim().toUpperCase();
+  if (!employeeId) return;
+  const [assignedLeads, manager, employee] = await Promise.all([
+    Lead.find({ assignedTo: employeeId }).select("leadName companyName status workStatus lastFollowUpNote meetingNotes").lean(),
+    findReportingManager(employeeId).then((managerId) => managerId || "SALES001").then((managerId) => managerId
+      ? UserAccount.findOne({ $or: [{ employeeId: managerId }, { userId: managerId }], status: "active" }).lean()
+      : null),
+    UserAccount.findOne({ $or: [{ employeeId }, { userId: employeeId }] }).select("name").lean(),
+  ]);
+  const summary = leadStatusSummary(assignedLeads);
+  const employeeName = actorName || employee?.name || lead.assignedToName || employeeId;
+  const period = todayKey();
+  const content = salesDailyReportContent({ employeeName, employeeId, summary, changedLead: lead });
+  await Report.findOneAndUpdate(
+    { employeeId, type: "sales_daily", period },
+    {
+      $set: {
+        employeeId,
+        employeeName,
+        type: "sales_daily",
+        period,
+        title: `Sales Daily Report - ${employeeName}`,
+        content,
+        status: "submitted",
+        reviewedBy: manager?.employeeId || manager?.userId || "",
+      },
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  );
+  const recipients = verifiedEmailRecipients(manager);
+  if (recipients.length) {
+    await sendSalesDailyReportEmail({
+      to: recipients,
+      managerName: manager?.name || "Manager",
+      employeeName,
+      employeeId,
+      reportDate: period,
+      summary,
+      changedLead: lead,
+      content,
+    }).catch(() => null);
+  }
+}
 
 const MAX_IMPORT_ROWS = 5000;
 const SALES_EMPLOYEES = {
@@ -98,16 +201,22 @@ async function salesAssignees() {
       { team: /sales/i },
       { position: /sales/i },
     ],
-  }).select("employeeId userId name department team position").sort({ name: 1 }).lean();
+  }).select("employeeId userId name email emailVerified personalEmail personalEmailVerified officeEmail officeEmailVerified department team position").sort({ name: 1 }).lean();
   const rows = accounts.map((account) => ({
     id: String(account.employeeId || account.userId || "").toUpperCase(),
     name: account.name || account.employeeId || account.userId,
     department: account.department || "",
     team: account.team || "",
     position: account.position || "",
+    email: account.email || "",
+    emailVerified: Boolean(account.emailVerified),
+    personalEmail: account.personalEmail || "",
+    personalEmailVerified: Boolean(account.personalEmailVerified),
+    officeEmail: account.officeEmail || "",
+    officeEmailVerified: Boolean(account.officeEmailVerified),
   })).filter((account) => account.id);
   if (rows.length) return rows;
-  return Object.entries(SALES_EMPLOYEES).map(([id, name]) => ({ id, name }));
+  return Object.entries(SALES_EMPLOYEES).map(([id, name]) => ({ id, name, email: "" }));
 }
 
 async function resolveSalesAssignee(value, name = "") {
@@ -352,14 +461,13 @@ async function notifyLeadOutcome({ lead, actor, action, note }) {
 
 function normalizeStatus(value) {
   const status = String(value || "").trim().toLowerCase();
+  if (status.startsWith("follow_up_") || status.startsWith("followup_") || status === "follow_up" || status === "followup") {
+    return "followup_pending";
+  }
   const aliases = {
     "meeting scheduled": "meeting_scheduled",
     "follow-up pending": "followup_pending",
     "followup pending": "followup_pending",
-    follow_up: "followup_pending",
-    follow_up_1: "followup_pending",
-    follow_up_2: "followup_pending",
-    follow_up_3: "followup_pending",
     "proposal sent": "proposal_sent",
     "quotation sent": "proposal_sent",
     "proposal / quotation sent": "proposal_sent",
@@ -383,13 +491,12 @@ function normalizeStatus(value) {
 
 function normalizeLeadAction(value) {
   const action = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (action.startsWith("follow_up_") || action.startsWith("followup_") || action === "follow_up" || action === "followup") {
+    return "followup_pending";
+  }
   const aliases = {
     meeting_scheduled: "meeting_scheduled",
     followup_pending: "followup_pending",
-    follow_up: "followup_pending",
-    follow_up_1: "followup_pending",
-    follow_up_2: "followup_pending",
-    follow_up_3: "followup_pending",
     proposal_sent: "proposal_sent",
     negotiation: "negotiation",
     converted: "converted",
@@ -406,6 +513,9 @@ function normalizeLeadAction(value) {
 
 function normalizeImportLeadAction(value) {
   const action = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (action.startsWith("follow_up_") || action.startsWith("followup_") || action === "follow_up" || action === "followup") {
+    return "followup_pending";
+  }
   const aliases = {
     meeting_scheduled: "meeting_scheduled",
     followup_pending: "followup_pending",
@@ -424,18 +534,15 @@ function normalizeImportLeadAction(value) {
 
 function normalizeWorkStatus(value) {
   const status = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (status.startsWith("follow_up") || status.startsWith("followup")) {
+    return "follow_up";
+  }
   const aliases = {
     assign: "assigned",
     assigned: "assigned",
     process: "in_process",
     progress: "in_process",
     processing: "in_process",
-    follow: "follow_up",
-    followup: "follow_up",
-    follow_ups: "follow_up",
-    follow_up_1: "follow_up",
-    follow_up_2: "follow_up",
-    follow_up_3: "follow_up",
     pending: "pending",
     pending_work: "pending",
     complete: "completed",
@@ -456,7 +563,7 @@ function normalizeWorkStatus(value) {
 }
 
 function normalizeFollowUpStage(value) {
-  const match = String(value ?? "").match(/[1-3]/);
+  const match = String(value ?? "").match(/(10|[1-9])/);
   return match ? Number(match[0]) : 0;
 }
 
@@ -1273,6 +1380,7 @@ router.get("/", async (req, res) => {
     const employeeId = String(req.query.employeeId || "").trim().toUpperCase();
     const ownOnly = String(req.query.ownOnly || "").toLowerCase() === "true";
     const crmOnly = String(req.query.crmOnly || "").toLowerCase() === "true";
+    const compact = String(req.query.compact || "").toLowerCase() === "true";
     const leadCategory = String(req.query.leadCategory || "").trim().toLowerCase();
     const days = Math.max(0, Number(req.query.days) || 0);
     const filter = employeeId
@@ -1287,11 +1395,46 @@ router.get("/", async (req, res) => {
       since.setDate(since.getDate() - days);
       filter.createdAt = { $gte: since };
     }
-    const leads = await Lead.find(filter)
-      .populate("files")
+    const query = Lead.find(filter)
       .sort({ createdAt: -1 })
       .lean();
-    res.json({ success: true, leads: await attachCreatorNames(leads) });
+    if (compact) {
+      query.select([
+        "leadId",
+        "leadName",
+        "companyName",
+        "contactPerson",
+        "phone",
+        "businessType",
+        "city",
+        "areaLocality",
+        "address",
+        "googleMapUrl",
+        "googleMapUrl2",
+        "requirementDetails",
+        "meetingNotes",
+        "lastFollowUpNote",
+        "nextMeetingDate",
+        "leadDate",
+        "status",
+        "workStatus",
+        "followUpStage",
+        "followUps",
+        "statusHistory",
+        "lastFollowUpAt",
+        "assignedTo",
+        "assignedToName",
+        "assignedBy",
+        "assignedByName",
+        "assignedAt",
+        "createdBy",
+        "updatedAt",
+      ].join(" "));
+    } else {
+      query.populate("files");
+    }
+    const leads = await query;
+    res.json({ success: true, leads: compact ? leads : await attachCreatorNames(leads) });
   } catch (e) {
     res.status(500).json({ success: false, message: e.message });
   }
@@ -1330,11 +1473,15 @@ router.post("/assign", async (req, res) => {
       return res.status(403).json({ success: false, message: "You can only assign leads that you created." });
     }
 
+    const assigner = await UserAccount.findOne({
+      $or: [{ employeeId: assignedBy }, { userId: assignedBy }],
+    }).select("name").lean();
     const assignedAt = new Date();
     const update = {
       assignedTo,
       assignedToName: assignee.name,
       assignedBy,
+      assignedByName: assigner?.name || assignedBy,
       assignedAt,
       workStatus: "assigned",
       followUpStage: 0,
@@ -1342,20 +1489,49 @@ router.post("/assign", async (req, res) => {
     };
     const result = await Lead.updateMany({ _id: { $in: leadIds } }, { $set: update });
     const leads = await Lead.find({ _id: { $in: leadIds } }).populate("files");
-    await Promise.all(leads.map((lead) => SalesNotification.create({
-      recipientId: assignee.id,
-      recipientRole: "employee",
+    await Promise.all(leads.map((lead) => SalesNotification.findOneAndUpdate(
+      {
+        recipientId: assignee.id,
+        type: "lead_assigned",
+        visitId: String(lead._id),
+      },
+      {
+        $set: {
+          recipientId: assignee.id,
+          recipientRole: "employee",
+          senderId: assignedBy,
+          type: "lead_assigned",
+          executive: assignee.name,
+          visitId: String(lead._id),
+          title: "New work assigned",
+          message: `${lead.leadName || "Lead"} assigned by manager.${req.body.notes ? ` ${req.body.notes}` : ""}`,
+          link: "/employee/workspace/work/assigned-work",
+          clientName: lead.leadName || lead.companyName || "",
+          areaLocality: lead.city || lead.areaLocality || lead.address || "",
+          date: new Date().toISOString().slice(0, 10),
+          read: false,
+        },
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    ).catch(() => null)));
+    await Promise.all(leads.map((lead) => notifyRole("super_admin", {
       senderId: assignedBy,
       type: "lead_assigned",
-      executive: assignee.name,
-      visitId: String(lead._id),
-      title: "New work assigned",
-      message: `${lead.leadName || "Lead"} assigned by manager.${req.body.notes ? ` ${req.body.notes}` : ""}`,
-      link: "/employee/workspace/work/assigned-work",
+      title: "Sales lead assigned",
+          message: `${assigner?.name || assignedBy} assigned ${lead.leadName || lead.companyName || "Lead"} to ${assignee.name}.`,
       clientName: lead.leadName || lead.companyName || "",
-      areaLocality: lead.city || lead.areaLocality || lead.address || "",
-      date: new Date().toISOString().slice(0, 10),
+      visitId: String(lead._id),
+      link: "/super-admin/workspace/my-leads/all-leads",
     }).catch(() => null)));
+    const recipients = verifiedEmailRecipients(assignee);
+    if (recipients.length) {
+      await Promise.all(leads.map((lead) => sendLeadAssignedEmail({
+        to: recipients,
+        assigneeName: assignee.name,
+        assignerName: assigner?.name || assignedBy,
+        lead,
+      }).catch(() => null)));
+    }
     return res.json({
       success: true,
       count: result.modifiedCount,
@@ -1457,8 +1633,8 @@ async function updateLead(req, res) {
       });
     }
     if (payload.workStatus === "follow_up" || payload.workStatus === "report") {
-      const nextStage = Math.min(3, Math.max(1, Number(current.followUpStage || 0) + 1));
-      if (!payload.followUpStage || !manager) {
+      const nextStage = Math.min(10, Math.max(1, Number(current.followUpStage || 0) + 1));
+      if (payload.followUpStage === undefined) {
         payload.followUpStage = nextStage;
       }
     }
@@ -1515,6 +1691,23 @@ async function updateLead(req, res) {
 
     if (!lead) return res.status(404).json({ success: false, message: "Lead not found" });
     if (lead.workStatus === "completed") await refreshCompletedTargetsForLead(lead);
+    const actorRole = getActorRole(req);
+    if (actorRole === "employee" || String(lead.assignedTo || "").toUpperCase() === actor) {
+      await saveAndSendSalesDailyReport({
+        lead,
+        actor,
+        actorName: req.headers["x-user-name"] || "",
+      }).catch(() => null);
+    }
+    const superAdminMail = await superAdminEmailRecipients().catch(() => ({ recipients: [] }));
+    if (superAdminMail.recipients.length) {
+      await sendLeadStatusUpdateEmail({
+        to: superAdminMail.recipients,
+        superAdminName: superAdminMail.name,
+        actorName: req.headers["x-user-name"] || lead.assignedToName || actor,
+        lead,
+      }).catch(() => null);
+    }
     if (["converted", "lost"].includes(statusAction)) {
       await notifyLeadOutcome({
         lead,

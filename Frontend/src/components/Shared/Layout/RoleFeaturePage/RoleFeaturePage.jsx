@@ -32,6 +32,8 @@ function userIdFor(user = {}) {
 }
 
 function isSalesTeamEmployee(user = {}) {
+  const userId = String(user.employeeId || user.userId || "").toUpperCase();
+  const allowedEmployeeIds = new Set(["GB2026001", "GB2026002", "GB2026008"]);
   const text = [
     user.department,
     user.team,
@@ -40,9 +42,9 @@ function isSalesTeamEmployee(user = {}) {
     user.reportsTo,
   ].join(" ").toLowerCase();
   return user.role === "employee"
-    && (text.includes("sales")
+    && (allowedEmployeeIds.has(userId)
+      || text.includes("sales")
       || text.includes("crm")
-      || text.includes("business development")
       || String(user.reportsTo || "").toUpperCase() === "SALES001"
       || String(user.reportsTo || "").toUpperCase() === "CRM001");
 }

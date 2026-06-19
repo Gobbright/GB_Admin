@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { getItemPath, getSectionPath } from "../../Routing/roleRoutes";
 import WorkspaceHeader from "../WorkspaceHeader/WorkspaceHeader";
 
-const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
+const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
 
 const ICONS = {
   activity: "M4 13h4l3-9 4 16 3-7h2",
@@ -38,6 +38,8 @@ function isCreativeTeam(user = {}) {
 }
 
 function isSalesEmployee(user = {}) {
+  const userId = String(user.employeeId || user.userId || "").toUpperCase();
+  const allowedEmployeeIds = new Set(["GB2026001", "GB2026008"]);
   const identity = [
     user.department,
     user.team,
@@ -46,9 +48,9 @@ function isSalesEmployee(user = {}) {
     user.reportsTo,
   ].join(" ").toLowerCase();
   return user.role === "employee"
-    && (identity.includes("sales")
+    && (allowedEmployeeIds.has(userId)
+      || identity.includes("sales")
       || identity.includes("crm")
-      || identity.includes("business development")
       || String(user.reportsTo || "").toUpperCase() === "SALES001"
       || String(user.reportsTo || "").toUpperCase() === "CRM001");
 }
@@ -88,27 +90,34 @@ function readSyntheticIds() {
   }
 }
 
-function isExternalAssignedLead(lead, employeeId = "") {
-  const assignedBy = String(lead.assignedBy || "").trim().toUpperCase();
-  const currentEmployee = String(employeeId || "").trim().toUpperCase();
-  const source = `${lead.assignedBy || ""} ${lead.createdBy || ""} ${lead.createdByName || ""} ${lead.assignedByName || ""}`.toLowerCase();
-  return source.includes("super") || source.includes("crm") || source.includes("manager") || (assignedBy && assignedBy !== currentEmployee);
-}
-
-function syntheticUnreadCount(leads = [], employeeId = "") {
+function syntheticUnreadCount(leads = []) {
   const today = new Date().toLocaleDateString("en-CA");
   const readIds = readSyntheticIds();
   return leads.reduce((count, lead) => {
-    const workId = `work-${lead._id}`;
     const followId = `follow-${lead._id}`;
-    const assignedToday = lead.workStatus === "assigned"
-      && dateKey(lead.assignedAt || lead.leadDate || lead.createdAt || lead.updatedAt) === today
-      && isExternalAssignedLead(lead, employeeId)
-      && !readIds.has(workId);
     const followToday = lead.workStatus === "follow_up"
       && dateKey(lead.nextMeetingDate || lead.followUpDate || lead.updatedAt) === today
       && !readIds.has(followId);
-    return count + (assignedToday ? 1 : 0) + (followToday ? 1 : 0);
+    return count + (followToday ? 1 : 0);
+  }, 0);
+}
+
+function uniqueNotificationKey(notification = {}) {
+  const visitId = String(notification.visitId || "").trim();
+  if (visitId) {
+    return `${notification.type || "general"}:${visitId}:${notification.recipientId || ""}`;
+  }
+  return notification._id;
+}
+
+function unreadStoredCount(notifications = []) {
+  const seen = new Set();
+  return notifications.reduce((count, notification) => {
+    if (notification.read) return count;
+    const key = uniqueNotificationKey(notification);
+    if (!key || seen.has(key)) return count;
+    seen.add(key);
+    return count + 1;
   }, 0);
 }
 
@@ -212,9 +221,9 @@ export default function RoleWorkspace({ config }) {
         ]);
         if (!active) return;
         const storedCount = notificationData.success
-          ? (notificationData.notifications || []).filter((item) => !item.read).length
+          ? unreadStoredCount(notificationData.notifications || [])
           : 0;
-        const workCount = leadData.success ? syntheticUnreadCount(leadData.leads || [], employeeId) : 0;
+        const workCount = leadData.success ? syntheticUnreadCount(leadData.leads || []) : 0;
         setNotificationCount(storedCount + workCount);
       } catch {
         if (active) setNotificationCount(0);
@@ -313,6 +322,7 @@ export default function RoleWorkspace({ config }) {
           activeSection={activeSection}
           activeUser={activeUser}
           config={config}
+          notificationCount={notificationCount}
           onLogout={handleLogout}
           onOpenMenu={() => setMenuOpen(true)}
           summary={summary}

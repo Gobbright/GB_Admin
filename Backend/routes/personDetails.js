@@ -59,6 +59,7 @@ async function enrichFromExistingProfile(payload) {
     department: employee?.department || account?.department || payload.department,
     team: account?.team || employee?.department || payload.team,
     email: employee?.email || account?.email || "",
+    emailVerified: Boolean(employee?.emailVerified || account?.emailVerified),
     mobile: employee?.mobile || "",
     address: employee?.address || "",
     joiningDate: employee?.joiningDate || undefined,

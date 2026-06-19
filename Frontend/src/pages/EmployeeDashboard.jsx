@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { showErrorToast, showSuccessToast } from "../components/Shared/UI/Toast";
 
-const API = import.meta.env.VITE_ATTENDANCE_API_URL || "http://localhost:5001/api";
+const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
 
 function authHeaders() {
   let user = {};
@@ -19,11 +19,85 @@ function authHeaders() {
   };
 }
 
+function dateKey(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("en-CA");
+}
+
+function todayKey() {
+  return new Date().toLocaleDateString("en-CA");
+}
+
+function normalizeWorkItem(work = {}) {
+  let targetDetails = work.targetDetails || null;
+  if (typeof targetDetails === "string" && targetDetails.trim()) {
+    try {
+      targetDetails = JSON.parse(targetDetails);
+    } catch {
+      targetDetails = { value: targetDetails };
+    }
+  }
+  return {
+    ...work,
+    id: work.id || work._id,
+    itemType: work.itemType || "work",
+    targetDetails,
+  };
+}
+
+function normalizeLeadItem(lead = {}) {
+  return {
+    ...lead,
+    id: `lead-${lead._id}`,
+    itemType: "lead",
+    title: lead.leadName || lead.companyName || "Assigned lead",
+    description: [
+      lead.companyName,
+      lead.phone,
+      lead.city,
+      lead.requirementDetails,
+    ].filter(Boolean).join(" | "),
+    priority: "medium",
+    status: lead.workStatus || lead.status || "assigned",
+    createdAt: lead.assignedAt || lead.createdAt || lead.leadDate,
+    dueDate: lead.assignedAt || lead.leadDate || lead.createdAt,
+    targetDetails: null,
+  };
+}
+
+function isTodayWork(work = {}) {
+  const today = todayKey();
+  return [work.dueDate, work.createdAt, work.updatedAt].some((value) => dateKey(value) === today);
+}
+
+function isTodayAssignedLead(lead = {}, employeeId = "") {
+  const currentId = String(employeeId || "").toUpperCase();
+  const assignedTo = String(lead.assignedTo || "").toUpperCase();
+  const today = todayKey();
+  return assignedTo === currentId
+    && lead.workStatus === "assigned"
+    && [lead.assignedAt, lead.leadDate, lead.createdAt, lead.updatedAt].some((value) => dateKey(value) === today);
+}
+
+function uniqueWorkItems(items = []) {
+  const seen = new Set();
+  return items.filter((work) => {
+    const id = String(work.id || work._id || "").trim();
+    if (!id || seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
 export default function EmployeeDashboard() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useState("dashboard");
   const [loading, setLoading] = useState(false);
   const [attendance, setAttendance] = useState({});
+  const [todayAttendance, setTodayAttendance] = useState(null);
+  const [attendanceBusy, setAttendanceBusy] = useState(false);
   const [todayWork, setTodayWork] = useState([]);
   const [pendingWork, setPendingWork] = useState([]);
   const [target, setTarget] = useState(null);
@@ -57,47 +131,41 @@ export default function EmployeeDashboard() {
     setLoading(true);
     try {
       const headers = authHeaders();
-      const today = new Date().toISOString().split("T")[0];
-
       const results = await Promise.all([
         fetch(`${API}/attendance/personal/${employeeId}`, { headers }),
+        fetch(`${API}/attendance/today/${employeeId}`, { headers }),
         fetch(`${API}/work/assigned/today/${employeeId}`, { headers }),
+        fetch(`${API}/resources/work?assignmentType=work`, { headers }),
+        fetch(`${API}/leads?employeeId=${encodeURIComponent(employeeId)}`, { headers }),
         fetch(`${API}/work/pending/${employeeId}`, { headers }),
         fetch(`${API}/target/get/${employeeId}/${"Current Month"}`, { headers }),
         fetch(`${API}/work/report/daily/${employeeId}`, { headers }),
+        fetch(`${API}/notifications`, { headers }),
       ]);
 
-      const [attRes, todayRes, pendRes, targetRes, reportRes] = await Promise.all(
+      const [attRes, todayAttendRes, todayRes, resourceWorkRes, leadRes, pendRes, targetRes, reportRes, notificationRes] = await Promise.all(
         results.map(r => r.json())
       );
 
       // Set data
       setAttendance(attRes.summary || {});
-      const todayWorkItems = todayRes.workItems || [];
+      setTodayAttendance(todayAttendRes.record || todayAttendRes.attendance || null);
+      const todayWorkItems = uniqueWorkItems([
+        ...(todayRes.workItems || []).map(normalizeWorkItem),
+        ...((resourceWorkRes.records || []).map(normalizeWorkItem).filter(isTodayWork)),
+        ...((leadRes.leads || []).filter((lead) => isTodayAssignedLead(lead, employeeId)).map(normalizeLeadItem)),
+      ]).sort((a, b) => new Date(b.createdAt || b.updatedAt || b.dueDate || 0) - new Date(a.createdAt || a.updatedAt || a.dueDate || 0));
       setTodayWork(todayWorkItems);
       setPendingWork(pendRes.pendingWork || []);
       setTarget(targetRes.target);
       setReport(reportRes.report);
-
-      // Create notifications for new work items
-      const newNotifications = todayWorkItems.map(work => ({
-        id: work._id,
-        type: "work_assigned",
-        title: "New Work Assigned",
-        message: `New task: ${work.title}`,
-        timestamp: new Date(work.createdAt || Date.now()),
-        read: false,
-      }));
-
-      if (newNotifications.length > 0) {
-        setNotifications(newNotifications);
-      }
+      setNotifications((notificationRes.notifications || []).filter((item) => !item.read));
 
       // Calculate stats
       setStats({
         presentDays: attRes.summary?.presentDays || 0,
         totalDays: attRes.summary?.totalDays || 0,
-        todayTasks: (todayRes.workItems || []).length,
+        todayTasks: todayWorkItems.length,
         pendingTasks: (pendRes.pendingWork || []).length,
       });
     } catch (error) {
@@ -105,6 +173,38 @@ export default function EmployeeDashboard() {
       showErrorToast("Failed to load dashboard data");
     } finally {
       setLoading(false);
+    }
+  }
+
+  const checkedIn = Boolean(todayAttendance?.inTime);
+  const checkedOut = Boolean(todayAttendance?.outTime);
+
+  function formatTime(value) {
+    if (!value) return "--:--";
+    return new Date(value).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+  }
+
+  async function markInTime() {
+    if (!employeeId || attendanceBusy || checkedIn || checkedOut) return;
+    setAttendanceBusy(true);
+    try {
+      const res = await fetch(`${API}/attendance/checkin`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...authHeaders(),
+        },
+        body: JSON.stringify({ employeeId }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || "In Time update failed");
+      setTodayAttendance(data.record || null);
+      showSuccessToast("In Time saved successfully");
+      await loadDashboardData();
+    } catch (error) {
+      showErrorToast(error.message || "In Time update failed");
+    } finally {
+      setAttendanceBusy(false);
     }
   }
 
@@ -147,17 +247,17 @@ export default function EmployeeDashboard() {
     }
   }
 
-  const TabButton = ({ id, label, icon }) => (
+  const TabButton = ({ id, label, value }) => (
     <button
       onClick={() => setActiveTab(id)}
-      className={`flex items-center gap-2 px-4 py-2 rounded-lg font-semibold transition ${
+      className={`min-h-20 min-w-36 rounded-xl border p-3 text-left transition ${
         activeTab === id
-          ? "bg-[#e32028] text-white"
-          : "bg-gray-100 text-[#555] hover:bg-gray-200"
+          ? "border-[#e32028] bg-[#e32028] text-white shadow-sm"
+          : "border-[#e8e8e8] bg-white text-[#171717] shadow-sm hover:border-red-200 hover:bg-red-50"
       }`}
     >
-      <span className="text-lg">{icon}</span>
-      {label}
+      <span className={`block text-[0.68rem] font-black uppercase tracking-[0.12em] ${activeTab === id ? "text-white/75" : "text-[#888]"}`}>{label}</span>
+      <span className="mt-2 block text-2xl font-black">{value}</span>
     </button>
   );
 
@@ -170,6 +270,12 @@ export default function EmployeeDashboard() {
           <p className="mt-1 text-sm font-semibold text-[#666]">
             Welcome, {user.name || "Employee"}
           </p>
+        </div>
+        <div className="grid w-full grid-cols-2 gap-3 lg:w-auto lg:grid-cols-4">
+          <TabButton id="dashboard" label="Dashboard" value="Home" />
+          <TabButton id="today-work" label="Today Work" value={todayWork.length} />
+          <TabButton id="target" label="Target" value={target?.targetAmount ? `Rs ${target.targetAmount}` : "0"} />
+          <TabButton id="report" label="Report" value={report?.status === "submitted" ? "Done" : "Open"} />
         </div>
         <div className="relative">
           <button
@@ -195,13 +301,21 @@ export default function EmployeeDashboard() {
               ) : (
                 <div className="divide-y divide-[#e8e8e8]">
                   {notifications.map((notif) => (
-                    <div key={notif.id} className="border-l-4 border-[#e32028] bg-red-50 p-3">
+                    <button
+                      type="button"
+                      key={notif._id || notif.id}
+                      onClick={() => {
+                        setShowNotifications(false);
+                        setActiveTab("today-work");
+                      }}
+                      className="block w-full border-l-4 border-[#e32028] bg-red-50 p-3 text-left hover:bg-red-100"
+                    >
                       <p className="text-sm font-bold text-[#171717]">{notif.title}</p>
                       <p className="mt-1 text-[11px] text-[#666]">{notif.message}</p>
                       <p className="mt-2 text-[10px] text-[#999]">
-                        {notif.timestamp.toLocaleTimeString()}
+                        {new Date(notif.createdAt || notif.timestamp || Date.now()).toLocaleTimeString("en-IN")}
                       </p>
-                    </div>
+                    </button>
                   ))}
                 </div>
               )}
@@ -211,7 +325,7 @@ export default function EmployeeDashboard() {
       </div>
 
       {/* Summary Cards */}
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="hidden">
         <div className="rounded-2xl border border-[#e8e8e8] bg-white p-4 shadow-sm">
           <p className="text-xs font-bold text-[#999]">ATTENDANCE</p>
           <p className="mt-2 text-2xl font-black text-[#171717]">
@@ -242,7 +356,7 @@ export default function EmployeeDashboard() {
       </div>
 
       {/* Tabs */}
-      <div className="mb-6 flex flex-wrap gap-2 rounded-xl bg-white p-3 shadow-sm">
+      <div className="hidden">
         <TabButton id="overview" label="Overview" icon="📊" />
         <TabButton id="attendance" label="Attendance" icon="📋" />
         <TabButton id="today-work" label="Today's Work" icon="📝" />
@@ -259,32 +373,90 @@ export default function EmployeeDashboard() {
       ) : (
         <>
           {/* Overview Tab */}
-          {activeTab === "overview" && (
-            <div className="rounded-2xl border border-[#e8e8e8] bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-black text-[#171717]">Quick Stats</h2>
-              <div className="mt-4 space-y-3 text-sm">
-                <div className="flex justify-between border-b border-[#e8e8e8] pb-2">
-                  <span className="text-[#666]">Attendance Rate</span>
-                  <span className="font-black text-[#171717]">
-                    {stats.totalDays > 0
-                      ? ((stats.presentDays / stats.totalDays) * 100).toFixed(1)
-                      : 0}
-                    %
-                  </span>
-                </div>
-                <div className="flex justify-between border-b border-[#e8e8e8] pb-2">
-                  <span className="text-[#666]">Tasks Completed Today</span>
-                  <span className="font-black text-[#171717]">
-                    {todayWork.filter(w => w.status === "completed").length}/{todayWork.length}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-[#666]">Target Progress</span>
-                  <span className="font-black text-[#171717]">
-                    {target?.progress || "0%"}
-                  </span>
+          {activeTab === "dashboard" && (
+            <div className="space-y-4">
+              <div className="hidden">
+                <h2 className="text-lg font-black text-[#171717]">Quick Stats</h2>
+                <div className="mt-4 space-y-3 text-sm">
+                  <div className="flex justify-between border-b border-[#e8e8e8] pb-2">
+                    <span className="text-[#666]">Attendance Rate</span>
+                    <span className="font-black text-[#171717]">
+                      {stats.totalDays > 0
+                        ? ((stats.presentDays / stats.totalDays) * 100).toFixed(1)
+                        : 0}
+                      %
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-b border-[#e8e8e8] pb-2">
+                    <span className="text-[#666]">Tasks Completed Today</span>
+                    <span className="font-black text-[#171717]">
+                      {todayWork.filter(w => w.status === "completed").length}/{todayWork.length}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#666]">Target Progress</span>
+                    <span className="font-black text-[#171717]">
+                      {target?.progress || "0%"}
+                    </span>
+                  </div>
                 </div>
               </div>
+              <div className="rounded-2xl border border-[#e8e8e8] bg-white p-6 shadow-sm">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div>
+                    <p className="text-xs font-black uppercase tracking-[0.16em] text-emerald-700">Attendance</p>
+                    <h2 className="mt-1 text-lg font-black text-[#171717]">In Time</h2>
+                    <p className="mt-1 text-sm font-semibold text-[#666]">Today: {formatTime(todayAttendance?.inTime)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={markInTime}
+                    disabled={attendanceBusy || checkedIn || checkedOut}
+                    className="min-h-11 rounded-lg bg-emerald-600 px-5 text-sm font-black text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {checkedIn ? "In Time Done" : attendanceBusy ? "Saving..." : "Mark In Time"}
+                  </button>
+                </div>
+              </div>
+              {checkedIn ? (
+                <div className="rounded-2xl border border-[#e8e8e8] bg-white p-6 shadow-sm">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-xs font-black uppercase tracking-[0.16em] text-[#e32028]">Manager Assigned Work</p>
+                      <h2 className="mt-1 text-lg font-black text-[#171717]">Today's Work</h2>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("today-work")}
+                      className="min-h-10 rounded-lg border border-[#dddddd] bg-white px-4 text-sm font-black text-[#555] hover:bg-[#f7f7f7]"
+                    >
+                      Open Work Page
+                    </button>
+                  </div>
+                  {todayWork.length === 0 ? (
+                    <p className="mt-4 rounded-lg border border-dashed border-[#dddddd] bg-[#fbfbfb] p-5 text-center text-sm font-bold text-[#777]">No assigned work today.</p>
+                  ) : (
+                    <div className="mt-4 grid gap-3 md:grid-cols-2">
+                      {todayWork.slice(0, 4).map((work) => (
+                        <article key={work.id || work._id || work.title} className="rounded-xl border border-[#eeeeee] bg-[#fbfbfb] p-4">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-sm font-black text-[#171717]">{work.title}</p>
+                              {work.description ? <p className="mt-1 text-xs font-semibold leading-5 text-[#666]">{work.description}</p> : null}
+                            </div>
+                            <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-[0.68rem] font-black capitalize text-blue-700">{work.status || "assigned"}</span>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-[#dddddd] bg-white p-6 text-center">
+                  <p className="text-sm font-black text-[#171717]">Mark In Time to view assigned work.</p>
+                  <p className="mt-1 text-xs font-semibold text-[#777]">Your manager assigned tasks will show here after attendance is started.</p>
+                </div>
+              )}
             </div>
           )}
 
@@ -355,17 +527,29 @@ export default function EmployeeDashboard() {
                             <p className="text-xs font-bold text-[#171717] capitalize mt-0.5">{work.priority || "medium"}</p>
                           </div>
                           <div className="text-right">
-                            <p className="text-[10px] text-[#999] font-bold uppercase">Target Amount</p>
+                            <p className="text-[10px] text-[#999] font-bold uppercase">
+                              {work.itemType === "lead" ? "Type" : "Target Amount"}
+                            </p>
                             <p className="text-xs font-black text-[#e32028] mt-0.5">
-                              {work.targetDetails?.amount ? `₹${work.targetDetails.amount}` : "-"}
+                              {work.itemType === "lead"
+                                ? "Lead"
+                                : work.targetDetails?.amount
+                                  ? `Rs ${work.targetDetails.amount}`
+                                  : "-"}
                             </p>
                           </div>
                         </div>
                         <button
-                          onClick={() => setSelectedWork(work)}
+                          onClick={() => {
+                            if (work.itemType === "lead") {
+                              navigate("/employee/workspace/work/today-works");
+                              return;
+                            }
+                            setSelectedWork(work);
+                          }}
                           className="mt-3 w-full rounded-lg bg-[#e32028] px-3 py-2 text-xs font-black text-white transition hover:bg-[#c91d24]"
                         >
-                          View & Complete
+                          {work.itemType === "lead" ? "Open Lead Work" : "View & Complete"}
                         </button>
                       </div>
                     ))}

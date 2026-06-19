@@ -20,13 +20,22 @@ const notificationsRoutes = require("./routes/notifications");
 const personDetailsRoutes = require("./routes/personDetails");
 const workAssignmentRoutes = require("./routes/workAssignment");
 const targetManagementRoutes = require("./routes/targetManagement");
+const employeeHierarchyRoutes = require("./routes/employeeHierarchy");
+const userFolderRoutes = require("./routes/userFolder");
+const level2HRAdminRoutes = require("./routes/level2HRAdmin");
+const level3ManagerRoutes = require("./routes/level3Manager");
+const leaveStatusRoutes = require("./routes/leaveStatus");
+const folderManagementRoutes = require("./routes/folderManagement");
+const leadAutoAssignmentRoutes = require("./routes/leadAutoAssignment");
 const { markAbsentIfDue, markAbsentToday } = require("./jobs/markAbsent");
+const { sendTodayFollowUpReminders } = require("./jobs/followUpReminders");
 const { seedRequiredAccounts } = require("./seed");
 const { requestLogger } = require("./utils/logger");
 
 const app = express();
 const PORT = process.env.PORT || 5001;
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
+const DISABLE_MAINTENANCE_JOBS = process.env.DISABLE_MAINTENANCE_JOBS === "true";
 
 if (!process.env.MONGODB_URI) {
   throw new Error("MONGODB_URI is required.");
@@ -43,14 +52,29 @@ const allowedOrigins = (process.env.CLIENT_ORIGINS || defaultClientOrigins)
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    return callback(new Error(`CORS blocked for origin: ${origin}`));
-  },
+app.use(cors((req, callback) => {
+  const origin = req.get("origin");
+  let allowOrigin = false;
+
+  if (!origin || allowedOrigins.includes(origin)) {
+    allowOrigin = true;
+  } else {
+    try {
+      allowOrigin = new URL(origin).host === req.get("host");
+    } catch {
+      allowOrigin = false;
+    }
+  }
+
+  callback(null, {
+    origin: allowOrigin,
+  });
 }));
 app.use(express.json({ limit: "5mb" }));
-app.use(express.static("uploads"));
+app.use(express.static("uploads", {
+  maxAge: IS_PRODUCTION ? "7d" : 0,
+  etag: true,
+}));
 app.use(requestLogger);
 app.disable("x-powered-by");
 
@@ -69,6 +93,13 @@ app.use("/api/notifications", notificationsRoutes);
 app.use("/api/person-details", personDetailsRoutes);
 app.use("/api/work", workAssignmentRoutes);
 app.use("/api/target", targetManagementRoutes);
+app.use("/api/employeeHierarchy", employeeHierarchyRoutes);
+app.use("/api/userFolder", userFolderRoutes);
+app.use("/api/level2HRAdmin", level2HRAdminRoutes);
+app.use("/api/level3Manager", level3ManagerRoutes);
+app.use("/api/leaveStatus", leaveStatusRoutes);
+app.use("/api/folders", folderManagementRoutes);
+app.use("/api/leadAutoAssignment", leadAutoAssignmentRoutes);
 
 app.get("/api/health", (_, res) =>
   res.json({ status: "ok", service: "GoBright Admin API" })
@@ -87,21 +118,30 @@ app.get("/api/db-status", async (_, res) => {
   }
 });
 
+const frontendDistPath = path.resolve(__dirname, "../Frontend/dist");
+app.use(express.static(frontendDistPath, {
+  etag: true,
+  immutable: IS_PRODUCTION,
+  maxAge: IS_PRODUCTION ? "1y" : 0,
+  setHeaders(res, filePath) {
+    if (filePath.endsWith("index.html")) {
+      res.setHeader("Cache-Control", "no-cache");
+    }
+  },
+}));
+app.get("*", (req, res, next) => {
+  if (req.path.startsWith("/api/")) return next();
+  return res.sendFile(path.join(frontendDistPath, "index.html"), (error) => {
+    if (error) next();
+  });
+});
+
 // Global error handler middleware
 app.use((err, req, res, next) => {
   console.error("[Error Handler]", err.message);
   const status = err.status || 500;
   const message = IS_PRODUCTION ? "Internal Server Error" : err.message;
   res.status(status).json({ success: false, error: message });
-});
-
-const frontendDistPath = path.resolve(__dirname, "../Frontend/dist");
-app.use(express.static(frontendDistPath));
-app.get("*", (req, res, next) => {
-  if (req.path.startsWith("/api/")) return next();
-  return res.sendFile(path.join(frontendDistPath, "index.html"), (error) => {
-    if (error) next();
-  });
 });
 
 function startCronJobs() {
@@ -122,6 +162,15 @@ function startCronJobs() {
       console.error("[Cron] Leave error:", e.message);
     }
   }, { timezone: "UTC" });
+
+  cron.schedule("0 6 * * *", async () => {
+    console.log("[Cron] 6AM IST - follow-up lead reminders");
+    try {
+      await sendTodayFollowUpReminders();
+    } catch (e) {
+      console.error("[Cron] Follow-up reminder error:", e.message);
+    }
+  }, { timezone: "Asia/Kolkata" });
 
   console.log("[Cron] All jobs scheduled.");
 }
@@ -146,13 +195,17 @@ mongoose
     const shouldSeedAccounts = process.env.SEED_DEFAULT_ACCOUNTS === "true"
       || (!IS_PRODUCTION && process.env.SEED_DEFAULT_ACCOUNTS !== "false");
 
-    Promise.resolve()
-      .then(() => shouldSeedAccounts
-        ? seedRequiredAccounts({ connect: false, disconnect: false })
-        : null)
-      .then(() => markAbsentIfDue())
-      .then(() => startCronJobs())
-      .catch((error) => console.error("Startup maintenance error:", error.message));
+    if (DISABLE_MAINTENANCE_JOBS) {
+      console.log("[Maintenance] Startup maintenance and cron jobs disabled.");
+    } else {
+      Promise.resolve()
+        .then(() => shouldSeedAccounts
+          ? seedRequiredAccounts({ connect: false, disconnect: false })
+          : null)
+        .then(() => markAbsentIfDue())
+        .then(() => startCronJobs())
+        .catch((error) => console.error("Startup maintenance error:", error.message));
+    }
 
     return primaryServer;
   })
