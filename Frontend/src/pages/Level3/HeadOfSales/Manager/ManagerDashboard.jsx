@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { showErrorToast, showSuccessToast } from "../../../../../components/Shared/UI/Toast";
+import { showErrorToast, showSuccessToast } from "../../../../components/Shared/UI/Toast";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
 

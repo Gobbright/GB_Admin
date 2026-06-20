@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import BackButton from "../../components/Shared/Navigation/BackButton";
+import BackButton from "../../../../components/Shared/Navigation/BackButton";
 
 const API = import.meta.env.VITE_ATTENDANCE_API_URL || "/api";
 
